@@ -223,6 +223,9 @@ export interface HostIntegration {
     write(data: { text: string; html?: string; rtf?: string }): void;
     /** RTF on the clipboard, if any (the paste event carries text and HTML only). */
     readRtf?(): string | null;
+    /** A citation copied in the host app (Copy reference, Copy in-text citation): the works a
+     *  paste cites at the caret instead of pasting their text; null for anything else. */
+    citation?(data: Pick<DataTransfer, "getData">): CiteItemRef[] | null;
   };
 }
 

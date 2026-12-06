@@ -15,6 +15,7 @@ import { SLASH_ITEMS, NoteMenus, commentSlashItems, embedPluginKey, linkPluginKe
 import type { MenuController, MenuState } from "./menus";
 import { NoteMedia } from "./mediaBehaviors";
 import { QuotePaste } from "./quotePaste";
+import { CitePaste } from "./citePaste";
 import { BibliographyView } from "./bibliographyView";
 import { CalloutView, ImageView, ItemEmbedView, SourceEmbedView, SourceQuoteView, ToggleView, VideoEmbedView, defaultMapCenterSearch } from "./nodeViews";
 import { NoteRuntimeExtension } from "./runtime";
@@ -62,6 +63,7 @@ function buildEditorExtensions(runtime: NoteRuntime, controller: MenuController,
     NoteMedia,
     LibraryDrop,
     QuotePaste,
+    CitePaste,
     NoteRuntimeExtension.configure({ runtime }),
     CitationRefresh,
     Placeholder.configure({

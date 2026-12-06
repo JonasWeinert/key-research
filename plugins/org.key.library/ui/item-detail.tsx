@@ -1,6 +1,6 @@
 // One item's details, wherever a view shows them at length: Quick Look (`size="look"`), the
 // search and citation picker's details column and its narrow slide-in (`size="pane"`), and
-// cards (`size="card"`). A source shows its title, full byline, where it was published, its
+// cards (`size="card"`), and under a row in a narrow library (`size="inline"`, inline-detail.tsx). A source shows its title, full byline, where it was published, its
 // identifiers, tags and abstract next to its first page; a linked file its first page or
 // slide (key-office-host draws documents and decks) and where it is; a note, page, highlight,
 // canvas or entity what the hover card shows of it, larger. It draws no frame of its own:
@@ -19,7 +19,7 @@ import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import "./item-detail.css";
 
 export type DetailItem = ItemLink & { title?: string };
-export type DetailSize = "look" | "pane" | "card";
+export type DetailSize = "look" | "pane" | "card" | "inline";
 
 interface DetailProps {
   item: DetailItem;

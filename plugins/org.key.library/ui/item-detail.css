@@ -213,3 +213,33 @@
     animation: none;
   }
 }
+
+/* L11: under a row in a narrow library: a compact header, the first page small beside the facts. */
+.kx-detail[data-size="inline"] .kx-item-title {
+  font-size: var(--kx-font-size-body);
+  font-weight: 600;
+  -webkit-line-clamp: 2;
+}
+.kx-detail[data-size="inline"] .kx-detail-actions {
+  padding-bottom: 10px;
+}
+.kx-detail[data-size="inline"][data-media] .kx-detail-body {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: start;
+}
+.kx-detail[data-size="inline"] .kx-detail-page img,
+.kx-detail[data-size="inline"] .kx-detail-page-blank {
+  width: 96px;
+}
+.kx-detail[data-size="inline"] .kx-detail-abstract p {
+  display: -webkit-box;
+  -webkit-line-clamp: 8;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.kx-inline-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}

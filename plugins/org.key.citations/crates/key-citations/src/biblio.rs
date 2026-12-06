@@ -114,7 +114,13 @@ pub fn dispatch(library: &Citations, command: &str, args: &Json) -> Option<Resul
         // `sources` instead of `ids`: works not in the library (the Inbox), in a source's shape.
         "store_biblio_copy" => (|| match arg::<Option<Vec<Json>>>(args, "sources")? {
             Some(works) => json_output(copy_works(store, works, &arg::<String>(args, "format")?)?),
-            None => json_output(export::quick_copy(store, &arg::<Vec<String>>(args, "ids")?, &arg::<String>(args, "format")?)?),
+            None => {
+                let (ids, format) = (arg::<Vec<String>>(args, "ids")?, arg::<String>(args, "format")?);
+                match format.as_str() {
+                    "key-cite" | "key-cite-in-text" => json_output(cite_payload(store, &ids, &format)?),
+                    _ => json_output(export::quick_copy(store, &ids, &format)?),
+                }
+            }
         })(),
         "store_citation_key" => arg::<String>(args, "id").and_then(|id| json_output(store.citation_key(&id)?)),
         // { keys } -> [id | null], in order: the sources a LaTeX document's cite keys name.
@@ -199,6 +205,23 @@ pub fn start_watcher(store: Store, stopped: Arc<AtomicBool>) {
 
 /// Quick copy of works not in the library: each gets a key by the library's pattern, unique
 /// among them.
+/// V7: what Key's clipboard carries for a citation (`application/x-key-cite+json`, renderer
+/// `cite-clipboard.ts`), so a paste anywhere in Key inserts a live citation: the sources that
+/// exist, in the order given, as a reference (`key-cite`) or an in-text citation.
+fn cite_payload(store: &Store, ids: &[String], format: &str) -> Result<String, String> {
+    let mut items = Vec::new();
+    for id in ids {
+        if store.source(id).map_err(|e| e.to_string())?.is_some() {
+            items.push(json!({ "sourceId": id }));
+        }
+    }
+    if items.is_empty() {
+        return Err("Choose sources of this workspace".into());
+    }
+    let mode = if format == "key-cite-in-text" { "in-text" } else { "reference" };
+    Ok(json!({ "v": 1, "items": items, "mode": mode }).to_string())
+}
+
 fn copy_works(store: &Store, works: Vec<Json>, format: &str) -> Result<String, String> {
     use key_store::citation_keys::{KeyPattern, KeySourceFields, unique_key};
     let pattern = KeyPattern::parse(&store.citation_key_pattern()?)?;
@@ -215,4 +238,19 @@ fn copy_works(store: &Store, works: Vec<Json>, format: &str) -> Result<String, S
     let format: key_biblio::Format = serde_json::from_value(Json::from(format)).map_err(|_| format!("Unknown format “{format}”"))?;
     let items: Vec<export::ExportItem> = sources.iter().zip(keys).map(|(source, key)| export::ExportItem { source, notes: vec![], key }).collect();
     Ok(export::write_items(&items, format, &ExportOptions { abstracts: false, ..Default::default() }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn copy_as_key_cite_names_the_sources_that_exist() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let id = store.insert_source(key_store::SourceInput { kind: "reference".into(), ..Default::default() }).unwrap().id;
+        let payload: Json = serde_json::from_str(&cite_payload(&store, &[id.clone(), "missing".into()], "key-cite-in-text").unwrap()).unwrap();
+        assert_eq!(payload, json!({ "v": 1, "items": [{ "sourceId": id }], "mode": "in-text" }));
+        assert!(cite_payload(&store, &["missing".into()], "key-cite").is_err());
+    }
 }

@@ -8,6 +8,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { EMPTY_FIND, FIND_KINDS, KIND_LABEL, kindOf, onPendingFind, sidebarFilter, takePendingFind, useFind, type FindKind, type FindResult, type FindState } from "./global-search";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { openItemAt } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
+import { selectItems } from "../../../apps/key-office/apps/key/src/renderer/item-ui";
+import { itemHref } from "../../../apps/key-office/apps/key/src/renderer/item-link";
 import { bridge, type Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import SearchField from "./search-suggest";
 import { FoundHit, byItem, type ItemGroup } from "./search-results";
@@ -186,6 +188,13 @@ function SearchPageBody({ invoke, workspaceId, active, viewId, webUi }: SearchPa
   useEffect(() => {
     list.current?.querySelector(`[data-index="${current}"]`)?.scrollIntoView({ block: "nearest" });
   }, [current]);
+  // V7: the highlighted result is the selection, so ⇧⌘C, ⇧⌘A and the inspector act on it.
+  const currentItem = active && current >= 0 && current < visible.length ? visible[current].item : undefined;
+  const currentHref = currentItem ? itemHref(currentItem) : "";
+  useEffect(() => {
+    if (currentItem) selectItems([currentItem]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentHref]);
   // Results open beside the search, which stays where it is. A passage of a PDF opens the
   // reader there with the result bar to step through every passage found.
   const passages = all.filter((f) => f.passageId && f.documentHash && f.sourceKind === "pdf");

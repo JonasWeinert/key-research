@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clickSort, fitColumns, moveColumn, resolveColumns, updateColumn, wrappedRowHeight } from "./database-view-model";
+import { clickSort, fitColumns, moveColumn, resolveColumns, updateColumn, wrappedRowHeight, listSlots, gridBand } from "./database-view-model";
 
 const columns = [
   { id: "title", width: 300, pinned: true },
@@ -80,5 +80,26 @@ describe("wrapped titles and hover preview (S5)", () => {
     expect([title.wrap, title.preview]).toEqual([true, true]);
     expect(settings.find((s) => s.id === "authors")).not.toHaveProperty("wrap");
     expect(wrappedRowHeight(40)).toBeGreaterThan(40);
+  });
+});
+
+describe("inline details (L11)", () => {
+  it("put the open row's details right after it, after any group header", () => {
+    const rows = ["a", "b", "c"];
+    expect(listSlots(rows, undefined, 1)).toEqual([{ row: 0 }, { row: 1 }, { row: 1, expand: true }, { row: 2 }]);
+    expect(listSlots(rows, (r) => (r === "a" ? "x" : "y"), 1)).toEqual([
+      { header: "x", row: 0 }, { row: 0 }, { header: "y", row: 1 }, { row: 1 }, { row: 1, expand: true }, { row: 2 },
+    ]);
+    expect(listSlots(rows, undefined, -1)).toEqual([{ row: 0 }, { row: 1 }, { row: 2 }]);
+  });
+
+  it("open a band after the line of cards that holds the item, pointing at its column", () => {
+    const grid = gridBand(10, 4, 5);
+    expect(grid.count).toBe(4);
+    expect(grid.band).toBe(2);
+    expect(grid.column).toBe(1);
+    expect([0, 1, 3].map(grid.line)).toEqual([0, 1, 2]);
+    expect([0, 1, 2].map(grid.slotOfLine)).toEqual([0, 1, 3]);
+    expect(gridBand(10, 4, -1)).toMatchObject({ count: 3, band: -1 });
   });
 });

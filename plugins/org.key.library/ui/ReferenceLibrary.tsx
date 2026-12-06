@@ -9,7 +9,7 @@ import { ChipRow, OverflowItem, OverflowTabs, OverflowToolbar } from "@key/desig
 import { ListRow } from "@key/design-system";
 import { itemAttrs, quickLook, selectItems } from "../../../apps/key-office/apps/key/src/renderer/item-ui";
 import type { SearchGroup } from "../../org.key.search/ui/api";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLibraryStatus } from "../../../apps/key-office/apps/key/src/renderer/status-poll";
 import { ProgressRing } from "../../../apps/key-office/apps/key/src/renderer/progress-ring";
 import { ActivityBanner, Highlight, SectionHeader, Snippet, filterTerms, hasMatch, isIndexing as isActive, jobProgress, queryPattern, referencesProgress, searchGroups, useCollapsedGroups } from "../../../apps/key-office/apps/key/src/renderer/contributions/search";
@@ -57,6 +57,7 @@ import { wrappedRowHeight } from "../../../apps/key-office/apps/key/src/renderer
 import { useTokenPx } from "../../../apps/key-office/apps/key/src/renderer/theme/token-px";
 import { DEFAULT_SORTS, SOURCE_GROUPS, SOURCE_SORTS, SourceCard, groupLabel, legacyColumnSettings, useSourceColumns } from "./library-columns";
 import SelectionPanel from "./SelectionPanel";
+import { InlineDetail } from "./inline-detail";
 import { DuplicatesView, SourceMergeSheet } from "./DuplicatesView";
 import MetadataUpdateSheet from "./MetadataUpdateSheet";
 import { CleanupSheet } from "./CleanupSheet";
@@ -252,8 +253,12 @@ export default function ReferenceLibrary({
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
-  // Too narrow for list and details side by side: details float over the list.
+  // Too narrow for list and details side by side: details float over the list (search results,
+  // several selected) or, in the list, table and grid, open inline under the row (L11).
   const overlay = libraryWidth > 0 && libraryWidth - inspectorWidth < MIN_LIST;
+  // L11: the inline details were closed (a second click, Space or Esc); a click on another row
+  // opens them again there, ↑/↓ keep them as they are.
+  const [inlineClosed, setInlineClosed] = useState(false);
   const clampWidth = (width: number) => {
     const room = (libraryRef.current?.clientWidth ?? 1200) - (overlay ? 48 : MIN_LIST);
     return Math.round(Math.max(MIN_INSPECTOR, Math.min(MAX_INSPECTOR, room, width)));
@@ -479,6 +484,31 @@ export default function ReferenceLibrary({
     const row = rows.find((s) => s.id === focusId);
     if (row) setInspector(row);
   }, [focusId, rows]);
+  // L11: in a narrow list, table or grid the focused source's details open under it.
+  const inline = overlay && scope !== "duplicates";
+  const inlineOpen = inline && !inlineClosed && selected.size <= 1 && !!inspector && inspector.id === focusId;
+  const inlineId = `kx-library-inline-${workspaceId}`;
+  // Space opens and closes them. Quick Look's Space is a capture listener on the document, so
+  // this one listens on the window, which hears the key first (⌘Y still previews).
+  const inlineToggle = useRef<() => boolean>(() => false);
+  inlineToggle.current = () => {
+    if (!inline || !focusId || selected.size > 1) return false;
+    setInlineClosed(inlineOpen);
+    return true;
+  };
+  useEffect(() => {
+    if (!active || !inline) return;
+    const space = (e: KeyboardEvent) => {
+      if (e.key !== " " || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.repeat) return;
+      const target = e.target as HTMLElement | null;
+      if (!target?.closest?.(".kx-library [role='listbox']") || target.closest("input, textarea, select, button, [contenteditable='true'], .ProseMirror")) return;
+      if (!libraryRef.current?.contains(target) || !inlineToggle.current()) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener("keydown", space, true);
+    return () => window.removeEventListener("keydown", space, true);
+  }, [active, inline]);
 
   // Rows on screen are indexed first; nearing the end loads the next page.
   const [range, setRange] = useState<[number, number]>([0, -1]);
@@ -599,6 +629,12 @@ export default function ReferenceLibrary({
       return { kind: "source", ids: [...ids] };
     },
   });
+  // L11: a plain click on the open row closes its details; on another row it opens them there.
+  // (Only a real first click: the list's ↑/↓ arrive here too, with no click count.)
+  const inlineClick = (id: string, event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean; button?: number; detail?: number }) => {
+    if (!inline || event.detail !== 1 || event.shiftKey || event.metaKey || event.ctrlKey || event.button !== 0) return;
+    setInlineClosed(id === focusId && !selected.size ? inlineOpen : false);
+  };
   const select = (id: string, event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) =>
     applySelection(clickSelection({ selected, anchor, focus: focusId }, rows.map((s) => s.id), id, event));
   const move = (delta: number, extend: boolean) => {
@@ -671,7 +707,8 @@ export default function ReferenceLibrary({
       e.preventDefault();
       void trash(selection);
     } else if (e.key === "Escape") {
-      if (selected.size) setSelected(new Set());
+      if (inlineOpen) setInlineClosed(true);
+      else if (selected.size) setSelected(new Set());
       else if (search) setText("");
       else setFocusId(undefined);
     }
@@ -752,11 +789,11 @@ export default function ReferenceLibrary({
   };
 
   // Results only re-render when they change, not on every keystroke; handlers stay stable.
-  const latest = useRef({ select, open, runSearch, onOpenHit, onOpenNote, search });
-  latest.current = { select, open, runSearch, onOpenHit, onOpenNote, search };
+  const latest = useRef({ select, open, runSearch, onOpenHit, onOpenNote, search, inlineClick });
+  latest.current = { select, open, runSearch, onOpenHit, onOpenNote, search, inlineClick };
   const resultHandlers = useMemo<ResultHandlers>(
     () => ({
-      onPointer: (id, e) => latest.current.select(id, e),
+      onPointer: (id, e) => { latest.current.inlineClick(id, e); latest.current.select(id, e); },
       onOpen: (source) => latest.current.open(source),
       onOpenNote: (note) => latest.current.onOpenNote(note),
       onMore: () => {
@@ -983,6 +1020,7 @@ export default function ReferenceLibrary({
 
         {search ? (
           <SearchResults search={search} focusId={focusId} selected={selected} handlers={resultHandlers}
+            inline={inline ? { openId: inlineOpen ? focusId : undefined, id: inlineId, render: (source) => <InlineDetail item={{ kind: "source", id: source.id, title: source.title || "Untitled" }} onOpen={() => open(source)} invoke={invoke} workspaceId={workspaceId} /> } : undefined}
           />
         ) : scope === "duplicates" ? (
           <DuplicatesView invoke={invoke} workspaceId={workspaceId} onChanged={() => void load(0)} onToast={(text) => setToast({ text })} onCleanup={() => setCleanup("all")} />
@@ -1002,9 +1040,11 @@ export default function ReferenceLibrary({
             isFocused={(source) => focusId === source.id}
             onPointer={(source, e) => {
               citationsCopy()?.prepareReferences(workspaceId, [source.id]);
+              inlineClick(source.id, e);
               select(source.id, e);
             }}
             onOpen={open}
+            expansion={inline ? { rowId: inlineOpen ? focusId : undefined, id: inlineId, label: inspector?.title || "Untitled", render: (source) => <InlineDetail item={{ kind: "source", id: source.id, title: source.title || "Untitled" }} onOpen={() => open(source)} invoke={invoke} workspaceId={workspaceId} /> } : undefined}
             onDragStart={dragSources}
             onRange={(first, last) => setRange((r) => (r[0] === first && r[1] === last ? r : [first, last]))}
             renderCard={(source) => <SourceCard source={source} />}
@@ -1031,6 +1071,7 @@ export default function ReferenceLibrary({
                 zotero={zotero}
                 onPointer={(e) => {
                   citationsCopy()?.prepareReferences(workspaceId, [source.id]);
+                  inlineClick(source.id, e);
                   select(source.id, e);
                 }}
                 onOpen={() => open(source)}
@@ -1040,6 +1081,8 @@ export default function ReferenceLibrary({
                 onDragStart={(e) => dragSources(source, e)}
                 wrap={!!titleColumn?.wrap}
                 preview={!!titleColumn?.preview}
+                expanded={inline ? inlineOpen && focusId === source.id : undefined}
+                controls={inlineId}
               />
             )}
           />
@@ -1114,7 +1157,7 @@ export default function ReferenceLibrary({
             onNewProperty={() => setSheet({ mode: "new", targets: rows.filter((s) => selected.has(s.id)) })}
           />
         </aside>
-      ) : inspector && (
+      ) : inspector && !inline && (
         // The details panel is the source's page, the same component as its own tab.
         <aside className="kx-inspector kx-inspector-page" aria-label="Source details">
           <SourceItemPage
@@ -1246,10 +1289,15 @@ export function SourceRow({
   onDragStart,
   wrap = false,
   preview = false,
+  expanded,
+  controls,
 }: {
   /** S5: the title wraps over two lines; resting the pointer on the row opens Quick Look. */
   wrap?: boolean;
   preview?: boolean;
+  /** L11: in a narrow library, whether its details are open under it (and their region's id). */
+  expanded?: boolean;
+  controls?: string;
   source: Source;
   progress?: { fraction?: number; label: string };
   top: number;
@@ -1290,6 +1338,8 @@ export function SourceRow({
       {...(preview ? hoverPreview((from) => quickLook({ kind: "source", id: source.id, title: source.title || "Untitled" }, { from })) : {})}
       role="option"
       aria-selected={selected}
+      aria-expanded={expanded}
+      aria-controls={expanded ? controls : undefined}
       data-focused={focused}
       data-trashed={!!source.trashedAt}
       style={{ transform: `translateY(${top}px)` }}
@@ -1404,11 +1454,14 @@ const SearchResults = memo(function SearchResults({
   focusId,
   selected,
   handlers,
+  inline,
 }: {
   search: SearchState;
   focusId?: string;
   selected: Set<string>;
   handlers: ResultHandlers;
+  /** L11: in a narrow library the focused hit's details open under it. */
+  inline?: { openId?: string; id: string; render: (source: Source) => ReactNode };
 }) {
   const result = search.result;
   const { collapsed, toggle } = useCollapsedGroups();
@@ -1466,14 +1519,22 @@ const SearchResults = memo(function SearchResults({
                   <NoteHitRow key={note.noteId} note={note} pattern={pattern} handlers={handlers} />
                 ))}
                 {inGroup.map((hit) => (
-                  <SearchHitRow
-                    key={hit.sourceId}
-                    hit={hit}
-                    pattern={pattern}
-                    selected={selected.has(hit.sourceId) || (!selected.size && focusId === hit.sourceId)}
-                    focused={focusId === hit.sourceId}
-                    handlers={handlers}
-                  />
+                  <Fragment key={hit.sourceId}>
+                    <SearchHitRow
+                      hit={hit}
+                      pattern={pattern}
+                      selected={selected.has(hit.sourceId) || (!selected.size && focusId === hit.sourceId)}
+                      focused={focusId === hit.sourceId}
+                      handlers={handlers}
+                      expanded={inline ? inline.openId === hit.sourceId : undefined}
+                      controls={inline?.id}
+                    />
+                    {inline && hit.source && inline.openId === hit.sourceId && (
+                      <div id={inline.id} className="kx-db-expansion kx-results-expansion" role="region" aria-label={hit.source.title || "Untitled"}>
+                        <div className="kx-db-expansion-inner">{inline.render(hit.source)}</div>
+                      </div>
+                    )}
+                  </Fragment>
                 ))}
               </>
             )}
@@ -1495,12 +1556,16 @@ const SearchHitRow = memo(function SearchHitRow({
   selected,
   focused,
   handlers,
+  expanded,
+  controls,
 }: {
   hit: SearchHit;
   pattern?: RegExp;
   selected: boolean;
   focused: boolean;
   handlers: ResultHandlers;
+  expanded?: boolean;
+  controls?: string;
 }) {
         const source = hit.source;
         if (!source) return null;
@@ -1516,6 +1581,8 @@ const SearchHitRow = memo(function SearchHitRow({
             className="kx-hit"
             role="option"
             aria-selected={selected}
+            aria-expanded={expanded}
+            aria-controls={expanded ? controls : undefined}
             data-focused={focused}
             data-hit={source.id}
             {...itemAttrs({ kind: "source", id: source.id, title: source.title || "Untitled" })}

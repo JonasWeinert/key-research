@@ -1263,6 +1263,9 @@
               "citationStyle": {
                 "description": "Style id or null; existing handler trims text and treats other JSON as inherited."
               },
+              "defaultCollectionId": {
+                "description": "The collection imports go into when they name none (files, URLs, clips, identifiers); null for the library only. Must be a collection of this workspace."
+              },
               "findPdfOnAdd": {
                 "description": "Boolean; null and other JSON retain the existing false coercion."
               },

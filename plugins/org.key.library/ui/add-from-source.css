@@ -136,3 +136,27 @@
 .kx-add-chooser-cancel:hover {
   background: var(--kx-fill-2);
 }
+
+/* S4: the collection picker on its own (a popover): the search box and a list that scrolls. */
+.kx-collection-picker {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.kx-db-popover .kx-collection-picker {
+  padding-top: 6px;
+}
+.kx-db-popover .kx-collection-picker .kx-add-chooser-list {
+  max-height: 280px;
+  border-bottom: 0;
+}
+.kx-collection-picker .kx-add-chooser-list > label[role="option"]:focus-visible {
+  outline: 2px solid var(--kx-accent);
+  outline-offset: -2px;
+}
+.kx-collection-picker .kx-add-chooser-list > label[aria-selected="true"] {
+  background: var(--kx-accent-soft);
+}
+.kx-add-chooser .kx-collection-picker {
+  flex: 1;
+}

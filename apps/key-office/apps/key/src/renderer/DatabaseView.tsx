@@ -35,6 +35,9 @@ import {
   resolveColumns,
   updateColumn,
   wrappedRowHeight,
+  listSlots,
+  gridBand,
+  type ViewSlot,
   writeViewState,
   type DatabaseLayout,
   type DatabaseViewState,
@@ -455,9 +458,13 @@ interface Props<T> {
   /** Grouped rows (they arrive ordered by group): each row's group, and its header. */
   groupOf?: (row: T) => string;
   renderGroup?: (key: string, row: T) => ReactNode;
+  /** L11: one row's details open under it (list, table) or in a band after its line of cards
+   *  (grid). Set it, with no `rowId`, to mark rows as expandable while none is open. Not with `range`. */
+  expansion?: { rowId?: string; id: string; label?: string; render: (row: T) => ReactNode };
 }
 
-type Slot = { header: string; row: number } | { header?: undefined; row: number };
+type Slot = ViewSlot;
+const EXPANSION_ESTIMATE = 360;
 // Table rows and group heads follow the mode's table row (--kx-row-h-table); these are fallbacks.
 
 const TABLE_ROW = 34;
@@ -502,6 +509,7 @@ function DatabaseViewInner<T>(
     onRanges,
     groupOf,
     renderGroup,
+    expansion,
   }: Props<T>,
   ref: React.Ref<DatabaseViewHandle>,
 ) {
@@ -519,22 +527,19 @@ function DatabaseViewInner<T>(
   const rowCount = range?.total ?? rows.length;
   const rowAt = (index: number) => range ? range.rowAt(index) : rows[index];
   const perRow = layout === "grid" ? Math.max(1, Math.floor((width - GRID_PAD * 2 + CARD_GAP) / ((cardSize?.minWidth ?? CARD_MIN) + CARD_GAP))) : 1;
-  // With groups, a header slot goes before the first row of each.
+  // L11: the open row (an index into `rows`), whose details follow it.
+  const expandedId = expansion?.rowId;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const expanded = useMemo(() => (range || expandedId === undefined ? -1 : rows.findIndex((row) => rowId(row) === expandedId)), [rows, range, expandedId]);
+  // With groups, a header slot goes before the first row of each; the open row's details after it.
   const slots = useMemo<Slot[] | undefined>(() => {
-    if (range || !groupOf || layout === "grid") return undefined;
-    const out: Slot[] = [];
-    let previous: string | undefined;
-    rows.forEach((row, index) => {
-      const key = groupOf(row);
-      if (index === 0 || key !== previous) out.push({ header: key, row: index });
-      out.push({ row: index });
-      previous = key;
-    });
-    return out;
-  }, [rows, range, groupOf, layout]);
+    if (range || (!groupOf && expanded < 0) || layout === "grid") return undefined;
+    return listSlots(rows, groupOf, expanded);
+  }, [rows, range, groupOf, layout, expanded]);
+  const grid = useMemo(() => gridBand(rowCount, perRow, layout === "grid" ? expanded : -1), [rowCount, perRow, layout, expanded]);
   const rangeGroups = layout !== "grid" ? range?.groups ?? [] : [];
   const groupedLayout = useMemo(() => rangeLayout(rangeGroups, range?.collapsedGroups), [rangeGroups, range?.collapsedGroups]);
-  const count = slots ? slots.length : layout === "grid" ? Math.ceil(rowCount / perRow) : rangeGroups.length ? groupedLayout.count : rowCount;
+  const count = slots ? slots.length : layout === "grid" ? grid.count : rangeGroups.length ? groupedLayout.count : rowCount;
   // List rows default to the library row height of the theme's mode (--kx-row-h-library).
   const libraryRow = useTokenPx("--kx-row-h-library", 56);
   const listRowHeight = listRowHeightProp ?? libraryRow;
@@ -547,7 +552,7 @@ function DatabaseViewInner<T>(
   const virtualizer = useVirtualizer({
     count,
     getScrollElement: () => scrollRef.current,
-    estimateSize: (index) => (slots?.[index]?.header !== undefined || (rangeGroups.length > 0 && groupedLayout.slotAt(index).kind === "group") ? groupHead : size),
+    estimateSize: (index) => slots?.[index]?.expand || (layout === "grid" && index === grid.band) ? EXPANSION_ESTIMATE : (slots?.[index]?.header !== undefined || (rangeGroups.length > 0 && groupedLayout.slotAt(index).kind === "group") ? groupHead : size),
     overscan: layout === "grid" ? 3 : 12,
     paddingStart: layout === "grid" ? 14 : 0,
     scrollMargin: 0,
@@ -555,8 +560,8 @@ function DatabaseViewInner<T>(
   useEffect(() => {
     virtualizer.measure();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layout, perRow, size, groupHead, slots, range?.groups, range?.collapsedGroups]);
-  const slotOf = (index: number) => (slots ? Math.max(0, slots.findIndex((s) => s.header === undefined && s.row === index)) : rangeGroups.length ? groupedLayout.slotFor(index) : Math.floor(index / perRow));
+  }, [layout, perRow, size, groupHead, slots, grid, range?.groups, range?.collapsedGroups]);
+  const slotOf = (index: number) => (slots ? Math.max(0, slots.findIndex((s) => s.header === undefined && !s.expand && s.row === index)) : rangeGroups.length ? groupedLayout.slotFor(index) : grid.slotOfLine(Math.floor(index / perRow)));
   useImperativeHandle(
     ref,
     () => ({
@@ -564,15 +569,15 @@ function DatabaseViewInner<T>(
       focus: () => scrollRef.current?.focus(),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [virtualizer, perRow, slots, groupedLayout],
+    [virtualizer, perRow, slots, groupedLayout, grid],
   );
   const items = virtualizer.getVirtualItems();
   const rangeRow = (slot: number) => {
     const result = groupedLayout.slotAt(slot);
     return result.kind === "row" ? result.index : result.group.offset;
   };
-  const first = !items.length ? 0 : slots ? (slots[items[0].index]?.row ?? 0) : rangeGroups.length ? rangeRow(items[0].index) : items[0].index * perRow;
-  const last = !items.length ? -1 : slots ? (slots[items[items.length - 1].index]?.row ?? -1) : rangeGroups.length ? Math.min(rowCount - 1, rangeRow(items[items.length - 1].index)) : Math.min(rowCount - 1, (items[items.length - 1].index + 1) * perRow - 1);
+  const first = !items.length ? 0 : slots ? (slots[items[0].index]?.row ?? 0) : rangeGroups.length ? rangeRow(items[0].index) : grid.line(items[0].index) * perRow;
+  const last = !items.length ? -1 : slots ? (slots[items[items.length - 1].index]?.row ?? -1) : rangeGroups.length ? Math.min(rowCount - 1, rangeRow(items[items.length - 1].index)) : Math.min(rowCount - 1, (grid.line(items[items.length - 1].index) + 1) * perRow - 1);
   const visibleRanges: { offset: number; count: number }[] = [];
   if (rangeGroups.length) for (const item of items) {
     const entry = groupedLayout.slotAt(item.index);
@@ -638,7 +643,28 @@ function DatabaseViewInner<T>(
     onDragOver: onDrop ? (e: React.DragEvent) => { e.preventDefault(); onRowDragOver?.(row, e); } : undefined,
     onDrop: onDrop ? (e: React.DragEvent) => onDrop(row, e) : undefined,
     ...rowAttrs?.(row),
+    ...expandAttrs(row),
   });
+  // L11: an expandable row says whether its details are open and which region holds them.
+  const expandAttrs = (row: T): Record<string, string | undefined> => {
+    if (!expansion) return {};
+    const open = rowId(row) === expansion.rowId;
+    return { "aria-expanded": String(open), "aria-controls": open ? expansion.id : undefined };
+  };
+  const details = (row: T, start: number, index: number, extra?: { className?: string; notch?: number }) => expansion && (
+    <div
+      key={`expansion:${rowId(row)}`}
+      id={expansion.id}
+      className={`kx-db-expansion${extra?.className ? ` ${extra.className}` : ""}`}
+      role="region"
+      aria-label={expansion.label}
+      data-index={index}
+      ref={virtualizer.measureElement}
+      style={{ transform: `translateY(${start}px)`, width: table ? tableWidth : undefined, ...(extra?.notch !== undefined ? ({ "--kx-notch": extra.notch } as CSSProperties) : {}) }}
+    >
+      <div className="kx-db-expansion-inner">{expansion.render(row)}</div>
+    </div>
+  );
 
   // Table rows are memoised (scrolling redraws only the rows that came into view); their
   // handlers reach the latest props through this ref.
@@ -687,7 +713,12 @@ function DatabaseViewInner<T>(
           <div className="kx-db-body" style={{ height: virtualizer.getTotalSize(), width: table ? tableWidth : undefined, ...(table && wrapping ? ({ "--kx-row-h-table": `${tableRowHeight}px` } as CSSProperties) : {}) }}>
             {items.map((item) => {
               if (layout === "grid") {
-                const slice = Array.from({ length: perRow }, (_, i) => rowAt(item.index * perRow + i)).filter((row): row is T => row !== undefined);
+                if (item.index === grid.band) {
+                  const row = rowAt(expanded);
+                  return row ? details(row, item.start, item.index, { className: "is-band", notch: (grid.column + 0.5) / perRow }) : null;
+                }
+                const line = grid.line(item.index);
+                const slice = Array.from({ length: perRow }, (_, i) => rowAt(line * perRow + i)).filter((row): row is T => row !== undefined);
                 return (
                   <div
                     key={item.key}
@@ -695,7 +726,7 @@ function DatabaseViewInner<T>(
                     style={{ transform: `translateY(${item.start}px)`, gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))`, height: cardSize ? size - CARD_GAP : undefined }}
                   >
                     {slice.map((row, index) => (
-                      <div key={rowId(row)} className="kx-db-card" {...rowProps(row, item.index * perRow + index)}>
+                      <div key={rowId(row)} className="kx-db-card" {...rowProps(row, line * perRow + index)}>
                         {renderCard(row, { selected: isSelected(row), focused: isFocused(row) })}
                       </div>
                     ))}
@@ -716,6 +747,7 @@ function DatabaseViewInner<T>(
               const navigationIndex = slot ? slot.row : rangeGroups.length ? rangeRow(item.index) : item.index;
               const row = rowAt(navigationIndex);
               if (!row) return null;
+              if (slot?.expand) return details(row, item.start, item.index);
               if (slot?.header !== undefined)
                 return (
                   <div key={`group:${slot.header}`} className="kx-db-group-head" role="presentation" style={{ transform: `translateY(${item.start}px)`, height: groupHead, width: table ? tableWidth : undefined }}>
@@ -733,7 +765,7 @@ function DatabaseViewInner<T>(
                   start={item.start}
                   selected={isSelected(row)}
                   focused={isFocused(row)}
-                  attrs={rowAttrs?.(row)}
+                  attrs={expansion ? { ...rowAttrs?.(row), ...expandAttrs(row) } : rowAttrs?.(row)}
                   visible={visible}
                   template={template}
                   flags={rowFlags}

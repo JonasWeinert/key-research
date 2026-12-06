@@ -749,7 +749,7 @@
       {
         "name": "library.bibliography.copy",
         "title": "Copy references",
-        "description": "Explicit library sources (ids), or works outside the library in a source's shape (sources), as text in a quick-copy format (sources wins when both are given): bibtex, biblatex, ris, csl-json, pandoc, latex or keys.",
+        "description": "Explicit library sources (ids), or works outside the library in a source's shape (sources), as text in a quick-copy format (sources wins when both are given): bibtex, biblatex, ris, csl-json, pandoc, latex or keys; for library sources also key-cite or key-cite-in-text, the citation Key pastes as a live citation ({v, items: [{sourceId}], mode} as JSON text).",
         "mutates": false,
         "params": {
           "additionalProperties": false,

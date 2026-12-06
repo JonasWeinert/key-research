@@ -531,6 +531,14 @@ export class CitationController {
     // Key's finder answers [] for "Remove citation" (only offered when editing): nothing to insert.
     if (items?.length) this.lastCited = await this.session.insert(items);
   }
+  /** A citation copied in the host app, pasted: its works cited at the caret (after a selection). */
+  async pasteCitation(items: CiteItemRef[]): Promise<void> {
+    this.closeSuggest();
+    this.closeBubble();
+    if (!this.editor.state.selection.collapsed) await this.editor.run("caret.right", {});
+    this.lastCited = await this.session.insert(items);
+    this.editor.focus();
+  }
   /** Cites a work at the caret again (the Citations pane). */
   async citeAgain(id: string): Promise<void> {
     this.closeBubble();

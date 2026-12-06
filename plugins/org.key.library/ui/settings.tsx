@@ -13,6 +13,10 @@ import { MarkdownExportSettings } from "./markdown-export";
 import { FileSettings } from "./file-names";
 import MergeReview from "./MergeReview";
 import { openTagManager } from "./tag-manager-open";
+import { CollectionPicker } from "./collection-picker";
+import { Popover } from "../../../apps/key-office/apps/key/src/renderer/shell-kit";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import type { Collection } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 
 const OWNER = "org.key.library";
 
@@ -36,6 +40,9 @@ function LibraryGeneral({ ws, workspaceId, onClose }: { ws: NonNullable<Settings
             ))}
           </select>
         </Row>
+        <Row label="New imports go to" detail="Files, web pages, clips and identifiers you add without choosing a collection. The Inbox and Add to library start from it too.">
+          <DefaultCollection ws={ws} workspaceId={workspaceId} />
+        </Row>
       </Group>
       <Group title="Organise">
         <Row label="Tags" detail="Rename, merge and tidy this workspace’s tags.">
@@ -50,6 +57,31 @@ function LibraryGeneral({ ws, workspaceId, onClose }: { ws: NonNullable<Settings
           </button>
         </Row>
       </Group>
+    </>
+  );
+}
+
+/** S4: the workspace's default collection for imports, picked with the collection picker. */
+function DefaultCollection({ ws, workspaceId }: { ws: NonNullable<SettingsPageContext["workspaceSettings"]>; workspaceId: string }) {
+  const [collections, setCollections] = useState<Collection[]>([]);
+  const [open, setOpen] = useState<HTMLElement | null>(null);
+  useEffect(() => void libraryAction("library.collection.list", { workspaceId }).then(setCollections).catch(() => {}), [workspaceId]);
+  const current = ws.state?.effective.defaultCollectionId ?? null;
+  const name = collections.find((c) => c.id === current)?.name;
+  const choose = (id: string | null) => {
+    setOpen(null);
+    void ws.patch({ defaultCollectionId: id });
+  };
+  return (
+    <>
+      <button className="kx-settings-button" aria-haspopup="dialog" aria-expanded={!!open} disabled={!ws.state} onClick={(e) => setOpen(open ? null : e.currentTarget)}>
+        <Icon name="collection" size={12} /> {name ?? "The library only"}
+      </button>
+      {open && (
+        <Popover anchor={open} label="New imports go to" onClose={() => setOpen(null)} width={260}>
+          <CollectionPicker autoFocus none="The library only, no collection" collections={collections} selected={current ? [current] : []} onToggle={(id) => choose(id || null)} />
+        </Popover>
+      )}
     </>
   );
 }

@@ -486,3 +486,42 @@
 .kx-list[data-scrolled-x] :is(.kx-db-cell, .kx-db-head-cell)[data-pinned] {
   box-shadow: inset -0.5px 0 0 var(--kx-line-strong), 6px 0 8px -6px var(--kx-shadow-color, var(--kx-line-strong));
 }
+
+/* L11: one row's details under it (list, table) or after its line of cards (grid). */
+.kx-db-expansion {
+  position: absolute;
+  inset: 0 0 auto;
+  box-sizing: border-box;
+  min-width: 100%;
+  padding: 4px 12px 12px;
+}
+.kx-db-expansion-inner {
+  position: relative;
+  padding: 14px 16px;
+  border: 0.5px solid var(--kx-line);
+  border-radius: var(--kx-radius-md);
+  background: var(--kx-bg-raised);
+  animation: kx-db-expand 160ms var(--kx-ease);
+}
+.kx-db-expansion.is-band {
+  padding: 2px 20px 18px;
+}
+/* The band's notch points at the open card. */
+.kx-db-expansion.is-band .kx-db-expansion-inner::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: calc((100% + 20px) * var(--kx-notch, 0.5) - 16px);
+  width: 10px;
+  height: 10px;
+  border-top: 0.5px solid var(--kx-line);
+  border-left: 0.5px solid var(--kx-line);
+  background: inherit;
+  transform: rotate(45deg);
+}
+@keyframes kx-db-expand {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kx-db-expansion-inner { animation: none; }
+}

@@ -1191,6 +1191,12 @@
   color: var(--kx-accent);
   font-weight: 500;
 }
+button.kx-chip-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: default;
+}
 .kx-chip-input:focus {
   background: var(--kx-bg);
   box-shadow: 0 0 0 2px var(--kx-accent-soft);
@@ -2575,4 +2581,10 @@
 }
 [data-pane-tier="narrow"] .kx-library .kx-row:not(:hover, [aria-selected="true"]) .kx-row-star:not([data-on="true"]) {
   display: none;
+}
+
+/* L11: a search hit's details under it in a narrow library (the list's own are placed by the view). */
+.kx-db-expansion.kx-results-expansion {
+  position: static;
+  padding: 2px 0 10px;
 }
