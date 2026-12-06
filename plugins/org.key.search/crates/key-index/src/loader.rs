@@ -210,8 +210,10 @@ mod tests {
     fn bulk_batches_wait_as_long_as_the_person_reads_and_briefly_for_a_user_action() {
         // Reading for 600 ms: more than the store's 250 ms yield, and bulk work keeps waiting.
         let started = Instant::now();
-        let waited = wait_for_turn(|| started.elapsed() < Duration::from_millis(600), || false, Duration::from_millis(100), Duration::from_millis(5));
-        assert!(waited >= Duration::from_millis(600), "{waited:?}");
+        // Checked on the reading signal's own clock: the returned wait starts a moment later, so it
+        // can fall a hair short of 600 ms although bulk work waited for the whole read.
+        wait_for_turn(|| started.elapsed() < Duration::from_millis(600), || false, Duration::from_millis(100), Duration::from_millis(5));
+        assert!(started.elapsed() >= Duration::from_millis(600), "{:?}", started.elapsed());
         // A user action that never ends holds it only up to the cap (no starvation). The cap counts
         // poll steps, not wall time, so count the checks: twenty steps of 5 ms make the 100 ms cap,
         // and then it goes on. Counting, not timing, holds under a loaded machine too.
