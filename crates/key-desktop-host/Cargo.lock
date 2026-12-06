@@ -1852,6 +1852,7 @@ dependencies = [
  "key-scheduler",
  "key-search",
  "key-store",
+ "key-transcribe",
  "key-zotero",
  "quick-xml",
  "regex",
@@ -2195,6 +2196,18 @@ dependencies = [
  "sqlite-vec",
  "unicode-normalization",
  "url",
+]
+
+[[package]]
+name = "key-transcribe"
+version = "0.1.0"
+dependencies = [
+ "key-models",
+ "key-plugin",
+ "key-process",
+ "key-store",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -10,6 +10,8 @@ keeps it once per machine in `~/Library/Application Support/Key/models/<id>/<rev
 | `embeddinggemma-2-q8`: search | `JonasWeinert/key-embeddinggemma-2-gguf` | `embeddinggemma-2-Q8_0.gguf` (310 MB) |
 | `pp-doclayoutv3-fp16`: PDF layout | `JonasWeinert/key-pp-doclayoutv3-onnx` | `model_fp32.onnx` (131 MB) |
 | `arctic-embed-xs-q`: reader search | `JonasWeinert/key-arctic-embed-xs-q` | `onnx/model_quantized.onnx`, `tokenizer.json`, `config.json`, `tokenizer_config.json`, `special_tokens_map.json` (24 MB) |
+| `parakeet-tdt-0.6b-v3-q8`: transcription, 25 European languages (CC-BY-4.0) | `JonasWeinert/key-parakeet-tdt-0.6b-v3-gguf` | `parakeet-tdt-0.6b-v3.q8_0.gguf` (714 MB) |
+| `nemotron-3.5-asr-0.6b-q8`: transcription, 40 languages (OpenMDW-1.1) | `JonasWeinert/key-nemotron-3.5-asr-0.6b-gguf` | `nemotron-3.5-asr-streaming-0.6b.q8_0.gguf` (742 MB) |
 
 Each repository holds `README.md` (the card in `cards/<id>.md`), `LICENSE` (Apache-2.0) and
 the files at the paths above. Until a manifest revision is a commit id, `main` is used and
@@ -31,6 +33,12 @@ node tools/engine-update.mjs check [id] [--strict]          # newer upstream rel
 node tools/engine-update.mjs update <id> --version X [--revision <mirror commit>]
 node tools/engine-update.mjs verify [id]                     # offline; the merge gate runs it
 ```
+
+Engines: `nemo-speech` (NeMo-Speech.cpp 0.3.1, Apache-2.0; its parts MIT, BSD and Apache, KenLM
+LGPL-2.1, run as a separate program) for macOS arm64 (Metal) and x86_64, Linux x86_64 and arm64,
+and Windows x86_64, mirrored as `JonasWeinert/key-nemo-speech` at `<platform>/<release asset>`.
+The transcription models and the engine are not mirrored yet: until they are, they come from
+NVIDIA's Hugging Face and GitHub releases (`upstream`, the same hashes).
 
 ## Development and smokes
 

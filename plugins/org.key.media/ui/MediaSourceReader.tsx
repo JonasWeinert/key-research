@@ -6,6 +6,12 @@ import { MediaImageViewer } from "./MediaImageViewer";
 import { MediaVideoReader } from "./MediaVideoReader";
 import { MediaAnnotations, type AnnotationDraft } from "./MediaAnnotations";
 import { safePlayback } from "./media-video";
+import { useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+/** What Media uses of `org.key.transcribe.transcriber` (org.key.transcribe's ui/api.ts), by name. */
+interface Transcriber {
+    transcribe(workspaceId: string, sourceId: string): Promise<unknown>;
+    cancel(workspaceId: string, sourceId: string): Promise<void>;
+}
 export function MediaSourceReader({ workspaceId, sourceId, initialAnchor, details }: {
     workspaceId: string;
     sourceId: string;
@@ -44,13 +50,24 @@ export function MediaSourceReader({ workspaceId, sourceId, initialAnchor, detail
     catch (e) {
         setError(String(e));
     } };
+    // Transcribe (org.key.transcribe, while it is on): the file's speech, recognised on this computer.
+    const transcriber = useSeam<Transcriber>("org.key.transcribe.transcriber");
+    const transcribe = async () => { try {
+        await transcriber!.transcribe(workspaceId, sourceId);
+        await load();
+        setError("");
+    }
+    catch (e) {
+        setError(String(e));
+    } };
+    const cancelTranscribe = () => void transcriber?.cancel(workspaceId, sourceId);
     if (!state)
         return error ? <p role="alert">{error}</p> : null;
     const { source, media, annotations } = state, src = `key-media://${workspaceId.toLowerCase()}/source/${encodeURIComponent(source.id)}`;
     const playback = source.filePath ? { mode: "video" as const, url: src } : safePlayback(source.properties.mediaPlayback);
     if (source.kind !== "image")
         return playback
-            ? <div className="kx-mv-host" data-source-id={sourceId}><MediaVideoReader sourceId={sourceId} title={source.title || "Video"} playback={playback} media={media} annotations={annotations} seek={seek} details={details} onSave={save} onDelete={remove} onCopy={copy} onCopyAnchor={copyAnchor} onImport={f => void importCaptions(f)} />{error && <p role="alert" className="kx-mv-error">{error}</p>}</div>
+            ? <div className="kx-mv-host" data-source-id={sourceId}><MediaVideoReader sourceId={sourceId} title={source.title || "Video"} playback={playback} media={media} annotations={annotations} seek={seek} details={details} onSave={save} onDelete={remove} onCopy={copy} onCopyAnchor={copyAnchor} onImport={f => void importCaptions(f)} transcribe={transcriber && source.filePath ? { run: transcribe, cancel: cancelTranscribe } : undefined} />{error && <p role="alert" className="kx-mv-error">{error}</p>}</div>
             : <><div className="kx-media" data-source-id={sourceId}><p role="alert">No playable video is stored for this source.</p></div>{details}</>;
     return <div className="kx-media" data-source-id={sourceId}>
  <MediaImageViewer src={src} title={source.title || "Image"} width={media.width || undefined} height={media.height || undefined} focus={focus} annotations={annotations} onSelect={anchor => setDraft({ anchor, text: "" })} onReveal={reveal}/>
