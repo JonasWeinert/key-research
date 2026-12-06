@@ -1557,46 +1557,6 @@
       "contexts": [
         "workspace"
       ],
-      "description": "List the highlights and notes on the source an explicit source id or file content hash names, in their stored order. A hash no source has falls back to the existing legacy-library annotations.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "annotation.highlight.list",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "hash": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "hash"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "items": {
-          "type": "object"
-        },
-        "type": "array"
-      },
-      "target": "desktop",
-      "title": "List a source's highlights"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
       "description": "Read a page of the semantic library's documents with status counts. filter is the existing document filter; projectId, removed, sort, statuses and documentHashes override its fields when given. limit defaults to 100 (1–500), offset to 0; nextOffset is null on the last page.",
       "kinds": [
         "library"
@@ -2253,7 +2213,7 @@
       "contexts": [
         "workspace"
       ],
-      "description": "Scan an explicit project folder (at most maxEntries, default 10000) and import its PDFs in the background.",
+      "description": "Scan an explicit project folder (at most maxEntries, default 10000) and import its PDFs in the background. With mirrorFolders, its folders become nested collections holding their PDFs.",
       "kinds": [
         "library"
       ],
@@ -2269,6 +2229,12 @@
             "minimum": 0,
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "mirrorFolders": {
+            "type": [
+              "boolean",
               "null"
             ]
           },
@@ -2830,7 +2796,7 @@
       "contexts": [
         "workspace"
       ],
-      "description": "Add explicit files (PDFs, documents, media) to the library, into an optional collection, and index them.",
+      "description": "Add explicit files (PDFs, documents, media) to the library, into an optional collection, and index them. With mirrorFolders, a folder among the paths becomes nested collections, one per folder.",
       "kinds": [
         "library"
       ],
@@ -2842,6 +2808,12 @@
           "collectionId": {
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "mirrorFolders": {
+            "type": [
+              "boolean",
               "null"
             ]
           },
@@ -6510,6 +6482,701 @@
       },
       "target": "desktop",
       "title": "List publisher platforms"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "List the highlights and notes on the source an explicit source id or file content hash names, in their stored order, as annotation model v2 payloads (older ones upgraded as read). A hash no source has falls back to the existing legacy-library annotations.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "annotation.highlight.list",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "hash": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "hash"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "target": "desktop",
+      "title": "List a source's highlights"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Annotations across the workspace's sources matching every filter given: palette colours, words in the quote or comment, tags (on the annotation or linked to it), kinds and explicit source ids. sort is updated (newest first, the default) or source (by source title, then place in it); limit (default 200, at most 2000) and offset page through them. Each item has its source's id and title, its page and the annotation (model v2); total counts them all.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "annotation.query",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "colors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "kinds": {
+            "items": {
+              "enum": [
+                "highlight",
+                "underline",
+                "strike",
+                "ink",
+                "region",
+                "bookmark"
+              ]
+            },
+            "type": "array"
+          },
+          "limit": {
+            "maximum": 2000,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "offset": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "sort": {
+            "enum": [
+              "updated",
+              "source",
+              null
+            ]
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "items": {
+            "items": {
+              "properties": {
+                "annotation": {
+                  "type": "object"
+                },
+                "page": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "sourceId": {
+                  "type": "string"
+                },
+                "sourceTitle": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "sourceId",
+                "sourceTitle",
+                "annotation"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Find annotations"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "The workspace's annotation palette in its order: each entry's id, name, meaning, theme token or picked hex colour and shortcut. A new workspace starts with Key's entries. With includeDeleted, removed entries are listed too (annotations of a removed entry keep its last colour).",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "annotation.palette.list",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "includeDeleted": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "properties": {
+            "deleted": {
+              "type": "boolean"
+            },
+            "hex": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "meaning": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "order": {
+              "type": "integer"
+            },
+            "shortcut": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "token": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "order"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "target": "desktop",
+      "title": "List the highlight palette"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Add palette entries (no id) or change existing ones by id: name, meaning, a theme token or an exact hex colour (#rrggbb or #rrggbbaa, kept as picked) and a shortcut. Answers the whole palette.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "annotation.palette.set",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "hex": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "meaning": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "order": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "shortcut": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "token": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "type": "object"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "entries"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "properties": {
+            "deleted": {
+              "type": "boolean"
+            },
+            "hex": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "meaning": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "order": {
+              "type": "integer"
+            },
+            "shortcut": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "token": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "order"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "target": "desktop",
+      "title": "Add or change palette entries"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Remove explicit palette entries by id. Annotations in a removed entry keep its last colour. Answers the palette.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "annotation.palette.remove",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "ids"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "properties": {
+            "deleted": {
+              "type": "boolean"
+            },
+            "hex": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "meaning": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "order": {
+              "type": "integer"
+            },
+            "shortcut": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "token": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "order"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "target": "desktop",
+      "title": "Remove palette entries"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Put the palette entries an explicit id list names first, in that order; the others keep their order after them. Answers the palette.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "annotation.palette.reorder",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "ids"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "properties": {
+            "deleted": {
+              "type": "boolean"
+            },
+            "hex": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "meaning": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "order": {
+              "type": "integer"
+            },
+            "shortcut": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "token": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "order"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "target": "desktop",
+      "title": "Reorder the palette"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Give annotations another palette entry in bulk: those an explicit id list names, those on explicit sources, those of one palette entry (from), or the ones matching all of these given. Answers how many changed.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "annotation.recolor",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sourceIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "to": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "to"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "changed": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "changed"
+        ],
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Recolour annotations"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Find the quoted text of an explicit source's PDF annotations (all, or explicit ids) in its current PDF, by the quote and the text before and after it, and anchor them there again. Answers how many were anchored, how many only approximately, and the ids whose text is no longer in the PDF (left as they were).",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "annotation.reanchor",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sourceId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "sourceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "anchored": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "approximate": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "notFound": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "anchored",
+          "approximate",
+          "notFound"
+        ],
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Anchor annotations again"
     },
     {
       "contexts": [
@@ -24792,7 +25459,7 @@
       "contexts": [
         "workspace"
       ],
-      "description": "Render a PRISMA diagram, table, figure or snippet for a target (docx, note, latex, googleDocs, generic).",
+      "description": "Render a PRISMA diagram, table, figure or snippet for a target (docx, note, latex, googleDocs, generic, file, wordDesktop).",
       "destructive": false,
       "kinds": [
         "library"
@@ -24805,10 +25472,18 @@
           "output": {
             "type": "object"
           },
+          "path": {
+            "description": "For the file target: the .tex or Markdown file. Insert finds the output's marked block there and replaces it, or adds it at the end, and writes a figure beside it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "reviewId": {
             "type": "string"
           },
           "target": {
+            "description": "docx, note, latex, googleDocs, generic, file (a .tex or Markdown file, with path) or wordDesktop",
             "type": [
               "string",
               "null"
@@ -24857,10 +25532,18 @@
           "output": {
             "type": "object"
           },
+          "path": {
+            "description": "For the file target: the .tex or Markdown file. Insert finds the output's marked block there and replaces it, or adds it at the end, and writes a figure beside it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "reviewId": {
             "type": "string"
           },
           "target": {
+            "description": "docx, note, latex, googleDocs, generic, file (a .tex or Markdown file, with path) or wordDesktop",
             "type": [
               "string",
               "null"
@@ -34746,7 +35429,7 @@
       ]
     },
     {
-      "description": "Inserts a Key citation of library works with the text Key formatted for it (key-cite), at a place (DOCX: an anchor and position, default where the caret is; PPTX: a slide's shape or notes, at the end of its text), optionally in a footnote or endnote (DOCX). Answers the new citation's id.",
+      "description": "Inserts a Key citation of library works with the text Key formatted for it (key-cite), at a place (DOCX: an anchor and position, default where the caret is; PPTX: a slide's shape or notes, at the end of its text), optionally in a footnote or endnote (DOCX), or in place of plain text (DOCX `replace`, from citations.scan). Answers the new citation's id.",
       "kinds": [
         "docx",
         "pptx"
@@ -34829,6 +35512,23 @@
               "end"
             ],
             "type": "string"
+          },
+          "replace": {
+            "additionalProperties": false,
+            "properties": {
+              "occurrence": {
+                "description": "Which match of it in the body, 0-based (default 0)",
+                "type": "integer"
+              },
+              "text": {
+                "description": "The text, exactly as in the document",
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "type": "object"
           },
           "shape": {
             "description": "PPTX: the shape (id, name, title, body, subtitle)",
@@ -35406,6 +36106,165 @@
       ]
     },
     {
+      "description": "Finds citations typed as plain text in a Word document — author-year \"(Doe & Roe, 2020; Poe et al., 2019a, p. 4)\" and \"Doe (2020)\", numeric \"[3, 5–7]\" against the document's reference list — and, given library works as CSL-JSON (`library`), the works each can mean. Text that already is a live citation is left out. Each found citation's `text` and `occurrence` are what citations.cite's `replace` takes to turn it into a Key citation. `names` are the authors to look up in the library.",
+      "kinds": [
+        "docx"
+      ],
+      "mutates": false,
+      "name": "office.citation.scanText",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "doc": {
+            "description": "The open document (`document.open` / `document.new` answer it as `doc`)",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "library": {
+            "description": "Library works to match against",
+            "items": {
+              "description": "A work as CSL-JSON, with its library `id`"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "doc"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "additionalProperties": false,
+        "properties": {
+          "found": {
+            "description": "",
+            "items": {
+              "description": "",
+              "properties": {
+                "anchor": {
+                  "description": "Its section (heading:…)",
+                  "type": "string"
+                },
+                "cites": {
+                  "description": "",
+                  "items": {
+                    "description": "",
+                    "properties": {
+                      "authors": {
+                        "description": "",
+                        "items": {
+                          "description": "",
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "entry": {
+                        "description": "Numeric: that entry's text",
+                        "type": "string"
+                      },
+                      "etAl": {
+                        "description": "",
+                        "type": "boolean"
+                      },
+                      "locator": {
+                        "description": "",
+                        "type": "string"
+                      },
+                      "matches": {
+                        "description": "Library work ids",
+                        "items": {
+                          "description": "",
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "number": {
+                        "description": "Numeric: the reference list's entry",
+                        "type": "integer"
+                      },
+                      "year": {
+                        "description": "",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "context": {
+                  "description": "Its paragraph (start)",
+                  "type": "string"
+                },
+                "narrative": {
+                  "description": "Doe (2020)",
+                  "type": "boolean"
+                },
+                "occurrence": {
+                  "description": "Which match of `text` in the body, 0-based",
+                  "type": "integer"
+                },
+                "paragraph": {
+                  "description": "In the section, 0-based",
+                  "type": "integer"
+                },
+                "status": {
+                  "description": "With `library`: matched, ambiguous or unmatched",
+                  "type": "string"
+                },
+                "style": {
+                  "description": "author-year or numeric",
+                  "type": "string"
+                },
+                "text": {
+                  "description": "The citation as typed",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "names": {
+            "description": "Family names to look up",
+            "items": {
+              "description": "",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "references": {
+            "description": "The document's reference list",
+            "items": {
+              "description": "",
+              "properties": {
+                "number": {
+                  "description": "",
+                  "type": "integer"
+                },
+                "text": {
+                  "description": "",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "found",
+          "names",
+          "references"
+        ],
+        "type": "object"
+      },
+      "title": "Find plain-text citations",
+      "target": "office",
+      "contexts": [
+        "document"
+      ]
+    },
+    {
       "description": "The engine's own commands (WordCraft's for Word documents, DeckCraft's for decks): id, label, ribbon place, shortcut, parameters and whether it changes the document. `filter` matches id, label or place.",
       "kinds": [
         "docx",
@@ -35842,6 +36701,23 @@
             "type": "boolean",
             "description": "PPTX: in the speaker notes"
           },
+          "replace": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string",
+                "description": "Plain text the citation takes the place of, exactly as in the document (citations.scan)"
+              },
+              "occurrence": {
+                "type": "integer",
+                "description": "Which match of it in the body, 0-based (default 0)"
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "description": "DOCX: in place of plain text"
+          },
           "style": {
             "type": "string",
             "description": "A citation style id (default: the library's, Settings › Citations)"
@@ -35887,6 +36763,59 @@
           },
           "bibliography": {
             "type": "string"
+          }
+        }
+      },
+      "target": "office",
+      "contexts": [
+        "document"
+      ]
+    },
+    {
+      "name": "office.citation.scan",
+      "title": "Scan for plain-text citations",
+      "description": "Finds citations typed as plain text in a Word document (author-year \"(Doe & Roe, 2020)\", \"Doe (2020)\", numeric \"[3]\" against its reference list) and matches them against the library: each with its status (matched, ambiguous, unmatched) and the works it can mean. citations.cite with `replace` turns one into a live Key citation.",
+      "kinds": [
+        "docx"
+      ],
+      "mutates": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "doc": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The open document"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "The library (workspace) whose works it cites and whose citation style it uses"
+          }
+        },
+        "required": [
+          "doc",
+          "workspaceId"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "works": {
+            "type": "object",
+            "description": "The matched works by id: title, authors, year"
           }
         }
       },
@@ -44536,8 +45465,8 @@
       "mutates": true
     },
     {
-      "title": "Toggle a saved page's panel",
-      "description": "Shows the named tab of a saved web page's panel (its source page), switches to it, or closes the panel when that tab already shows. Returns the tab shown, or false when closed.",
+      "title": "Toggle a reader's panel",
+      "description": "Shows the named tab (details, references, highlights, agent) of a saved web page's or a library PDF's panel (its source page), switches to it, or closes the panel when that tab already shows. Returns the tab shown, or false when closed.",
       "params": {
         "type": "object",
         "properties": {

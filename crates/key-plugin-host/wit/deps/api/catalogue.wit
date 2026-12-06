@@ -475,16 +475,96 @@ interface %ai {
     %test: func(params: %test-params) -> result<json, action-error>;
 }
 
+interface %annotation {
+    use types.{json, action-error};
+
+    record %query-params {
+        %workspace-id: string,
+        %colors: option<list<string>>,
+        %text: option<string>,
+        %tags: option<list<string>>,
+        %kinds: option<json>,
+        %sources: option<list<string>>,
+        %sort: option<json>,
+        %limit: option<s64>,
+        %offset: option<s64>,
+    }
+
+    /// Annotations across the workspace's sources matching every filter given: palette colours, words in the quote or comment, tags (on the annotation or linked to it), kinds and explicit source ids. sort is updated (newest first, the default) or source (by source title, then place in it); limit (default 200, at most 2000) and offset page through them. Each item has its source's id and title, its page and the annotation (model v2); total counts them all.
+    %query: func(params: %query-params) -> result<json, action-error>;
+
+    record %reanchor-params {
+        %workspace-id: string,
+        %source-id: string,
+        %ids: option<list<string>>,
+    }
+
+    /// Find the quoted text of an explicit source's PDF annotations (all, or explicit ids) in its current PDF, by the quote and the text before and after it, and anchor them there again. Answers how many were anchored, how many only approximately, and the ids whose text is no longer in the PDF (left as they were).
+    /// Mutates.
+    %reanchor: func(params: %reanchor-params) -> result<json, action-error>;
+
+    record %recolor-params {
+        %workspace-id: string,
+        %to: string,
+        %ids: option<list<string>>,
+        %source-ids: option<list<string>>,
+        %from: option<string>,
+    }
+
+    /// Give annotations another palette entry in bulk: those an explicit id list names, those on explicit sources, those of one palette entry (from), or the ones matching all of these given. Answers how many changed.
+    /// Mutates.
+    %recolor: func(params: %recolor-params) -> result<json, action-error>;
+}
+
 interface %annotation-highlight {
     use types.{json, action-error};
 
     record %list-params {
-        %hash: string,
         %workspace-id: string,
+        %hash: string,
     }
 
-    /// List the highlights and notes on the source an explicit source id or file content hash names, in their stored order. A hash no source has falls back to the existing legacy-library annotations.
+    /// List the highlights and notes on the source an explicit source id or file content hash names, in their stored order, as annotation model v2 payloads (older ones upgraded as read). A hash no source has falls back to the existing legacy-library annotations.
     %list: func(params: %list-params) -> result<json, action-error>;
+}
+
+interface %annotation-palette {
+    use types.{json, action-error};
+
+    record %list-params {
+        %workspace-id: string,
+        %include-deleted: option<bool>,
+    }
+
+    /// The workspace's annotation palette in its order: each entry's id, name, meaning, theme token or picked hex colour and shortcut. A new workspace starts with Key's entries. With includeDeleted, removed entries are listed too (annotations of a removed entry keep its last colour).
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %remove-params {
+        %workspace-id: string,
+        %ids: list<string>,
+    }
+
+    /// Remove explicit palette entries by id. Annotations in a removed entry keep its last colour. Answers the palette.
+    /// Mutates.
+    %remove: func(params: %remove-params) -> result<json, action-error>;
+
+    record %reorder-params {
+        %workspace-id: string,
+        %ids: list<string>,
+    }
+
+    /// Put the palette entries an explicit id list names first, in that order; the others keep their order after them. Answers the palette.
+    /// Mutates.
+    %reorder: func(params: %reorder-params) -> result<json, action-error>;
+
+    record %set-params {
+        %workspace-id: string,
+        %entries: json,
+    }
+
+    /// Add palette entries (no id) or change existing ones by id: name, meaning, a theme token or an exact hex colour (#rrggbb or #rrggbbaa, kept as picked) and a shortcut. Answers the whole palette.
+    /// Mutates.
+    %set: func(params: %set-params) -> result<json, action-error>;
 }
 
 interface %api {
@@ -2722,10 +2802,11 @@ interface %library-import {
     record %files-params {
         %paths: list<string>,
         %collection-id: option<string>,
+        %mirror-folders: option<bool>,
         %workspace-id: string,
     }
 
-    /// Add explicit files (PDFs, documents, media) to the library, into an optional collection, and index them.
+    /// Add explicit files (PDFs, documents, media) to the library, into an optional collection, and index them. With mirrorFolders, a folder among the paths becomes nested collections, one per folder.
     /// Mutates.
     %files: func(params: %files-params) -> result<json, action-error>;
 }
@@ -3077,10 +3158,11 @@ interface %library-project-folders {
     record %scan-params {
         %id: string,
         %max-entries: option<s64>,
+        %mirror-folders: option<bool>,
         %workspace-id: string,
     }
 
-    /// Scan an explicit project folder (at most maxEntries, default 10000) and import its PDFs in the background.
+    /// Scan an explicit project folder (at most maxEntries, default 10000) and import its PDFs in the background. With mirrorFolders, its folders become nested collections holding their PDFs.
     /// Mutates.
     %scan: func(params: %scan-params) -> result<json, action-error>;
 }
@@ -7435,7 +7517,9 @@ world catalogue {
     import %access-status;
     import %agent;
     import %ai;
+    import %annotation;
     import %annotation-highlight;
+    import %annotation-palette;
     import %api;
     import %api-clients;
     import %api-sessions;

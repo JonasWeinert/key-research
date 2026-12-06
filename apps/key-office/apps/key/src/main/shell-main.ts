@@ -2112,7 +2112,7 @@ function dockPanel(pdf: OwnedView, page: OwnedView) {
 /** A PDF reader's panel: shows the source's page beside the PDF on `tab` (details,
  *  references, the agent), switches to it, or hides the panel when it shows that already.
  *  Resolves to what the panel shows then, or false. */
-async function togglePdfPanel(w: ShellWindow | undefined, v: OwnedView, tab?: PanelTab): Promise<PanelTab | false> {
+async function togglePdfPanel(w: ShellWindow, v: OwnedView, tab?: PanelTab): Promise<PanelTab | false> {
   if (v.kind !== "pdf" || !v.workspaceId) throw Error("Not a PDF reader");
   if (v.temp) throw Error("Add this PDF to your library first");
   if (v.panel && tab && (v.panel.tab ?? "details") !== tab) {
