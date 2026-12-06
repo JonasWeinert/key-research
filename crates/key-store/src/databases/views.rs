@@ -412,7 +412,8 @@ pub struct ViewWindow {
 #[derive(Clone)]
 struct ViewIndex {
     positions: Vec<usize>,
-    tree_metadata: Vec<(usize, usize, bool)>,
+    /// Depth, child count and context per position: u32s keep a cached index of a large tree small.
+    tree_metadata: Vec<(u32, u32, bool)>,
     groups: Vec<ViewGroup>,
     resolved_dependent: bool,
     formula_dependent: bool,
@@ -1167,7 +1168,7 @@ impl TableSnapshot {
                 .map(|(key, index)| {
                     key.capacity()
                         + index.positions.capacity() * size_of::<usize>()
-                        + index.tree_metadata.capacity() * size_of::<(usize, usize, bool)>()
+                        + index.tree_metadata.capacity() * size_of::<(u32, u32, bool)>()
                         + index.groups.capacity() * size_of::<ViewGroup>()
                         + index
                             .groups
@@ -1582,14 +1583,14 @@ impl TableSnapshot {
                     }
                     for row in &tree[*start..*end] {
                         positions.push(row.position);
-                        metadata.push((row.depth, row.child_count, row.context));
+                        metadata.push((row.depth as u32, row.child_count as u32, row.context));
                     }
                     previous = Some(key);
                 }
             } else {
                 for row in tree {
                     positions.push(row.position);
-                    metadata.push((row.depth, row.child_count, row.context));
+                    metadata.push((row.depth as u32, row.child_count as u32, row.context));
                 }
             }
             return Ok(ViewIndex {
@@ -1660,8 +1661,8 @@ impl TableSnapshot {
                 let row = &self.rows[*i];
                 let mut public = row.to_public_with_projection(&self.database.schema, spec.bounded_relations.then_some(spec));
                 if let Some(&(depth, child_count, context)) = index.tree_metadata.get(position) {
-                    public.depth = depth;
-                    public.child_count = child_count;
+                    public.depth = depth as usize;
+                    public.child_count = child_count as usize;
                     public.context = context;
                 }
                 if let Some(viewer) = &spec.viewer {
