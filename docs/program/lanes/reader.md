@@ -6,7 +6,7 @@ Queue from `docs/program/roadmap-2026-12.md` §2.7, in order.
 - [x] R1 Turn off citation hover cards and link marks
 - [x] R2 Default zoom: fit page height (command `pdf.fit-page`; its View › Page Layout place comes with app S9)
 - [x] F5b Saved view state per document
-- [ ] R3 Remember zoom and position after a restart
+- [x] R3 Remember zoom and position after a restart
 - [ ] R11 Two-page view
 - [ ] F4a Text-selection contribution, shell half
 - [ ] S3 Look up selected text

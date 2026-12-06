@@ -38,4 +38,9 @@ describe("saved window arrangements", () => {
     expect(readSavedTabs({ tabs: [{ layout: { split: "diagonal" }, active: 0 }], active: 0 })).toBeUndefined();
     expect(readSavedTabs(null)).toBeUndefined();
   });
+  it("keeps a PDF tab's place (page, zoom, layout) so it reopens there after a restart", () => {
+    const viewState = { zoom: 1.4, pageIndex: 12, pageOffsetFraction: 0.3, horizontalFraction: 0, spread: "two" };
+    const saved = { groups: [{ tabs: [{ view: { ...pdf, viewState } }], active: 0, size: 1 }], active: 0 };
+    expect(readSavedTabs(JSON.parse(JSON.stringify(saved)))?.groups[0].tabs[0].view).toEqual({ ...pdf, viewState });
+  });
 });
