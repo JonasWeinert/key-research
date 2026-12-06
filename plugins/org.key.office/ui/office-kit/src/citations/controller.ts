@@ -531,17 +531,46 @@ export class CitationController {
   }
 
   // ── commands ─────────────────────────────────────────────────────────
-  /** Insert Citation (⌃⌘C, ribbon): the bubble of the citation at the caret, else Key's finder. */
+  /** Insert Citation (⌃⌘C, ribbon): Key's finder. At a citation (the caret in it, or its bubble)
+   *  the finder edits that citation: its works to add to, remove or change; another manager's
+   *  citation (Zotero, EndNote…) comes in with its works too, and is written as Key's citation
+   *  in the document's format once the finder answers. */
   async insertCitation(): Promise<void> {
     this.closeSuggest();
     if (this.uiState.bubble && !this.uiState.bubble.foreign) return this.editInFinder("edit");
-    const at = await this.target.at().catch(() => null);
-    if (at && this.find(at.id)) return this.openBubble(at.id, { focus: true });
+    const bubbled = this.uiState.bubble?.foreign ? this.find(this.uiState.bubble.citationId) : null;
+    const at = bubbled ? null : await this.target.at().catch(() => null);
+    const hit = bubbled ?? (at ? this.find(at.id) : null);
+    if (hit) return this.editAt(hit);
     // A selection stays: the citation goes after it (as in notes).
     if (!this.editor.state.selection.collapsed) await this.editor.run("caret.right", {});
     const items = await this.pick({ anchor: this.editor.caretRect() ?? this.fallbackAnchor(), mode: "insert" });
     // Key's finder answers [] for "Remove citation" (only offered when editing): nothing to insert.
     if (items?.length) this.lastCited = await this.session.insert(items);
+  }
+  /** Key's finder for the citation at the caret (Insert Citation there). */
+  async editAt(hit: AnyCitation): Promise<void> {
+    const anchor = this.clientRect(hit.c.id) ?? this.editor.caretRect() ?? this.fallbackAnchor();
+    this.closeBubble();
+    if (!hit.foreign) {
+      const items = await this.pick({ anchor, mode: "edit", intent: "edit", initial: hit.c.items }, hit.c);
+      if (items === null) return;
+      if (!items.length) return this.session.remove(hit.c.id);
+      if (!sameItems(items, hit.c.items)) await this.session.edit(hit.c.id, items);
+      await this.target.select(hit.c.id).catch(() => undefined);
+      return;
+    }
+    const resolved = this.library.resolveForeign(hit.c.id);
+    if (!resolved?.items.length) return void this.editor.host.notify?.(`Key could not tell which works this ${managerOf(hit.c)} citation cites. Cite them again, or convert it in the Citations pane.`, "info");
+    const items = await this.pick({ anchor, mode: "edit", intent: "edit", initial: resolved.items, documentItems: resolved.docItems }, hit.c);
+    if (items === null) return;
+    if (!items.length) {
+      await this.session.remove(hit.c.id).catch(() => this.editor.host.notify?.("Key could not remove this citation. Delete it in the text.", "warning"));
+      return;
+    }
+    const used = resolved.docItems.filter((d) => items.some((i) => i.id === (d as { id: string }).id));
+    const r = await this.session.convertResolved([{ id: hit.c.id, items }], used);
+    if (!r.converted) this.editor.host.notify?.("Key could not write this citation. It was left as it was.", "warning");
   }
   /** A citation copied in the host app, pasted: its works cited at the caret (after a selection). */
   async pasteCitation(items: CiteItemRef[]): Promise<void> {
@@ -570,14 +599,16 @@ export class CitationController {
   }
 
   /** Opens Key's finder with what it needs to know about this document. */
-  async pick(options: Omit<CitationPickOptions, "cited" | "context" | "styleClass" | "style" | "locale">, around?: KeyCitation): Promise<CiteItemRef[] | null> {
+  async pick(options: Omit<CitationPickOptions, "cited" | "context" | "styleClass" | "style" | "locale">, around?: { before?: string; after?: string }): Promise<CiteItemRef[] | null> {
     // Editing: the words around the citation; inserting: around the caret.
     const context = around && (around.before !== undefined || around.after !== undefined) ? { before: around.before ?? "", after: around.after ?? "" } : await (this.target.context?.() ?? Promise.reject()).catch(() => undefined);
     const s = this.session.state;
     this.finderOpen = true;
     try {
       const docIds = new Set([...this.cited().map((w) => w.id), ...(options.initial ?? []).map((i) => i.id)].filter(isDocId));
-      const documentItems = [...docIds].map((id) => this.session.docItem(id)).filter((x) => x !== undefined);
+      // A citation's own works not in the document's data yet (another manager's citation).
+      const given = (options.documentItems ?? []) as { id?: string }[];
+      const documentItems = [...[...docIds].filter((id) => !given.some((g) => g.id === id)).map((id) => this.session.docItem(id)).filter((x) => x !== undefined), ...given];
       return await this.provider
         .pick({ ...options, cited: this.cited(), context, styleClass: this.session.styleClass(), style: s.style, locale: s.locale, ...(documentItems.length ? { documentItems } : {}) })
         .catch(() => null);

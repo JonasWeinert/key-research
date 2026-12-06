@@ -307,23 +307,36 @@ export class DocLibrary {
     const docItems = new Map<string, unknown>();
     const conversions: { id: string; items: CiteItemRef[] }[] = [];
     for (const c of foreign) {
-      const works = fresh.get(c.id) ?? [];
-      const items: CiteItemRef[] = [];
-      let ok = works.length > 0;
-      (c.items ?? []).forEach((item, j) => {
-        const w = works[j];
-        const { id: _foreign, ...rest } = item;
-        if (w?.libraryId && w.status === "certain") items.push({ ...rest, id: w.libraryId });
-        else if (w?.csl) {
-          const id = docIdFor(w.csl);
-          docItems.set(id, { ...(w.csl as object), id });
-          items.push({ ...rest, id });
-        } else ok = false;
-      });
-      conversions.push({ id: c.id, items: ok ? items : [] });
+      const resolved = this.resolveWith(c, fresh.get(c.id) ?? []);
+      for (const d of resolved.docItems) docItems.set((d as { id: string }).id, d);
+      conversions.push({ id: c.id, items: resolved.complete ? resolved.items : [] });
     }
     const r = await this.session.convertResolved(conversions, [...docItems.values()]);
     return { ...r, added };
+  }
+
+  /** Another manager's citation as Key would cite it, without changing it: each work from the
+   *  library when it is there for sure (or confirmed), else as a document-only work from the
+   *  citation's own details. `complete`: every work could be resolved. */
+  resolveForeign(citationId: string): { items: CiteItemRef[]; docItems: unknown[]; complete: boolean } | null {
+    const c = this.session.state.foreign.find((f) => f.id === citationId);
+    return c ? this.resolveWith(c, this.get().byCitation.get(c.id) ?? []) : null;
+  }
+  private resolveWith(c: DocCitation, works: (DocWork | null | undefined)[]): { items: CiteItemRef[]; docItems: unknown[]; complete: boolean } {
+    const items: CiteItemRef[] = [];
+    const docItems: unknown[] = [];
+    let complete = works.length > 0;
+    (c.items ?? []).forEach((item, j) => {
+      const w = works[j];
+      const { id: _foreign, ...rest } = item;
+      if (w?.libraryId && w.status === "certain") items.push({ ...rest, id: w.libraryId });
+      else if (w?.csl) {
+        const id = docIdFor(w.csl);
+        docItems.push({ ...(w.csl as object), id });
+        items.push({ ...rest, id });
+      } else complete = false;
+    });
+    return { items, docItems, complete };
   }
 
   /** Key citations of document-only works that are in the library now: cite the library work. */

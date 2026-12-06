@@ -424,9 +424,14 @@ export class WordCitationTarget implements CitationTarget {
     return Word.run(async (context: any) => {
       const selection = context.document.getSelection();
       const scanned = await this.scan(context);
+      // Key's links (their span) and other managers' fields (the field's result) alike.
       const checks = [...this.listed.values()].map((l) => {
         const s = scanned[l.place.story];
-        if (!s || !("links" in l.place)) return null;
+        if (!s) return null;
+        if (!("links" in l.place)) {
+          const field = s.fields[l.place.field];
+          return field ? { l, where: selection.compareLocationWith(field.result) } : null;
+        }
         const first = s.links[l.place.links[0]];
         const last = s.links[l.place.links[l.place.links.length - 1]];
         return first && last ? { l, where: selection.compareLocationWith(first.expandTo(last)) } : null;
