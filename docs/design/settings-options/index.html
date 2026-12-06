@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Key Settings: full-window mockup</title>
+<style>
+/* Key's --kx-* tokens (teal accent), copied from apps/key-office/apps/key/src/renderer/native.css. */
+.t-light {
+  --kx-bg:#ffffff; --kx-bg-raised:#ffffff; --kx-bg-sunken:#f5f5f7; --kx-sidebar:#ececee;
+  --kx-text:#1d1d1f; --kx-text-2:#67676c; --kx-text-3:#a1a1a6;
+  --kx-line:rgb(0 0 0 / .08); --kx-line-strong:rgb(0 0 0 / .14); --kx-fill:rgb(0 0 0 / .05); --kx-fill-2:rgb(0 0 0 / .08);
+  --kx-field-bg:#ffffff; --kx-field-border:rgb(0 0 0 / .44); --kx-sidebar-selected:rgb(0 0 0 / .09);
+  --kx-accent:#177878; --kx-accent-ink:#ffffff; --kx-accent-soft:rgb(23 120 120 / .11); --kx-accent-text:#136a6a;
+  --kx-magic:#c81e9e; --kx-red-text:#c0342a; --kx-green-text:#187b43; --kx-amber-text:#9b5d00;
+  --kx-shadow-sm:0 .5px 1px rgb(0 0 0 / .1),0 0 0 .5px rgb(0 0 0 / .1);
+  --kx-shadow-pop:0 12px 32px -6px rgb(0 0 0 / .22),0 0 0 .5px rgb(0 0 0 / .12);
+  --tile-a:#ffffff; --tile-b:#e2e2e8; --tile-rim:rgb(0 0 0 / .14); --switch-off:rgb(0 0 0 / .16); --knob:#ffffff;
+  --match:rgb(255 196 0 / .36); --page-bg:#e4e4e8; --window-edge:rgb(0 0 0 / .14);
+  color-scheme: light;
+}
+.t-dark {
+  --kx-bg:#1e1e20; --kx-bg-raised:#2a2a2d; --kx-bg-sunken:#19191b; --kx-sidebar:#262628;
+  --kx-text:#f2f2f4; --kx-text-2:#a1a1a8; --kx-text-3:#6f6f76;
+  --kx-line:rgb(255 255 255 / .08); --kx-line-strong:rgb(255 255 255 / .15); --kx-fill:rgb(255 255 255 / .06); --kx-fill-2:rgb(255 255 255 / .1);
+  --kx-field-bg:rgb(255 255 255 / .055); --kx-field-border:rgb(255 255 255 / .36); --kx-sidebar-selected:rgb(255 255 255 / .11);
+  --kx-accent:#5cc4c0; --kx-accent-ink:#111114; --kx-accent-soft:rgb(92 196 192 / .18); --kx-accent-text:#7dd3cf;
+  --kx-magic:#ff74d4; --kx-red-text:#ff7d76; --kx-green-text:#3bd17f; --kx-amber-text:#ffb340;
+  --kx-shadow-sm:0 0 0 .5px rgb(255 255 255 / .12);
+  --kx-shadow-pop:0 14px 36px -6px rgb(0 0 0 / .65),0 0 0 .5px rgb(255 255 255 / .14);
+  --tile-a:#3b3b40; --tile-b:#151517; --tile-rim:rgb(255 255 255 / .16); --switch-off:rgb(255 255 255 / .2); --knob:#f2f2f4;
+  --match:rgb(255 204 0 / .3); --page-bg:#0f0f10; --window-edge:rgb(255 255 255 / .14);
+  color-scheme: dark;
+}
+:root { --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,monospace; --ease:cubic-bezier(.2,.8,.2,1); }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font: 13px/1.4 var(--font); background: var(--page-bg); color: var(--kx-text); -webkit-font-smoothing: antialiased; transition: background .2s; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: default; }
+::selection { background: var(--kx-accent-soft); }
+:focus-visible { outline: 2px solid var(--kx-accent); outline-offset: 1px; }
+svg.g { flex: none; display: block; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* The page around the window */
+.page { max-width: 1240px; margin: 0 auto; padding: 28px 20px 64px; }
+.page > header { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.page h1 { font-size: 22px; font-weight: 700; letter-spacing: -.015em; margin: 0; }
+.page header p { margin: 4px 0 0; color: var(--kx-text-2); max-width: 62ch; }
+.demo { margin-left: auto; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.demo label { display: flex; align-items: center; gap: 6px; color: var(--kx-text-2); font-size: 12px; }
+.seg { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--kx-fill-2); }
+.seg button { border: 0; background: none; height: 22px; padding: 0 10px; border-radius: 6px; font-size: 12px; color: var(--kx-text-2); }
+.seg button[aria-pressed="true"] { background: var(--kx-bg-raised); color: var(--kx-text); box-shadow: var(--kx-shadow-sm); font-weight: 500; }
+
+/* The window */
+.window { height: 780px; min-width: 980px; border-radius: 12px; overflow: hidden; background: var(--kx-bg); box-shadow: var(--kx-shadow-pop), 0 0 0 .5px var(--window-edge); display: grid; grid-template-columns: 248px 1fr; }
+.scroller { overflow-x: auto; padding: 4px; margin: -4px; }
+.side { background: var(--kx-sidebar); border-right: .5px solid var(--kx-line-strong); display: flex; flex-direction: column; min-height: 0; }
+.lights { height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 14px; flex: none; }
+.lights i { width: 12px; height: 12px; border-radius: 50%; background: var(--kx-fill-2); box-shadow: inset 0 0 0 .5px var(--kx-line-strong); }
+.back { display: flex; align-items: center; gap: 6px; margin: 0 10px 8px; padding: 0 8px 0 4px; height: 28px; border: 0; border-radius: 6px; background: none; font-weight: 600; text-align: left; }
+.back:hover { background: var(--kx-fill); }
+.back kbd { margin-left: auto; }
+kbd { font: 500 10px/1 var(--font); color: var(--kx-text-2); padding: 3px 5px; border-radius: 4px; background: var(--kx-bg-raised); box-shadow: var(--kx-shadow-sm); white-space: nowrap; }
+.find { position: relative; margin: 0 10px 6px; }
+.find svg { position: absolute; left: 8px; top: 7px; color: var(--kx-text-2); }
+.find input { width: 100%; height: 28px; padding: 0 8px 0 28px; border-radius: 7px; border: .5px solid var(--kx-line-strong); background: var(--kx-field-bg); }
+.find input::placeholder { color: var(--kx-text-2); }
+.find input:focus { outline: 2px solid var(--kx-accent); outline-offset: -1px; }
+.nav { flex: 1; overflow-y: auto; padding: 2px 10px 12px; scrollbar-width: thin; scrollbar-color: var(--kx-fill-2) transparent; }
+.scope { display: flex; align-items: center; gap: 6px; margin: 14px 0 4px; padding: 0 8px; font-size: 11px; font-weight: 600; color: var(--kx-text-2); }
+.scope small { font-weight: 400; color: var(--kx-text-3); font-size: 11px; }
+.scope.ws { margin-top: 16px; padding-top: 12px; border-top: .5px solid var(--kx-line-strong); }
+.wspick { display: flex; align-items: center; gap: 8px; width: 100%; height: 30px; margin: 2px 0 4px; padding: 0 8px; border: 0; border-radius: 6px; background: none; font-weight: 600; text-align: left; }
+.wspick:hover { background: var(--kx-fill); }
+.wspick > svg { margin-left: auto; color: var(--kx-text-2); }
+.swatch { width: 18px; height: 18px; border-radius: 5px; background: var(--kx-accent); color: var(--kx-accent-ink); display: grid; place-items: center; flex: none; --caret: currentColor; }
+.gap { height: 8px; }
+.item { display: flex; align-items: center; gap: 8px; width: 100%; height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: none; text-align: left; color: var(--kx-text); }
+.item:hover { background: var(--kx-fill); }
+.item[aria-current="page"] { background: var(--kx-sidebar-selected); font-weight: 500; }
+.item .ic { display: grid; place-items: center; width: 16px; height: 16px; flex: none; color: var(--kx-text-2); }
+.item[aria-current="page"] .ic { color: var(--kx-accent-text); }
+.item em { margin-left: auto; font-style: normal; font-size: 11px; color: var(--kx-text-3); }
+/* Tiles: the app icon's Pearl and Graphite, small */
+[data-icons="tile"] .item { height: 30px; }
+[data-icons="tile"] .item .ic { width: 20px; height: 20px; border-radius: 5.5px; background: linear-gradient(var(--tile-a), var(--tile-b)); box-shadow: 0 0 0 .5px var(--tile-rim), 0 .5px 1px rgb(0 0 0 / .12); color: var(--kx-text); }
+[data-icons="tile"] .item[aria-current="page"] .ic { color: var(--kx-text); }
+[data-icons="tile"] .item .ic svg { width: 13px; height: 13px; }
+
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.bar { height: 44px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 20px; border-bottom: .5px solid var(--kx-line); color: var(--kx-text-2); font-size: 12px; }
+.bar b { color: var(--kx-text); font-weight: 600; }
+.bar .chip { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 999px; background: var(--kx-fill); }
+.content { flex: 1; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--kx-fill-2) transparent; }
+.col { max-width: 700px; margin: 0 auto; padding: 28px 28px 56px; animation: in .22s var(--ease); }
+@keyframes in { from { opacity: 0; transform: translateY(4px); } }
+.col > h2 { font-size: 22px; font-weight: 700; letter-spacing: -.015em; margin: 0; text-wrap: balance; }
+.col > .lead { margin: 6px 0 0; color: var(--kx-text-2); max-width: 70ch; }
+section { margin-top: 26px; }
+section > h3 { font-size: 13px; font-weight: 600; margin: 0 0 8px; display: flex; align-items: baseline; gap: 8px; }
+section > h3 small { font-weight: 400; color: var(--kx-text-2); font-size: 12px; }
+section > .intro { margin: -4px 0 8px; color: var(--kx-text-2); font-size: 12px; max-width: 64ch; }
+.rows { border-radius: 10px; background: var(--kx-bg-sunken); box-shadow: inset 0 0 0 .5px var(--kx-line); }
+.t-dark .rows { background: var(--kx-fill); }
+.row { display: flex; align-items: center; gap: 16px; min-height: 44px; padding: 8px 12px 8px 14px; position: relative; }
+.row + .row::before { content: ""; position: absolute; left: 14px; right: 0; top: 0; border-top: .5px solid var(--kx-line); }
+.row .txt { flex: 1; min-width: 0; }
+.row .txt b { font-weight: 400; display: block; }
+.row .txt span { display: block; color: var(--kx-text-2); font-size: 12px; margin-top: 1px; max-width: 56ch; }
+.row .ctl { display: flex; align-items: center; gap: 8px; flex: none; max-width: 56%; flex-wrap: wrap; justify-content: flex-end; }
+.row .lead-ic { color: var(--kx-text-2); flex: none; }
+.row.flash { animation: flash 1.4s ease-out; }
+@keyframes flash { 0%, 40% { background: var(--match); } }
+.foot { margin: 8px 2px 0; color: var(--kx-text-2); font-size: 12px; max-width: 66ch; }
+mark { background: var(--match); color: inherit; border-radius: 2px; }
+
+/* Controls */
+.sw { appearance: none; width: 32px; height: 20px; border-radius: 999px; background: var(--switch-off); position: relative; margin: 0; flex: none; transition: background .16s; }
+.sw::after { content: ""; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--knob); box-shadow: 0 1px 2px rgb(0 0 0 / .25); transition: transform .16s var(--ease); }
+.sw:checked { background: var(--kx-accent); }
+.sw:checked::after { transform: translateX(12px); }
+.sw:disabled { opacity: .45; }
+.sel, .inp { height: 26px; border-radius: 6px; border: .5px solid var(--kx-field-border); background: var(--kx-field-bg); padding: 0 8px; min-width: 0; }
+.sel { padding-right: 4px; max-width: 250px; }
+.inp { width: 220px; }
+.inp.sm { width: 64px; text-align: right; }
+.inp::placeholder { color: var(--kx-text-2); }
+textarea.inp { height: 64px; width: 100%; padding: 6px 8px; resize: vertical; }
+.btn { height: 26px; padding: 0 10px; border-radius: 6px; border: 0; background: var(--kx-bg-raised); box-shadow: var(--kx-shadow-sm); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.t-dark .btn { background: var(--kx-fill-2); }
+.btn:hover { filter: brightness(.97); }
+.btn.danger { color: var(--kx-red-text); }
+.btn.primary { background: var(--kx-accent); color: var(--kx-accent-ink); box-shadow: none; font-weight: 500; --caret: currentColor; }
+.link { border: 0; background: none; padding: 0; color: var(--kx-accent-text); display: inline-flex; align-items: center; gap: 4px; }
+.link:hover { text-decoration: underline; text-underline-offset: 2px; }
+.val { color: var(--kx-text-2); font-size: 12px; }
+.ok { color: var(--kx-green-text); } .warn { color: var(--kx-amber-text); }
+.badge { font-size: 11px; padding: 1px 6px; border-radius: 999px; background: var(--kx-fill-2); color: var(--kx-text-2); white-space: nowrap; }
+.badge.on { background: var(--kx-accent-soft); color: var(--kx-accent-text); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.chips .chipx { height: 22px; padding: 0 8px; border-radius: 999px; border: 0; background: var(--kx-fill-2); font-size: 12px; display: inline-flex; align-items: center; gap: 4px; }
+.chips .chipx[aria-pressed="true"] { background: var(--kx-accent-soft); color: var(--kx-accent-text); }
+code { font: 12px var(--mono); background: var(--kx-fill); padding: 1px 5px; border-radius: 4px; }
+
+/* Special blocks */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.tilep { border: 0; background: none; padding: 0; text-align: left; }
+.tilep .pv { height: 92px; border-radius: 10px; box-shadow: 0 0 0 .5px var(--kx-line-strong); overflow: hidden; display: grid; grid-template-columns: 30% 1fr; }
+.tilep[aria-pressed="true"] .pv { box-shadow: 0 0 0 2px var(--kx-accent); }
+.tilep .pv i { display: block; }
+.tilep .pv .l { padding: 10px 7px; display: grid; gap: 5px; align-content: start; }
+.tilep .pv .l i { height: 4px; border-radius: 2px; background: currentColor; opacity: .22; }
+.tilep .pv .l i:first-child { opacity: .9; background: var(--pa); }
+.tilep .pv .r { padding: 12px 10px; display: grid; gap: 6px; align-content: start; }
+.tilep .pv .r i { height: 5px; border-radius: 2px; background: currentColor; opacity: .16; }
+.tilep .pv .r i:first-child { width: 55%; opacity: .7; }
+.tilep b { display: block; margin-top: 7px; font-weight: 500; }
+.tilep small { color: var(--kx-text-2); font-size: 12px; }
+.accents { display: flex; gap: 10px; }
+.accents button { width: 22px; height: 22px; border-radius: 50%; border: 0; background: var(--c); box-shadow: inset 0 0 0 .5px rgb(0 0 0 / .2); }
+.accents button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--kx-bg-sunken), 0 0 0 4px var(--c); }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; border-radius: 10px; overflow: hidden; box-shadow: inset 0 0 0 .5px var(--kx-line); background: var(--kx-line); margin-bottom: 10px; }
+.stats div { background: var(--kx-bg-sunken); padding: 10px 14px; }
+.t-dark .stats div { background: #262628; }
+.stats b { display: block; font-size: 17px; font-weight: 600; }
+.stats span { color: var(--kx-text-2); font-size: 12px; }
+.preview { font: 13px/1.5 "New York","Iowan Old Style",Georgia,serif; color: var(--kx-text); max-width: 52ch; }
+.preview small { display: block; font: 11px var(--font); color: var(--kx-text-2); margin-bottom: 2px; }
+.keys { display: inline-flex; gap: 3px; }
+.rank { width: 18px; text-align: center; color: var(--kx-text-2); font-size: 12px; }
+.tabs { display: inline-flex; gap: 2px; margin-top: 14px; border-bottom: .5px solid var(--kx-line); width: 100%; }
+.tabs button { border: 0; background: none; height: 30px; padding: 0 12px; color: var(--kx-text-2); border-bottom: 2px solid transparent; margin-bottom: -.5px; }
+.tabs button[aria-pressed="true"] { color: var(--kx-text); font-weight: 500; border-color: var(--kx-accent); }
+table.act { width: 100%; border-collapse: collapse; font-size: 12px; }
+table.act th { text-align: left; font-weight: 500; color: var(--kx-text-2); padding: 8px 12px; border-bottom: .5px solid var(--kx-line); }
+table.act td { padding: 8px 12px; border-bottom: .5px solid var(--kx-line); }
+table.act tr:last-child td { border-bottom: 0; }
+.results { margin-top: 18px; }
+.results button { display: flex; width: 100%; gap: 12px; align-items: baseline; text-align: left; border: 0; background: none; padding: 9px 12px; border-radius: 8px; }
+.results button:hover { background: var(--kx-fill); }
+.results small { color: var(--kx-text-2); margin-left: auto; white-space: nowrap; font-size: 12px; }
+.empty { color: var(--kx-text-2); padding: 40px 0; text-align: center; }
+
+/* The app behind (Back to app) */
+.app { display: none; grid-column: 1 / -1; grid-template-columns: 248px 1fr; height: 100%; }
+[data-view="app"] .app { display: grid; }
+[data-view="app"] .side.set, [data-view="app"] .main.set { display: none; }
+.app .side .item .ic { color: var(--kx-accent-text); }
+.app .hint { margin: auto; text-align: center; color: var(--kx-text-2); max-width: 36ch; }
+.app .hint b { display: block; color: var(--kx-text); font-size: 15px; margin-bottom: 4px; }
+.app .bottom { margin-top: auto; padding: 8px 10px; }
+
+/* Notes under the window */
+.notes { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 40px; margin-top: 36px; }
+.notes h2 { font-size: 15px; margin: 0 0 8px; }
+.notes ul { margin: 0; padding-left: 18px; color: var(--kx-text-2); }
+.notes li { margin: 5px 0; max-width: 62ch; }
+.notes li b { color: var(--kx-text); font-weight: 500; }
+.moved { width: 100%; border-collapse: collapse; font-size: 12px; }
+.moved td { padding: 5px 0; border-bottom: .5px solid var(--kx-line); vertical-align: top; }
+.moved td:first-child { color: var(--kx-text-2); width: 46%; padding-right: 12px; }
+@media (max-width: 900px) { .notes { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body class="t-light">
+<div class="page">
+  <header>
+    <div>
+      <h1>Settings mockup</h1>
+      <p>Clickable, with made-up data. Settings fills the window. The sidebar lists the sections, and Back returns to the app.</p>
+    </div>
+    <div class="demo">
+      <label>Theme <span class="seg" id="theme"></span></label>
+      <label>Section icons <span class="seg" id="icons"></span></label>
+    </div>
+  </header>
+  <div class="scroller"><div class="window" id="win" data-view="settings" data-icons="plain">
+    <aside class="side set">
+      <div class="lights"><i></i><i></i><i></i></div>
+      <button class="back" id="back"></button>
+      <div class="find"><span id="findic"></span><input id="q" type="search" placeholder="Search settings" aria-label="Search settings"></div>
+      <nav class="nav" id="nav" aria-label="Settings sections"></nav>
+    </aside>
+    <div class="main set">
+      <div class="bar" id="bar"></div>
+      <div class="content" id="content"></div>
+    </div>
+    <div class="app" id="app"></div>
+  </div></div>
+
+  <div class="notes">
+    <div>
+      <h2>What changes</h2>
+      <ul>
+        <li><b>Settings fills the window.</b> No popover. The sidebar lists the sections. Back to Research, or Esc, returns to the app.</li>
+        <li><b>One Settings view.</b> Key's settings and the open workspace's settings are in the same sidebar, under separate headings.</li>
+        <li><b>Plain section icons.</b> No coloured tiles. The switch above shows a Pearl / Graphite tile version.</li>
+        <li><b>New order.</b> General and appearance, then writing, then network services, then AI, then plugins and developer pages.</li>
+        <li><b>Search covers single settings.</b> A result opens the page and highlights the row.</li>
+        <li><b>Privacy lists what Key sends.</b> Each row shows whether it is on and links to its setting.</li>
+        <li><b>Glossary and the shortcut list move out of General.</b> General links to them.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Where things went</h2>
+      <table class="moved">
+        <tr><td>Key Settings and Workspace Settings (two windows)</td><td>One view, two headings</td></tr>
+        <tr><td>Workspaces</td><td>The workspace heading: picker and All workspaces</td></tr>
+        <tr><td>Search &amp; indexing (Key) + Indexing &amp; lookups (workspace)</td><td>Search &amp; models (Key); Indexing (workspace)</td></tr>
+        <tr><td>Lookups, Find PDFs automatically, duplicate people, Adding sources, Organise tags</td><td>Workspace › Sources</td></tr>
+        <tr><td>Zotero (also held EndNote and .bib)</td><td>Workspace › Reference managers</td></tr>
+        <tr><td>Citations &amp; export + Markdown export</td><td>Workspace › Citations; Workspace › Export</td></tr>
+        <tr><td>Web &amp; browser</td><td>Web search; browsing data moves to Privacy; sign-in browser to Browser extension</td></tr>
+        <tr><td>Library access (also held the extension and floating button)</td><td>Library access shows whether it is ready; Browser extension is its own page</td></tr>
+        <tr><td>AI &amp; agents (one long page)</td><td>Key's AI; Agents</td></tr>
+        <tr><td>Local API + Command Line</td><td>Local API &amp; command line</td></tr>
+        <tr><td>Services &amp; API keys</td><td>Accounts &amp; API keys, one row per service, opened to edit</td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const ICONS = /*ICONS-START*/{"chevronRight":{"label":"Disclosure","ink":"M6 3.5L10.5 8L6 12.5"},"search":{"label":"Search","ink":"M11.5 7A4.5 4.5 0 1 1 2.5 7A4.5 4.5 0 0 1 11.5 7Z","caret":"M10.4 10.4L14 14","body":"M11.5 7A4.5 4.5 0 1 1 2.5 7A4.5 4.5 0 0 1 11.5 7Z"},"chevronUpDown":{"label":"Choose","ink":"M5 6.25L8 3.25L11 6.25M5 9.75L8 12.75L11 9.75"},"workspace":{"label":"Workspace","ink":"M8 1.75L13.4 4.9V11.1L8 14.25L2.6 11.1V4.9ZM2.6 4.9L8 8L13.4 4.9","caret":"M8 8V14.25","body":"M8 1.75L13.4 4.9V11.1L8 14.25L2.6 11.1V4.9Z","knock":"M2.6 4.9L8 8L13.4 4.9","caretIn":true},"gear":{"label":"Settings","ink":"M6.93 3.37L7.02 1.83L8.98 1.83L9.07 3.37A4.75 4.75 0 0 1 10.52 3.97L11.67 2.94L13.06 4.33L12.03 5.48A4.75 4.75 0 0 1 12.63 6.93L14.17 7.02L14.17 8.98L12.63 9.07A4.75 4.75 0 0 1 12.03 10.52L13.06 11.67L11.67 13.06L10.52 12.03A4.75 4.75 0 0 1 9.07 12.63L8.98 14.17L7.02 14.17L6.93 12.63A4.75 4.75 0 0 1 5.48 12.03L4.33 13.06L2.94 11.67L3.97 10.52A4.75 4.75 0 0 1 3.37 9.07L1.83 8.98L1.83 7.02L3.37 6.93A4.75 4.75 0 0 1 3.97 5.48L2.94 4.33L4.33 2.94L5.48 3.97A4.75 4.75 0 0 1 6.93 3.37Z","caret":"M9.75 8A1.75 1.75 0 1 1 6.25 8A1.75 1.75 0 0 1 9.75 8Z","body":"M6.93 3.37L7.02 1.83L8.98 1.83L9.07 3.37A4.75 4.75 0 0 1 10.52 3.97L11.67 2.94L13.06 4.33L12.03 5.48A4.75 4.75 0 0 1 12.63 6.93L14.17 7.02L14.17 8.98L12.63 9.07A4.75 4.75 0 0 1 12.03 10.52L13.06 11.67L11.67 13.06L10.52 12.03A4.75 4.75 0 0 1 9.07 12.63L8.98 14.17L7.02 14.17L6.93 12.63A4.75 4.75 0 0 1 5.48 12.03L4.33 13.06L2.94 11.67L3.97 10.52A4.75 4.75 0 0 1 3.37 9.07L1.83 8.98L1.83 7.02L3.37 6.93A4.75 4.75 0 0 1 3.97 5.48L2.94 4.33L4.33 2.94L5.48 3.97A4.75 4.75 0 0 1 6.93 3.37Z","caretIn":true},"chevronLeft":{"label":"Back","ink":"M10 3.5L5.5 8L10 12.5"},"sun":{"label":"Light","ink":"M10.5 8A2.5 2.5 0 1 1 5.5 8A2.5 2.5 0 0 1 10.5 8ZM12.75 8H14.25M1.75 8H3.25M11.4 4.6L12.4 3.6M4.6 11.4L3.6 12.4M11.4 11.4L12.4 12.4M4.6 4.6L3.6 3.6","caret":"M8 1.75V3.25M8 12.75V14.25","body":"M10.5 8A2.5 2.5 0 1 1 5.5 8A2.5 2.5 0 0 1 10.5 8Z"},"layout":{"label":"Layout","ink":"M3.25 11.5H6A1 1 0 0 1 7 12.5V12.75A1 1 0 0 1 6 13.75H3.25A1 1 0 0 1 2.25 12.75V12.5A1 1 0 0 1 3.25 11.5ZM10 2.25H12.75A1 1 0 0 1 13.75 3.25V3.5A1 1 0 0 1 12.75 4.5H10A1 1 0 0 1 9 3.5V3.25A1 1 0 0 1 10 2.25ZM10 6.75H12.75A1 1 0 0 1 13.75 7.75V12.75A1 1 0 0 1 12.75 13.75H10A1 1 0 0 1 9 12.75V7.75A1 1 0 0 1 10 6.75Z","caret":"M3.25 2.25H6A1 1 0 0 1 7 3.25V8.25A1 1 0 0 1 6 9.25H3.25A1 1 0 0 1 2.25 8.25V3.25A1 1 0 0 1 3.25 2.25Z","body":"M3.25 2.25H6A1 1 0 0 1 7 3.25V8.25A1 1 0 0 1 6 9.25H3.25A1 1 0 0 1 2.25 8.25V3.25A1 1 0 0 1 3.25 2.25ZM3.25 11.5H6A1 1 0 0 1 7 12.5V12.75A1 1 0 0 1 6 13.75H3.25A1 1 0 0 1 2.25 12.75V12.5A1 1 0 0 1 3.25 11.5ZM10 2.25H12.75A1 1 0 0 1 13.75 3.25V3.5A1 1 0 0 1 12.75 4.5H10A1 1 0 0 1 9 3.5V3.25A1 1 0 0 1 10 2.25ZM10 6.75H12.75A1 1 0 0 1 13.75 7.75V12.75A1 1 0 0 1 12.75 13.75H10A1 1 0 0 1 9 12.75V7.75A1 1 0 0 1 10 6.75Z"},"keyboard":{"label":"Keyboard shortcuts","ink":"M3.75 3.5H12.25A2 2 0 0 1 14.25 5.5V10.5A2 2 0 0 1 12.25 12.5H3.75A2 2 0 0 1 1.75 10.5V5.5A2 2 0 0 1 3.75 3.5ZM4.5 6.5h.01M6.85 6.5h.01M9.15 6.5h.01M11.5 6.5h.01","caret":"M6 9.5H10","body":"M3.75 3.5H12.25A2 2 0 0 1 14.25 5.5V10.5A2 2 0 0 1 12.25 12.5H3.75A2 2 0 0 1 1.75 10.5V5.5A2 2 0 0 1 3.75 3.5Z","knock":"M4.5 6.5h.01M6.85 6.5h.01M9.15 6.5h.01M11.5 6.5h.01","caretIn":true},"cite":{"label":"Cite","ink":"M5.5 3H3.25V13H5.5M10.5 3H12.75V13H10.5","caret":"M8 5.5V10.5"},"typography":{"label":"Typography","ink":"M1.75 12.5L4.75 3.5L7.75 12.5M3 9.75H6.5M13.5 10.5A2 2 0 1 1 9.5 10.5A2 2 0 0 1 13.5 10.5Z","caret":"M13.5 8.25V12.5"},"shield":{"label":"Privacy","ink":"M8 1.75L13.25 3.75V7.5C13.25 10.75 11.1 13.1 8 14.25C4.9 13.1 2.75 10.75 2.75 7.5V3.75Z","caret":"M8 5.25V10.25","body":"M8 1.75L13.25 3.75V7.5C13.25 10.75 11.1 13.1 8 14.25C4.9 13.1 2.75 10.75 2.75 7.5V3.75Z","caretIn":true},"globe":{"label":"Web","ink":"M13.75 8A5.75 5.75 0 1 1 2.25 8A5.75 5.75 0 0 1 13.75 8ZM2.25 8H13.75","caret":"M8 2.25C6.4 3.75 5.5 5.75 5.5 8C5.5 10.25 6.4 12.25 8 13.75C9.6 12.25 10.5 10.25 10.5 8C10.5 5.75 9.6 3.75 8 2.25Z","body":"M13.75 8A5.75 5.75 0 1 1 2.25 8A5.75 5.75 0 0 1 13.75 8Z","knock":"M2.25 8H13.75","caretIn":true},"institution":{"label":"Institution","ink":"M8 2.25L13.75 5.75H2.25ZM4.5 8.25V11M11.5 8.25V11M2.25 13.5H13.75","caret":"M8 8.25V11","body":"M8 2.25L13.75 5.75H2.25Z"},"key":{"label":"Key","ink":"M8.25 10.75A3 3 0 1 1 2.25 10.75A3 3 0 0 1 8.25 10.75ZM11.5 4.5L13 6M9.5 6.5L10.75 7.75","caret":"M7.37 8.63L13.5 2.5","body":"M8.25 10.75A3 3 0 1 1 2.25 10.75A3 3 0 0 1 8.25 10.75Z","knock":"M4.75 11.25h.01"},"wand":{"label":"Automate","ink":"M9.5 2.25V4.25M11.75 6.5H13.75M11.25 4.75L12.75 3.25M6 3.25L6.9 4.15M11.85 9.1L12.75 10","caret":"M8.5 7.5L2.5 13.5"},"sparkle":{"label":"Agent","ink":"M12.5 8.93A5.25 5.25 0 1 1 7.07 3.5","caret":"M7.25 6.25V11.25","body":"M12.5 8.75A5.25 5.25 0 1 1 2 8.75A5.25 5.25 0 0 1 12.5 8.75Z","caretIn":true,"magic":"M11.75 1.5C12 3.25 12.75 4 14.5 4.25C12.75 4.5 12 5.25 11.75 7C11.5 5.25 10.75 4.5 9 4.25C10.75 4 11.5 3.25 11.75 1.5Z","magicCut":"M15.1 4.25A3.35 3.35 0 1 1 8.4 4.25A3.35 3.35 0 0 1 15.1 4.25Z"},"puzzle":{"label":"Plugin","ink":"M3.75 4.75H5.5A1.75 1.75 0 1 1 8 4.75H9.75A1.5 1.5 0 0 1 11.25 6.25V8A1.75 1.75 0 1 1 11.25 10.5V12.25A1.5 1.5 0 0 1 9.75 13.75H3.75A1.5 1.5 0 0 1 2.25 12.25V10.5A1.75 1.75 0 1 0 2.25 8V6.25A1.5 1.5 0 0 1 3.75 4.75Z","body":"M3.75 4.75H5.5A1.75 1.75 0 1 1 8 4.75H9.75A1.5 1.5 0 0 1 11.25 6.25V8A1.75 1.75 0 1 1 11.25 10.5V12.25A1.5 1.5 0 0 1 9.75 13.75H3.75A1.5 1.5 0 0 1 2.25 12.25V10.5A1.75 1.75 0 1 0 2.25 8V6.25A1.5 1.5 0 0 1 3.75 4.75Z"},"terminal":{"label":"Terminal","ink":"M3.75 2.75H12.25A2 2 0 0 1 14.25 4.75V11.25A2 2 0 0 1 12.25 13.25H3.75A2 2 0 0 1 1.75 11.25V4.75A2 2 0 0 1 3.75 2.75ZM4.75 6L6.75 8L4.75 10","caret":"M8.75 10.25H11.25","body":"M3.75 2.75H12.25A2 2 0 0 1 14.25 4.75V11.25A2 2 0 0 1 12.25 13.25H3.75A2 2 0 0 1 1.75 11.25V4.75A2 2 0 0 1 3.75 2.75Z","knock":"M4.75 6L6.75 8L4.75 10","caretIn":true},"info":{"label":"Info","ink":"M13.75 8A5.75 5.75 0 1 1 2.25 8A5.75 5.75 0 0 1 13.75 8ZM8 5h.01","caret":"M8 7.5V11","body":"M13.75 8A5.75 5.75 0 1 1 2.25 8A5.75 5.75 0 0 1 13.75 8Z","knock":"M8 5h.01","caretIn":true},"books":{"label":"Library","ink":"M6.75 2.5V13.5M10.25 4.25L13.25 13.5","caret":"M3 2.5V13.5"},"sync":{"label":"Sync","ink":"M13 6.5A5.25 5.25 0 0 0 3.25 5.5M3.25 2.5V5.5H6.25M3 9.5A5.25 5.25 0 0 0 12.75 10.5M12.75 13.5V10.5H9.75"},"indexing":{"label":"Indexing","ink":"M2.25 3H9.5M2.25 7H3.75M2.25 11H3.75M12.5 9A3 3 0 1 1 6.5 9A3 3 0 0 1 12.5 9Z","caret":"M11.65 11.15L14 13.5","body":"M12.5 9A3 3 0 1 1 6.5 9A3 3 0 0 1 12.5 9Z"},"export":{"label":"Export","ink":"M7 2.75H4.25A1.5 1.5 0 0 0 2.75 4.25V11.75A1.5 1.5 0 0 0 4.25 13.25H7M11.5 5.25L14.25 8L11.5 10.75","caret":"M6.75 8H14.25"},"file":{"label":"File","ink":"M4.75 1.75H9.5L12.75 5V12.75A1.5 1.5 0 0 1 11.25 14.25H4.75A1.5 1.5 0 0 1 3.25 12.75V3.25A1.5 1.5 0 0 1 4.75 1.75Z","caret":"M9.5 1.75V5H12.75","body":"M4.75 1.75H9.5L12.75 5V12.75A1.5 1.5 0 0 1 11.25 14.25H4.75A1.5 1.5 0 0 1 3.25 12.75V3.25A1.5 1.5 0 0 1 4.75 1.75Z","caretIn":true},"feed":{"label":"Feed","ink":"M3.25 8.25A4.5 4.5 0 0 1 7.75 12.75M3.25 3.25A9.5 9.5 0 0 1 12.75 12.75","caret":"M3.75 12.75A0.5 0.5 0 1 1 2.75 12.75A0.5 0.5 0 0 1 3.75 12.75Z"},"windows":{"label":"Windows","ink":"M7 2.25H12.25A1.5 1.5 0 0 1 13.75 3.75V8A1.5 1.5 0 0 1 12.25 9.5H7A1.5 1.5 0 0 1 5.5 8V3.75A1.5 1.5 0 0 1 7 2.25Z","caret":"M5.5 6.5H3.75A1.5 1.5 0 0 0 2.25 8V12.25A1.5 1.5 0 0 0 3.75 13.75H9.5A1.5 1.5 0 0 0 11 12.25V9.5","body":"M7 2.25H12.25A1.5 1.5 0 0 1 13.75 3.75V8A1.5 1.5 0 0 1 12.25 9.5H7A1.5 1.5 0 0 1 5.5 8V3.75A1.5 1.5 0 0 1 7 2.25Z"},"doi":{"label":"Identifier","ink":"M3.75 4.25H12.25A1.5 1.5 0 0 1 13.75 5.75V10.25A1.5 1.5 0 0 1 12.25 11.75H3.75A1.5 1.5 0 0 1 2.25 10.25V5.75A1.5 1.5 0 0 1 3.75 4.25ZM8.25 6.5V9.5H9A1.5 1.5 0 0 0 9 6.5Z","caret":"M5.25 8V9.5M5.25 6.25H5.26","body":"M3.75 4.25H12.25A1.5 1.5 0 0 1 13.75 5.75V10.25A1.5 1.5 0 0 1 12.25 11.75H3.75A1.5 1.5 0 0 1 2.25 10.25V5.75A1.5 1.5 0 0 1 3.75 4.25Z","knock":"M8.25 6.5V9.5H9A1.5 1.5 0 0 0 9 6.5Z","caretIn":true},"lock":{"label":"Lock","ink":"M4.75 7H11.25A1.5 1.5 0 0 1 12.75 8.5V12.25A1.5 1.5 0 0 1 11.25 13.75H4.75A1.5 1.5 0 0 1 3.25 12.25V8.5A1.5 1.5 0 0 1 4.75 7ZM5.5 7V5A2.5 2.5 0 0 1 10.5 5V7","caret":"M8 9.5V11.25","body":"M4.75 7H11.25A1.5 1.5 0 0 1 12.75 8.5V12.25A1.5 1.5 0 0 1 11.25 13.75H4.75A1.5 1.5 0 0 1 3.25 12.25V8.5A1.5 1.5 0 0 1 4.75 7Z","caretIn":true},"grip":{"label":"Drag handle","ink":"M6.25 4A0.25 0.25 0 1 1 5.75 4A0.25 0.25 0 1 1 6.25 4ZM10.25 4A0.25 0.25 0 1 1 9.75 4A0.25 0.25 0 1 1 10.25 4ZM6.25 8A0.25 0.25 0 1 1 5.75 8A0.25 0.25 0 1 1 6.25 8ZM10.25 8A0.25 0.25 0 1 1 9.75 8A0.25 0.25 0 1 1 10.25 8ZM6.25 12A0.25 0.25 0 1 1 5.75 12A0.25 0.25 0 1 1 6.25 12ZM10.25 12A0.25 0.25 0 1 1 9.75 12A0.25 0.25 0 1 1 10.25 12Z"},"check":{"label":"Done","ink":"M3 8.5L6.5 12L13 4.5"},"fileData":{"label":"JSON file","ink":"M4.75 1.75H9.5L12.75 5V12.75A1.5 1.5 0 0 1 11.25 14.25H4.75A1.5 1.5 0 0 1 3.25 12.75V3.25A1.5 1.5 0 0 1 4.75 1.75Z","caret":"M7 7.25C5.6 7.25 6.9 9.75 5.5 9.75C6.9 9.75 5.6 12.25 7 12.25M9 7.25C10.4 7.25 9.1 9.75 10.5 9.75C9.1 9.75 10.4 12.25 9 12.25","body":"M4.75 1.75H9.5L12.75 5V12.75A1.5 1.5 0 0 1 11.25 14.25H4.75A1.5 1.5 0 0 1 3.25 12.75V3.25A1.5 1.5 0 0 1 4.75 1.75Z","knock":"M9.25 2V5.25H12.5","caretIn":true},"journal":{"label":"Journal","ink":"M4.75 2.25H11.25A1.5 1.5 0 0 1 12.75 3.75V12.25A1.5 1.5 0 0 1 11.25 13.75H4.75A1.5 1.5 0 0 1 3.25 12.25V3.75A1.5 1.5 0 0 1 4.75 2.25ZM8.25 5.5H10.25","caret":"M5.75 3.75V12.25","body":"M4.75 2.25H11.25A1.5 1.5 0 0 1 12.75 3.75V12.25A1.5 1.5 0 0 1 11.25 13.75H4.75A1.5 1.5 0 0 1 3.25 12.25V3.75A1.5 1.5 0 0 1 4.75 2.25Z","knock":"M8.25 5.5H10.25","caretIn":true},"person":{"label":"Person","ink":"M10.5 4.75A2.5 2.5 0 1 1 5.5 4.75A2.5 2.5 0 0 1 10.5 4.75ZM3.25 13.5C3.25 11.25 5.25 9.75 8 9.75C10.75 9.75 12.75 11.25 12.75 13.5Z","body":"M10.5 4.75A2.5 2.5 0 1 1 5.5 4.75A2.5 2.5 0 0 1 10.5 4.75ZM3.25 13.5C3.25 11.25 5.25 9.75 8 9.75C10.75 9.75 12.75 11.25 12.75 13.5Z"},"databaseSearch":{"label":"Database search","ink":"M10.75 3.75C10.75 2.9 8.85 2.25 6.5 2.25S2.25 2.9 2.25 3.75S4.15 5.25 6.5 5.25S10.75 4.6 10.75 3.75V5.75M2.25 3.75V10.75C2.25 11.5 3.5 12.1 5.25 12.22M13 10.5A2.5 2.5 0 1 1 8 10.5A2.5 2.5 0 0 1 13 10.5Z","caret":"M12.3 12.3L14.25 14.25","body":"M2.25 3.75C2.25 2.9 4.15 2.25 6.5 2.25S10.75 2.9 10.75 3.75V10.75C10.75 11.6 8.85 12.25 6.5 12.25S2.25 11.6 2.25 10.75ZM13 10.5A2.5 2.5 0 1 1 8 10.5A2.5 2.5 0 0 1 13 10.5Z","knock":"M2.25 3.75C2.25 4.6 4.15 5.25 6.5 5.25S10.75 4.6 10.75 3.75M14.5 10.5A4 4 0 1 1 6.5 10.5A4 4 0 0 1 14.5 10.5Z"},"citedBy":{"label":"Cited by","ink":"M14 8A2.25 2.25 0 1 1 9.5 8A2.25 2.25 0 0 1 14 8ZM2.25 3.5L7.6 6.6M2.25 12.5L7.6 9.4","caret":"M2.25 8H7.25"},"filePdf":{"label":"PDF","ink":"M4.75 1.75H9.5L12.75 5V12.75A1.5 1.5 0 0 1 11.25 14.25H4.75A1.5 1.5 0 0 1 3.25 12.75V3.25A1.5 1.5 0 0 1 4.75 1.75Z","caret":"M5.9 7.25H10.1M5.9 9.75H10.1V12.25H5.9Z","body":"M4.75 1.75H9.5L12.75 5V12.75A1.5 1.5 0 0 1 11.25 14.25H4.75A1.5 1.5 0 0 1 3.25 12.75V3.25A1.5 1.5 0 0 1 4.75 1.75Z","knock":"M9.25 2V5.25H12.5","caretIn":true},"note":{"label":"Note","ink":"M7.5 2.75H4.25A1.5 1.5 0 0 0 2.75 4.25V11.75A1.5 1.5 0 0 0 4.25 13.25H11.75A1.5 1.5 0 0 0 13.25 11.75V8.5","caret":"M13.75 2.25L7.75 8.25","body":"M4.25 2.75H11.75A1.5 1.5 0 0 1 13.25 4.25V11.75A1.5 1.5 0 0 1 11.75 13.25H4.25A1.5 1.5 0 0 1 2.75 11.75V4.25A1.5 1.5 0 0 1 4.25 2.75Z","halo":true},"fileDoc":{"label":"Word document","ink":"M4.75 1.75H9.5L12.75 5V12.75A1.5 1.5 0 0 1 11.25 14.25H4.75A1.5 1.5 0 0 1 3.25 12.75V3.25A1.5 1.5 0 0 1 4.75 1.75Z","caret":"M5.9 7.25H10.1M5.9 9.75H10.1M5.9 12.25H8.5","body":"M4.75 1.75H9.5L12.75 5V12.75A1.5 1.5 0 0 1 11.25 14.25H4.75A1.5 1.5 0 0 1 3.25 12.75V3.25A1.5 1.5 0 0 1 4.75 1.75Z","knock":"M9.25 2V5.25H12.5","caretIn":true},"review":{"label":"Systematic review","ink":"M8 2.5L14 13.25H2ZM3.9 10H12.1","caret":"M5.6 7H10.4","body":"M8 2.5L14 13.25H2Z","knock":"M3.9 10H12.1","caretIn":true},"timer":{"label":"Reading time","ink":"M13.25 9A5.25 5.25 0 1 1 2.75 9A5.25 5.25 0 0 1 13.25 9ZM6.5 1.75H9.5","caret":"M8 9V5.75","body":"M13.25 9A5.25 5.25 0 1 1 2.75 9A5.25 5.25 0 0 1 13.25 9Z","caretIn":true},"calendar":{"label":"Date","ink":"M3.75 3.25H12.25A1.5 1.5 0 0 1 13.75 4.75V12.25A1.5 1.5 0 0 1 12.25 13.75H3.75A1.5 1.5 0 0 1 2.25 12.25V4.75A1.5 1.5 0 0 1 3.75 3.25ZM2.25 6.75H13.75M5.5 10.25h.01","caret":"M5.25 1.75V4.25M10.75 1.75V4.25","body":"M3.75 3.25H12.25A1.5 1.5 0 0 1 13.75 4.75V12.25A1.5 1.5 0 0 1 12.25 13.75H3.75A1.5 1.5 0 0 1 2.25 12.25V4.75A1.5 1.5 0 0 1 3.75 3.25Z","knock":"M2.25 6.75H13.75M5.5 10.25h.01","halo":true},"pen":{"label":"Edit","ink":"M10.4 2.85C11.07 2.18 12.15 2.18 12.82 2.85L13.15 3.18C13.82 3.85 13.82 4.93 13.15 5.6L5.6 13.15L2.25 13.75L2.85 10.4Z","caret":"M9.25 4L12 6.75","body":"M10.4 2.85C11.07 2.18 12.15 2.18 12.82 2.85L13.15 3.18C13.82 3.85 13.82 4.93 13.15 5.6L5.6 13.15L2.25 13.75L2.85 10.4Z","caretIn":true},"inbox":{"label":"Inbox","ink":"M2.25 9.5L4.3 3.9A1.5 1.5 0 0 1 5.7 3H10.3A1.5 1.5 0 0 1 11.7 3.9L13.75 9.5V11.5A1.5 1.5 0 0 1 12.25 13H3.75A1.5 1.5 0 0 1 2.25 11.5ZM2.25 9.5H5.75L6.75 11H9.25L10.25 9.5H13.75","body":"M2.25 9.5L4.3 3.9A1.5 1.5 0 0 1 5.7 3H10.3A1.5 1.5 0 0 1 11.7 3.9L13.75 9.5V11.5A1.5 1.5 0 0 1 12.25 13H3.75A1.5 1.5 0 0 1 2.25 11.5Z","knock":"M2.25 9.5H5.75L6.75 11H9.25L10.25 9.5H13.75"},"display":{"label":"Display","ink":"M3.75 2.25H12.25A2 2 0 0 1 14.25 4.25V8.75A2 2 0 0 1 12.25 10.75H3.75A2 2 0 0 1 1.75 8.75V4.25A2 2 0 0 1 3.75 2.25ZM5.25 13.75H10.75","caret":"M8 10.75V13.75","body":"M3.75 2.25H12.25A2 2 0 0 1 14.25 4.25V8.75A2 2 0 0 1 12.25 10.75H3.75A2 2 0 0 1 1.75 8.75V4.25A2 2 0 0 1 3.75 2.25Z"}}/*ICONS-END*/;
+// New drawing for this mockup; it joins assets/icons/key-icons.json when the page is built.
+ICONS.browserExtension = { label: "Browser extension", ink: "M3.25 2.75H12.75A1.5 1.5 0 0 1 14.25 4.25V11.75A1.5 1.5 0 0 1 12.75 13.25H3.25A1.5 1.5 0 0 1 1.75 11.75V4.25A1.5 1.5 0 0 1 3.25 2.75ZM1.75 6H14.25", caret: "M8 8.25V11", body: "M3.25 2.75H12.75A1.5 1.5 0 0 1 14.25 4.25V11.75A1.5 1.5 0 0 1 12.75 13.25H3.25A1.5 1.5 0 0 1 1.75 11.75V4.25A1.5 1.5 0 0 1 3.25 2.75Z", knock: "M1.75 6H14.25", caretIn: true };
+const S = { theme: "light", icons: "plain", page: "general", q: "", ptab: "Plugins" };
+let uid = 0;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function icon(name, size = 16, filled = false) {
+  const g = ICONS[name]; if (!g) return `<svg class="g" width="${size}" height="${size}"></svg>`;
+  const sw = (1.5 * Math.min(1.22, Math.max(0.8, Math.sqrt(16 / size)))).toFixed(2), C = "var(--caret, var(--kx-accent))";
+  const p = (d, c, w = sw) => d ? `<path d="${d}" stroke="${c}" stroke-width="${w}"/>` : "";
+  let out;
+  if (!filled || !g.body) out = p(g.ink, "currentColor", filled ? +sw + 0.3 : sw) + p(g.caret, C, filled ? +sw + 0.3 : sw);
+  else { const m = "m" + (++uid), cut = (g.knock || "") + (g.caretIn ? g.caret || "" : "");
+    out = `<mask id="${m}" maskUnits="userSpaceOnUse" x="0" y="0" width="16" height="16"><rect width="16" height="16" fill="#fff"/>${p(cut, "#000")}${g.halo ? p(g.caret, "#000", +sw + 2) : ""}${g.magic ? `<path d="${g.magic}" fill="#000" stroke="#000" stroke-width="1.7"/>` : ""}</mask><g mask="url(#${m})"><path d="${g.body}" fill="currentColor"/>${p(g.ink, "currentColor")}</g>${g.caretIn ? "" : p(g.caret, C)}`; }
+  const extra = (g.fill ? `<path d="${g.fill}" fill="currentColor" fill-rule="evenodd"/>` : "") + (g.magic ? `<path d="${g.magic}" fill="var(--kx-magic)"/>` : "");
+  return `<svg class="g" viewBox="0 0 16 16" width="${size}" height="${size}" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${out}${extra}</svg>`;
+}
+
+/* Controls. A row is [label, detail, control]; a control is "kind:arguments". */
+const sw = on => `<input type="checkbox" class="sw" ${on ? "checked" : ""}>`;
+const sel = opts => `<select class="sel">${opts.map(o => `<option>${esc(o)}</option>`).join("")}</select>`;
+const seg = (opts, at = 0) => `<span class="seg" data-seg>${opts.map((o, i) => `<button aria-pressed="${i === at}">${esc(o)}</button>`).join("")}</span>`;
+const btn = (t, cls = "") => `<button class="btn ${cls}">${t}</button>`;
+const link = (t, to) => `<button class="link" data-go="${to || ""}">${esc(t)}${to ? icon("chevronRight", 11) : ""}</button>`;
+const keys = k => `<span class="keys">${k.split(" ").map(x => `<kbd>${x}</kbd>`).join("")}</span>`;
+function ctl(c) {
+  if (!c) return "";
+  if (Array.isArray(c)) return c.map(ctl).join("");
+  const i = c.indexOf(":"), k = i < 0 ? c : c.slice(0, i), a = i < 0 ? "" : c.slice(i + 1);
+  switch (k) {
+    case "t": return sw(a === "1");
+    case "td": return `<input type="checkbox" class="sw" disabled>`;
+    case "s": return sel(a.split("|"));
+    case "g": { const m = a.match(/^(.*)@(\d)$/); return seg((m ? m[1] : a).split("|"), m ? +m[2] : 0); }
+    case "b": return btn(esc(a));
+    case "bd": return btn(esc(a), "danger");
+    case "bp": return btn(esc(a), "primary");
+    case "x": return `<input class="inp" placeholder="${esc(a)}">`;
+    case "xv": return `<input class="inp" value="${esc(a)}">`;
+    case "n": return `<input class="inp sm num" value="${esc(a)}">`;
+    case "pw": return `<input class="inp" type="password" placeholder="${esc(a)}">`;
+    case "v": return `<span class="val">${esc(a)}</span>`;
+    case "ok": return `<span class="val ok">${esc(a)}</span>`;
+    case "w": return `<span class="val warn">${esc(a)}</span>`;
+    case "bg": return `<span class="badge">${esc(a)}</span>`;
+    case "k": return keys(a);
+    case "l": { const [t, to] = a.split(">"); return link(t, to); }
+    case "c": return `<span class="chips">${a.split("|").map(x => `<button class="chipx" aria-pressed="${x.startsWith("+")}">${esc(x.replace(/^\+/, ""))}</button>`).join("")}</span>`;
+    case "h": return a;
+  }
+  return esc(c);
+}
+const R = (label, detail, c, ic) => ({ label, detail, c, ic });
+const row = r => `<div class="row" data-label="${esc(r.label)}">${r.ic ? `<span class="lead-ic">${icon(r.ic)}</span>` : ""}<div class="txt"><b>${esc(r.label)}</b>${r.detail ? `<span>${esc(r.detail)}</span>` : ""}</div><div class="ctl">${ctl(r.c)}</div></div>`;
+const sec = s => `<section data-sec="${esc(s.t || "")}">${s.t ? `<h3>${esc(s.t)}${s.n ? `<small>${esc(s.n)}</small>` : ""}</h3>` : ""}${s.i ? `<p class="intro">${esc(s.i)}</p>` : ""}${s.html || ""}${s.rows ? `<div class="rows">${s.rows.map(row).join("")}</div>` : ""}${s.f ? `<p class="foot">${esc(s.f)}</p>` : ""}</section>`;
+
+/* Previews for Appearance and Layout */
+const pv = (bg, fg, side, acc) => `<span class="pv" style="background:${bg};color:${fg};--pa:${acc}"><span class="l" style="background:${side}"><i></i><i></i><i></i></span><span class="r"><i></i><i></i><i></i><i style="width:70%"></i></span></span>`;
+const tile = (name, sub, on, p) => `<button class="tilep" aria-pressed="${on}" data-tile>${p}<b>${name}</b><small>${sub}</small></button>`;
+const LIGHT = pv("#fff", "#1d1d1f", "#ececee", "#177878"), DARK = pv("#1e1e20", "#f2f2f4", "#262628", "#5cc4c0");
+const AUTO = `<span class="pv" style="grid-template-columns:1fr 1fr;color:#1d1d1f"><span class="r" style="background:#fff"><i></i><i></i><i></i></span><span class="r" style="background:#1e1e20;color:#f2f2f4"><i></i><i></i><i></i></span></span>`;
+
+/* The sections, in the new order. scope: "key" (this Mac) or "ws" (the open workspace). */
+const PAGES = [
+  { id: "general", scope: "key", group: 0, label: "General", icon: "gear", lead: "Choose what Key shows when it opens, and how PDFs and saved web pages open for reading.", secs: [
+    { t: "Startup", rows: [R("When Key opens", "", "s:Show workspaces|Reopen windows from last time|Open the last workspace")] },
+    { t: "Reading", f: "Key reopens each kind of source in the view you last used. Press ⇧⌘R to switch.", rows: [
+      R("Open PDFs in reading mode", "The text, reflowed in your font and size. Highlights stay on the PDF.", "t:0"),
+      R("Open saved web pages in reading mode", "The article without the site around it. Pages that do not read well open as saved.", "t:0")] },
+    { t: "Help", rows: [
+      R("Tips", "Show a short tip the first time you use a feature.", ["b:Show again", "t:1"]),
+      R("Welcome tour", "Run the first-time setup again.", "b:Show welcome"),
+      R("Glossary", "What the terms in Key mean.", "l:Open in Help>"),
+      R("Keyboard shortcuts", "", "l:Keyboard>keyboard")] }] },
+  { id: "appearance", scope: "key", group: 0, label: "Appearance", icon: "sun", lead: "Change how Key looks: light or dark, theme, accent colour, fonts and how tightly rows are spaced. Your PDFs, highlights and note colours are not affected.", secs: [
+    { t: "Light and dark", html: `<div class="tiles">${tile("Automatic", "Follows macOS", true, AUTO)}${tile("Light", "Pearl", false, LIGHT)}${tile("Dark", "Graphite", false, DARK)}</div>` },
+    { t: "Theme", f: "Themes change Key's colours, type and controls.", html: `<div class="tiles">${tile("Key", "Built in", true, LIGHT)}${tile("Paper", "Set in New York", false, pv("#fbf8f1", "#2b2620", "#f0ebdf", "#7a5c2e"))}${tile("High contrast", "Light and dark", false, pv("#fff", "#000", "#fff", "#000"))}</div>` },
+    { t: "Colour", rows: [
+      R("Accent", "Key teal", `h:<span class="accents">${[["#177878", 1], ["#3e7d2c"], ["#2f6fd6"], ["#5b5bd6"], ["#a550a7"], ["#c2410c"], ["#6e6e73"]].map(([c, on]) => `<button style="--c:${c}" aria-pressed="${!!on}" data-accent aria-label="Accent"></button>`).join("")}</span>`),
+      R("Mode", "Dense fits more on screen.", "g:Default|Dense"),
+      R("Kind badges", "Automatic follows the mode.", "g:Automatic|Tinted|Filled")] },
+    { t: "Fonts", f: "Uses fonts installed on this Mac or added by plugins. Key does not download fonts.", rows: [
+      R("Interface", "Menus, lists and buttons.", "s:Theme's font|SF Pro|Inter"), R("Titles", "View and page titles.", "s:Theme's font|SF Pro Display|New York"),
+      R("Reading", "Reading mode and other serif text.", "s:Theme's font|New York|Charter|Iowan Old Style"), R("Code", "Code, keys and query text.", "s:Theme's font|SF Mono|Menlo")] },
+    { t: "Density", rows: [R("Rows and controls", "Compact fits more; Comfortable gives each row more room.", "g:Compact|Regular|Comfortable@1")] }] },
+  { id: "layout", scope: "key", group: 0, label: "Layout", icon: "layout", lead: "Arrange Key's window: put the sidebar, tabs, inspector and agent panel where you want them. Applies to every window.", secs: [
+    { t: "Preset", html: `<div class="tiles">${tile("Automatic", "Follows the mode", true, LIGHT)}${tile("Classic", "Sidebar left, tabs on top", false, LIGHT)}${tile("Focus", "Sidebar hidden", false, `<span class="pv" style="grid-template-columns:1fr;background:#fff;color:#1d1d1f"><span class="r"><i></i><i></i><i></i><i style="width:70%"></i></span></span>`)}</div>` },
+    { t: "Sidebar and tabs", rows: [R("Sidebar", "When hidden, the sidebar button shows it again.", "g:Left|Right|Hidden"), R("Tabs", "Along the top of each group, or listed down the side.", "g:Top|Side"),
+      R("Narrow tab list", "Icons only, with each tab's title on hover. Needs tabs at the side.", "td"), R("Tab style", "Floating puts each tab and the content on rounded cards.", "g:Attached|Floating|Compact")] },
+    { t: "Panels and bars", rows: [R("Activity bar", "A column of icons for Library, Search, Inbox and the rest.", "g:Left|Right|Off@2"), R("Inspector", "", "g:Left|Right@1"), R("Agent and other panels", "", "g:Left|Right|Bottom@1"), R("Status bar", "", "t:1")] },
+    { t: "Window", rows: [R("Title bar", "", "g:Regular|Compact"), R("Content inset", "Space around the content.", "g:None|Small|Medium|Large"), R("Corner rounding", "Needs an inset or floating tabs.", "g:None|Small|Medium|Large")] }] },
+  { id: "keyboard", scope: "key", group: 0, label: "Keyboard", icon: "keyboard", lead: "See and change the keyboard shortcut for every command, for example Search everything (⌘⇧F) or Copy citation (⌘⇧C). Click a shortcut, then press the new keys.", secs: [
+    { rows: [R("Vim navigation", "In supported views: j and k move, gg and G go to the ends, / searches, : opens commands.", "t:0")] },
+    { t: "Shortcuts", n: "148 commands", html: `<div class="find" style="margin:0 0 8px">${icon("search", 14).replace('class="g"', 'class="g" style="position:absolute;left:8px;top:7px"')}<input type="search" placeholder="Search actions, categories or keys"></div>`, rows: [
+      R("Search everything", "Search", "k:⌘ ⇧ F"), R("Open quickly", "Navigation", "k:⌘ P"), R("Commands", "Navigation", "k:⌘ K"), R("New tab", "Tabs", "k:⌘ T"),
+      R("Settings", "App", "k:⌘ ,"), R("Open the agent", "Agent", "k:⌘ J"), R("Copy citation", "Citations", "k:⌘ ⇧ C"), R("Reading mode", "Reader", "k:⇧ ⌘ R"), R("Highlight selection", "Reader", "v:Unassigned")] },
+    { rows: [R("Reset all shortcuts", "You have not changed any shortcuts.", "b:Reset all"), R("Keymap as JSON", "Edit every binding as text, or paste a keymap from another Mac.", "b:Edit…")] }] },
+
+  { id: "citations", scope: "key", group: 1, label: "Citations", icon: "cite", lead: "Choose the citation style Key uses when you copy a reference, insert a citation in a note or document, or build a bibliography, for example APA or Vancouver. A workspace can use a different style.", secs: [
+    { t: "Citation style", f: "Used for copied references and in-text citations (⌘⇧C, ⌘⇧A), quotes, notes and bibliographies.", rows: [
+      R("Style", "Author-date · installed", `h:<button class="btn">American Psychological Association 7th edition ${icon("chevronUpDown", 12)}</button>`), R("Language", "Terms, dates and punctuation.", "s:English (UK)|English (US)|Deutsch|Français|Español")] },
+    { t: "Preview", html: `<div class="rows"><div class="row"><div class="preview"><small>In the text</small>(Rivera &amp; Chen, 2024, p. 44)</div></div><div class="row"><div class="preview"><small>In the bibliography</small>Rivera, A., &amp; Chen, L. (2024). Memory, sleep and learning. <i>Journal of Learning</i>, <i>12</i>(3), 41–58.</div></div></div>` },
+    { t: "Installed styles", f: "Add any CSL style from a .csl file or from the CSL style repository.", rows: [
+      R("American Psychological Association 7th edition", "Author-date", "v:In use"), R("Vancouver", "Numeric", "b:Remove"), R("Chicago Manual of Style 17th (notes)", "Notes", "b:Remove"),
+      R("Add a style", "", ["x:Style id or address", "b:Add", "b:From a file…"])] }] },
+  { id: "spelling", scope: "key", group: 1, label: "Spelling & AutoCorrect", icon: "typography", lead: "Check spelling and fix common typos as you write in notes, documents, slides and text fields.", secs: [
+    { t: "Spell checker", rows: [R("Check spelling with", "", "s:macOS's spell checker|The browser's checker (Chromium)"), R("Check spelling as you type", "You can turn this off for a single document.", "t:1"), R("Mark grammar as you type", "Only with macOS's spell checker.", "t:0")] },
+    { t: "Key's dictionary", f: "Words you add with Add to Dictionary appear here.", rows: [R("Words", "", "c:heteroskedasticity|PRISMA|Weinert|preregistered"), R("Add a word", "", ["x:Word", "b:Add"])] },
+    { t: "AutoCorrect", f: "Press ⌘Z to undo a replacement.", rows: [R("Replace text as you type", "", "t:1"), R("Capitalise the first letter of sentences", "", "t:1"), R("Use macOS's text replacements", "12 from System Settings. Key's own list takes priority.", "t:1"), R("Replacements", "214 entries", ["b:Edit list…", "b:Restore Key's list"])] }] },
+  { id: "search", scope: "key", group: 1, label: "Search & models", icon: "search", lead: "Key can search your library by meaning, not only by exact words, and can read the layout of PDFs (columns, tables, reading order). Both use small models that run on this Mac and need a one-time download.", secs: [
+    { t: "On-device models", f: "Models are downloaded once from Hugging Face and verified. Your text is not sent anywhere.", rows: [
+      R("EmbeddingGemma", "Search by meaning · 312 MB · Metal", ["ok:Ready", "b:Remove"]), R("Layout model", "Reading order, tables and columns · 96 MB", ["ok:Ready", "b:Remove"]), R("Reranker", "Better order of results · 140 MB", ["v:Not downloaded", "b:Download"]),
+      R("Download automatically when needed", "When off, Key asks before downloading. Keyword search works without models.", "t:1"), R("Only from Key's own repositories", "When off, Key may download from the model's original publisher if its own copy is unavailable.", "t:1"),
+      R("Disk use", "408 MB in ~/Library/Application Support/Key/models", ["b:Add from file…", "b:Show in Finder"])] },
+    { t: "PDF analysis", rows: [R("Use the layout model", "Better reading order, tables and columns; about a second per page.", "t:1")] },
+    { rows: [R("Indexing progress and pausing", "Per workspace.", "l:Research › Indexing>w-indexing")] }] },
+
+  { id: "privacy", scope: "key", group: 2, label: "Privacy", icon: "shield", lead: "See what Key sends over the network and to which service, and turn each one off. Your files, notes and highlights are never sent.", secs: [
+    { t: "What leaves this Mac", rows: [
+      R("Identifiers and titles", "Sent to OpenAlex and Crossref to look up a source's details.", ["bg:On", "l:Change>w-sources"], "doi"),
+      R("Web searches", "Your search text goes to the 3 search engines you turned on.", ["bg:3 engines", "l:Web search>web"], "globe"),
+      R("Text you send to Key's AI", "Sent to Anthropic when you ask for a fill, a formula or tag suggestions.", ["bg:Claude", "l:Key's AI>ai"], "wand"),
+      R("Agents", "Agents send what they read to their own provider.", ["bg:Ask first", "l:Agents>agents"], "sparkle"),
+      R("Article downloads", "Go through your browser and your library's proxy.", ["bg:Ready", "l:Library access>access"], "institution"),
+      R("Your files, notes and highlights", "Key does not send these anywhere.", "ok:Not sent", "lock")] },
+    { t: "Lookups", rows: [R("Look up new sources automatically", "Fills in authors, journal, citation counts and retractions. A workspace can turn this off.", "t:1"), R("Contact email", "Optional. OpenAlex responds faster to requests that include an email.", "x:you@example.org")] },
+    { t: "Key's browser", rows: [R("Browsing data", "Cookies, sign-ins, cached pages and downloaded PDFs. Clearing signs you out of every site.", "bd:Clear…")] }] },
+  { id: "web", scope: "key", group: 2, label: "Web search", icon: "globe", lead: "Search the web and scholarly databases from inside Key, for example to find papers that are not in your library yet. Choose which services Key may ask. They receive only your search text.", secs: [
+    { t: "Scholarly sources", rows: [R("OpenAlex", "Uses your OpenAlex email and key.", "t:1"), R("Semantic Scholar", "", "t:1"), R("Google Scholar", "Through SerpApi.", ["l:Needs a key>services", "td"])] },
+    { t: "Web search engines", f: "Key asks the first engine. If it fails, Key asks the next. Drag to reorder.", rows: [
+      R("Tavily", "First · can filter by year and site", ["h:<span class='rank'>1</span>", "t:1"], "grip"), R("Exa", "Second · can limit to scholarly pages", ["h:<span class='rank'>2</span>", "t:1"], "grip"),
+      R("Brave Search", "Third · can filter by language", ["h:<span class='rank'>3</span>", "t:1"], "grip"), R("Firecrawl", "Needs an API key", ["l:Add a key>services", "td"], "grip"),
+      R("SearXNG", "Runs on a server you choose", ["x:https://your-instance", "t:0"], "grip")] },
+    { rows: [R("When an engine fails or runs out", "", "s:Try the next engine|Stop and say why"), R("Scholarly sources only", "Limit results to papers and research pages, on engines that support it.", "t:0")] }] },
+  { id: "access", scope: "key", group: 2, label: "Library access", icon: "institution", lead: "Download paywalled articles that your university or institute subscribes to, without leaving Key. Key sends the request through your library's proxy, using your own browser sign-in.", secs: [
+    { t: "Status", rows: [
+      R("Library access", "Key can get articles through University of Oxford.", "ok:Ready", "check"),
+      R("Institution", "University of Oxford", "ok:Chosen"),
+      R("Library proxy", "Found in Zotero.", "ok:Found"),
+      R("Browser extension", "Connected in Google Chrome.", ["ok:Connected", "l:Browser extension>extension"])] },
+    { t: "Your institution", f: "Key opens articles through your library's proxy.", rows: [R("University of Oxford", "ox.ac.uk", ["b:Change…", "b:Remove"], "institution"), R("Library proxies from Zotero", "1 proxy found.", "b:Check Zotero again")] },
+    { t: "Pause between articles", f: "Publishers may block your library if you download many articles quickly. Key waits between downloads.", rows: [R("Every publisher", "Seconds, at least and at most.", ["n:4", "n:12"]), R("Elsevier", "", ["n:8", "n:20", "b:Remove"]), R("Another publisher", "", "s:Choose…|Springer Nature|Wiley|Taylor & Francis")] }] },
+  { id: "extension", scope: "key", group: 2, label: "Browser extension", icon: "browserExtension", lead: "Key's extension for Chrome, Firefox and other browsers. Use it to save a web page or article to your library with one click, and to let Key download PDFs with the sign-ins you already have in that browser.", secs: [
+    { t: "Browsers", rows: [R("Google Chrome", "Extension 1.4.0", ["ok:Connected", "b:Connect again…", "b:Disconnect"], "globe"), R("Firefox", "Extension not installed.", "b:Connect…", "globe"),
+      R("Connect another browser", "", ["s:Microsoft Edge|Arc|Brave|Vivaldi|Safari", "b:Connect…"]), R("Prefer", "Used when more than one browser is connected.", "s:Whichever is connected|Google Chrome")] },
+    { t: "Downloads", rows: [R("Chrome is set to download PDFs", "Key needs PDFs to download instead of opening in the browser.", ["ok:Set", "b:Copy settings address"]), R("Linked projects sign in with", "For Overleaf and other pages that need your sign-in.", "s:Automatic (default browser)|Google Chrome|Firefox|Safari")] },
+    { t: "Floating button", f: "Applies to every connected browser.", rows: [R("Show the floating button", "A button on web pages that saves the page to Key.", "t:1"), R("Show it on", "", "c:+Academic articles|+Preprints|+Books|Videos|News|Editors"), R("Always show on", "", ["c:scholar.google.com", "x:Add a site"]), R("Never show on", "Overrides the settings above.", "x:Add a site")] },
+    { rows: [R("Library access", "The extension downloads articles through your institution.", "l:Library access>access")] }] },
+  { id: "services", scope: "key", group: 2, label: "Accounts & API keys", icon: "key", lead: "Add API keys for services such as Scopus, Web of Science, PubMed or a web search engine. A key lets Key search that service or raises its limits. All keys are optional and are stored in the macOS Keychain.", secs: [
+    { t: "Scholarly databases", rows: [R("OpenAlex", "Faster lookups · 1,204 requests this month", ["ok:••••a41c", "b:Edit"]), R("Semantic Scholar", "", ["v:No key", "b:Add key"]), R("PubMed", "NCBI E-utilities", ["ok:••••77e0", "b:Edit"]),
+      R("Scopus", "Elsevier API, with an institutional token", ["v:No key", "b:Add key"]), R("Web of Science", "Starter API", ["v:No key", "b:Add key"]), R("Google Scholar", "Through SerpApi · third party", ["v:No key", "b:Add key"])] },
+    { t: "Reference managers", rows: [R("Zotero", "Zotero Web API", ["ok:••••9b02", "b:Edit"])] },
+    { t: "Web search engines", rows: [R("Tavily", "42 of 1,000 searches this month", ["ok:••••c3d1", "b:Edit"]), R("Exa", "", ["ok:••••0f6a", "b:Edit"]), R("Brave Search", "", ["ok:••••5e2b", "b:Edit"]), R("Firecrawl, Perplexity, You.com, Jina", "", ["v:No keys", "b:Add key"])] },
+    { t: "Storage", rows: [R("macOS Keychain", "Keys are not saved in Key's own files.", "ok:In use", "lock"), R("Database connectors", "Built in · checked today", "b:Check for updates")] }] },
+
+  { id: "ai", scope: "key", group: 3, label: "Key's AI", icon: "wand", lead: "Key's built-in AI features: fill in missing fields of a source, write a database formula from a description, and suggest tags. Choose the provider and model they use, for example Claude, OpenAI or a local model in Ollama.", secs: [
+    { t: "Provider", rows: [R("Provider", "", "s:Anthropic (Claude)|OpenAI|Google Gemini|DeepSeek|Kimi (Moonshot)|GLM (Zhipu)|Ollama (on this Mac)|LM Studio (on this Mac)|Other (OpenAI-compatible)"),
+      R("API key", "", ["ok:••••e1f4", "b:Test", "b:Replace…"]), R("Default model", "Recommended · about 0.3¢ per fill", "s:Claude Sonnet 5.5|Claude Haiku 5.5|Claude Opus 5.5"), R("Status", "", "ok:Ready")] },
+    { t: "What is sent", rows: [R("Sent only when you ask", "Key sends the text needed for that one request.", "", "wand"), R("Not your whole library", "Key chooses the relevant passages on this Mac first.", "", "lock")] }] },
+  { id: "agents", scope: "key", group: 3, label: "Agents", icon: "sparkle", lead: "Use agentic features such as chatting with a PDF, writing help and agentic library search, with the agents you already have, for example Codex, Claude Code, Antigravity or opencode. Choose which agent Key uses, what it may see and what it may change.", secs: [
+    { t: "Installed", rows: [R("Claude Code", "2.4.1 · /opt/homebrew/bin/claude", "ok:Installed"), R("Codex", "0.48 · /opt/homebrew/bin/codex", "ok:Installed"), R("Antigravity", "Not installed on this Mac.", "b:Setup guide"), R("opencode", "Not installed on this Mac.", "b:Setup guide"), R("Another agent", "Any agent that supports the Agent Client Protocol, such as Gemini CLI or Goose. Enter the command that starts it.", "x:gemini --experimental-acp")] },
+    { t: "New threads", rows: [R("Agent", "", "s:Ask each time|Claude Code|Codex"), R("Model", "", "s:Claude Fable 5.2|Claude Opus 5.5|Claude Sonnet 5.5"), R("Open the agent", "As a tab of the inspector.", "s:Automatic|Inspector tab|Ask bar|Floating|Agent window|Bottom panel"), R("Shortcut", "", ["k:⌘ J", "l:Change>keyboard"])] },
+    { t: "What it sees", f: "You can remove either one before sending a message.", rows: [R("The view you are in", "", "t:1"), R("What you selected", "", "t:1"), R("Never share tags", "", ["c:private|draft", "x:Add a tag"]), R("Never share collections", "", "s:Add a collection…|Grant applications|Peer reviews")] },
+    { t: "What agents may do", n: "in Research", rows: [R("Preset", "", "g:Careful|Balanced|Trusting@1"), R("Library changes", "", "g:Ask|Allow|Never@1"), R("Note and document edits", "", "g:Ask|Allow|Never"), R("File edits", "", "g:Ask|Allow|Never"),
+      R("Commands", "", "g:Ask|Allow|Never"), R("Other tools", "", "g:Ask|Allow|Never"), R("Permanent actions", "Permanent deletion always asks first.", "g:Ask|Never"), R("Granted so far", "3 grants", "b:Review…")] },
+    { t: "Standing instructions", f: "Added to the start of every new thread.", html: `<div class="rows"><div class="row"><div class="txt"><b>For every workspace</b><textarea class="inp" style="margin-top:6px">Cite with page numbers. British spelling.</textarea></div></div><div class="row"><div class="txt"><b>For Research</b><textarea class="inp" style="margin-top:6px" placeholder="Nothing yet"></textarea></div></div></div>` },
+    { t: "Threads", rows: [R("Working folder", "~/Documents/Research", ["b:Choose…", "b:Reset"]), R("Keep threads", "", "s:Always|1 week|30 days|90 days|1 year"), R("Show steps expanded", "", "t:0"), R("Notify me", "", "s:When Key is in the background|Always|Never"), R("Clear all threads", "18 threads on this Mac.", "bd:Clear all…")] }] },
+
+  { id: "plugins", scope: "key", group: 4, label: "Plugins", icon: "puzzle", lead: "Key is made of plugins. Turn off the parts you do not use, for example Reviews or Feeds & alerts, and manage plugins you installed yourself.", custom: "plugins" },
+  { id: "developer", scope: "key", group: 4, label: "Local API & command line", icon: "terminal", lead: "Let other apps on this Mac work with your library: MCP clients such as Claude Desktop, your own scripts, and the key command in Terminal. Each client gets its own access, which you can limit or revoke.", secs: [
+    { t: "Server", rows: [R("Allow local connections", "Listening on 127.0.0.1:47800", "t:1"), R("Port", "", ["n:47800", "b:Apply"])] },
+    { t: "Clients", n: "2", f: "A revoked client is disconnected immediately.", rows: [R("key (command line)", "Connected · read only · Research", ["b:Edit…", "b:Activity", "bd:Revoke"]), R("Claude Desktop", "Last seen yesterday · all workspaces", ["b:Edit…", "b:Activity", "bd:Revoke"]), R("Add a client", "Creates an access token. It is shown once.", "b:Add client…")] },
+    { t: "Command-line tool", f: "The key command searches, adds, cites and opens your library from Terminal.", rows: [R("Installed", "/usr/local/bin/key", "b:Uninstall"), R("Pair with Key", "", "h:<code>key pair</code>"), R("Search your library", "", "h:<code>key search \"sleep spindles\"</code>"), R("Connect an agent", "", "h:<code>key mcp</code>")] }] },
+  { id: "about", scope: "key", group: 4, label: "About Key", icon: "info", lead: "Version 0.9.2 · Electron 43.3", secs: [
+    { t: "Where your data lives", rows: [R("App settings", "~/Library/Application Support/Key", "b:Show in Finder"), R("Workspaces", "~/Documents/Key", "b:Show in Finder"), R("Search models", "~/Library/Application Support/Key/models", "b:Show in Finder")] },
+    { t: "Licences", rows: [R("Key", "MIT licence. Free and non-commercial.", ""), R("Acknowledgements", "Open-source software used in Key.", "b:Open")] }] },
+
+  { id: "w-general", scope: "ws", group: 5, label: "General", icon: "workspace", lead: "Rename this workspace, change its icon and colour, move its folder, or remove it from Key.", secs: [
+    { t: "Workspace", rows: [R("Name", "", "xv:Research"),
+      R("Icon", "", `h:<span class="chips">${["workspace", "books", "book", "institution", "pen", "globe"].map((n, i) => `<button class="chipx" aria-pressed="${!i}" style="padding:0 6px">${icon(n, 14)}</button>`).join("")}</span>`),
+      R("Colour", "", `h:<span class="accents">${[["#177878", 1], ["#2f6fd6"], ["#5b5bd6"], ["#a550a7"], ["#c2410c"], ["#6e6e73"]].map(([c, on]) => `<button style="--c:${c}" aria-pressed="${!!on}" data-accent aria-label="Colour"></button>`).join("")}</span>`)] },
+    { t: "Location", f: "Move relocates the folder and everything in it. The new place must be on the same disk.", rows: [R("Folder", "~/Documents/Key/Research", ["b:Show in Finder", "b:Move…"])] },
+    { t: "Remove", rows: [R("Remove from Key", "Removes the workspace from Key. The folder and its files stay on disk.", "bd:Remove…")] }] },
+  { id: "w-sources", scope: "ws", group: 5, label: "Sources", icon: "books", lead: "Choose what Key does when you add a source to this workspace: look up its details, find a free PDF, and decide which collection related works go to.", secs: [
+    { t: "When a source is added", f: "Only identifiers and titles are sent to OpenAlex and Crossref, never your files or notes.", rows: [
+      R("Look up its details", "Using Key's default: on.", ["bg:Key's default", "l:Change for this workspace>"]), R("Find its PDF", "Look for a free, legal (open-access) PDF when a reference without one is added.", "t:1"),
+      R("Works added from a source", "When you add a work from another source's references or citations, where it goes.", "s:Ask which collections|Same collections as the source|Library only, no collection")] },
+    { t: "Clean up", rows: [R("Tags", "Rename, merge and tidy this workspace's tags.", "b:Organise tags…"), R("Possible duplicate people", "4 to review.", "b:Review…")] }] },
+  { id: "w-managers", scope: "ws", group: 5, label: "Reference managers", icon: "sync", lead: "Use Key alongside Zotero, EndNote, JabRef or BibDesk. Import a library once, or keep it in sync so that changes in one app appear in the other.", secs: [
+    { t: "Zotero", f: "Key does not change your Zotero library unless you turn on Send changes back.", rows: [R("Keep in sync with Zotero", "Synced 4 minutes ago · 1,284 items", ["b:Sync now", "b:Pause", "b:Change…"]), R("Reach Zotero through", "", "s:Key Sync plugin|Zotero Web API"),
+      R("Send changes back to Zotero", "", "t:0"), R("Import from Zotero", "Import everything, some collections or single papers.", "b:Import again…"), R("Conflicts", "2 fields were edited in both Key and Zotero.", "b:Review…"), R("Stop syncing", "", "bd:Stop syncing")] },
+    { t: "EndNote", f: "Key reads your EndNote library. It never changes it.", rows: [R("Follow an EndNote library", "Not set up.", "b:Choose a library…")] },
+    { t: "Linked .bib files", f: "For JabRef and BibDesk.", rows: [R("thesis.bib", "~/Documents/thesis · both ways · in step", ["b:Sync now", "b:Pause", "bd:Unlink…"]), R("Link a .bib file", "", "b:Link…")] }] },
+  { id: "w-indexing", scope: "ws", group: 5, label: "Indexing", icon: "indexing", lead: "Key reads the text of every source so that you can search inside your PDFs and notes. See how far it is, pause it, or retry sources it could not read.", secs: [
+    { html: `<div class="stats"><div><b class="num">1,271</b><span>searchable</span></div><div><b class="num">9</b><span>waiting</span></div><div><b class="num">48,210</b><span>passages</span></div><div><b class="num">4</b><span>need attention</span></div></div>`, rows: [
+      R("Pause indexing", "Paused until you quit Key or turn this off.", "t:0"), R("On battery", "", "s:Pause when the battery is low|Pause on battery|Keep indexing"), R("Retry failed sources", "4 could not be read.", "b:Retry"), R("Analyse PDFs again", "Every PDF is up to date.", "b:Analyse")] },
+    { rows: [R("Models and PDF layout", "Shared by every workspace.", "l:Search & models>search")] }] },
+  { id: "w-citations", scope: "ws", group: 6, label: "Citations", icon: "cite", lead: "Set a citation style for this workspace only, for example for a journal with its own style, and choose how citation keys such as rivera2024 are built.", secs: [
+    { t: "Citation style", rows: [R("Style", "Using Key's default: APA 7th edition.", ["bg:Key's default", "l:Change for this workspace>"]), R("Default for every workspace", "", "l:Citations>citations")] },
+    { t: "Citation keys", f: "Fields: auth, year, title, journal. Modifiers: lower, upper, abbr.", rows: [R("Pattern", "rivera2024, okafor2023", "xv:auth.lower + year"), R("Apply", "", ["b:Use for new sources", "b:Regenerate keys…"])] }] },
+  { id: "w-export", scope: "ws", group: 6, label: "Export", icon: "export", lead: "Keep files up to date for other apps: a .bib file for LaTeX or Overleaf, and your highlights and notes as Markdown for Obsidian or Logseq.", secs: [
+    { t: "Bibliography files", f: "Key updates each file when your library changes. Works with Overleaf and Pandoc.", rows: [R("references.bib", "BibLaTeX · Thesis · 212 entries · written 2 minutes ago", ["b:Write now", "bd:Stop"], "fileData"), R("Keep another file exported", "", "b:Export…")] },
+    { t: "Highlights as Markdown", f: "Writes one Markdown file per source. Works with Obsidian and Logseq.", rows: [R("Export", "", "g:Off|On change|On demand@1"), R("Folder", "~/Obsidian/Research/Highlights", "b:Choose…"), R("Sources", "", "s:All sources with highlights|Thesis|Reading group"),
+      R("File name", "Rivera 2024 - Memory, sleep and learning.md", "xv:{{authors}} {{year}} - {{title}}"), R("Front matter", "", "c:+Title|+Authors|+Year|+Citation key|Journal|+DOI|Tags|Collections"),
+      R("Group highlights", "", ["s:By page|By colour|By tag|Not grouped", "s:In page order|In the order made"]), R("Your notes under highlights", "", "t:1"), R("Highlights deleted in Key", "", "s:Keep, marked|Remove"), R("Template", "Change the layout of exported files.", "b:Edit template…"), R("Last export", "Today 09:12 · 186 files", "b:Export now")] },
+    { t: "Notes as Markdown", rows: [R("Export notes", "Also write your notes as Markdown files.", "t:0"), R("Pandoc citations", "Write [@rivera2024] instead of a formatted citation.", "td")] }] },
+  { id: "w-files", scope: "ws", group: 6, label: "Files", icon: "file", lead: "Choose how Key names the PDFs and other files it attaches, for example “Rivera 2024 - Memory, sleep and learning.pdf”, and keep a folder of them for other apps.", secs: [
+    { t: "File names", f: "Existing files are renamed only when you click Rename.", rows: [R("Rule", "Rivera 2024 - Memory, sleep and learning.pdf", "xv:{{authors}} {{year}} - {{title}}"), R("Characters", "", ["s:Case as written|lowercase|UPPERCASE", "s:Spaces|Underscores|Hyphens"]), R("Remove accents", "", "t:0"),
+      R("Longest name", "", "s:100|60|80|120|160|200"), R("Taken names", "", "s:Title 2|Title-2|Title_2"), R("Apply to all files", "1,102 files would be renamed. Key asks before it starts.", "b:Rename…")] },
+    { t: "Mirror folder", f: "A second folder with your PDFs, for other apps. Uses no extra disk space where the disk supports links.", rows: [R("Keep a mirror folder", "", "t:1"), R("Location", "~/Documents/Research PDFs", "b:Change…"), R("Folders by collection", "", "t:1"), R("Last updated", "Today 09:12", "b:Update now")] }] },
+  { id: "w-feeds", scope: "ws", group: 6, label: "Feeds & alerts", icon: "feed", lead: "Follow journals, authors, topics and saved searches. Key checks them for new papers and puts those in your Inbox.", secs: [
+    { html: `<div class="find" style="margin:0">${icon("search", 14).replace('class="g"', 'class="g" style="position:absolute;left:8px;top:7px"')}<input type="search" placeholder="Follow a journal, author, topic or search…"></div>` },
+    { t: "Following", n: "5", rows: [R("Journal of Sleep Research", "Journal · checked 1 hour ago · 2 unread", ["s:Once a day|Every hour|Every 6 hours|Once a week", "b:Pause"], "journal"), R("Jan Born", "Person · checked today", ["s:Once a day|Once a week", "b:Pause"], "person"),
+      R("sleep AND memory consolidation", "PubMed search · 1 unread", ["s:Once a week|Once a day", "b:Pause"], "databaseSearch"), R("Cites: Rivera & Chen 2024", "Citation alert", ["s:Once a week|Once a day", "b:Pause"], "citedBy"), R("OPML", "", ["b:Import…", "b:Export…"])] },
+    { t: "Keeping items", f: "Items you saved or added to the library are never removed.", rows: [R("Unread items", "Removed after this long unread.", "s:90 days|1 day|7 days|30 days|365 days|Keep"), R("Read items", "", "s:30 days|7 days|90 days|Keep"), R("Dismissed items", "A dismissed item is not shown again.", "s:7 days|1 day|30 days|Keep")] }] },
+  { id: "w-all", scope: "ws", group: 7, label: "All workspaces", icon: "windows", lead: "Each workspace is a separate library in its own folder, for example one per project. Open, add or change them here.", secs: [
+    { rows: [R("Research", "1,284 sources · ~/Documents/Key/Research", ["bg:Open here", "b:Settings"], "workspace"), R("Teaching", "212 sources · ~/Documents/Key/Teaching", ["b:Open", "b:Settings"], "books"), R("Zotero", "3,406 sources · ~/Documents/Key/Zotero", ["b:Open", "b:Settings"], "sync"), R("Add a workspace", "Choose a folder; Key keeps its library inside it.", "b:Add workspace…")] }] }
+];
+const GROUP_LABEL = { 0: "", 1: "", 2: "", 3: "", 4: "", 5: "", 6: "", 7: "" };
+
+function pluginsPage() {
+  const P = (n, d, c, ic) => R(n, d, [c, `h:<span style="color:var(--kx-text-3)">${icon("chevronRight", 12)}</span>`], ic);
+  const tabs = `<div class="tabs">${["Plugins", "Activity"].map(t => `<button data-ptab="${t}" aria-pressed="${S.ptab === t}">${t}</button>`).join("")}</div>`;
+  if (S.ptab === "Activity") return tabs + sec({ t: "Now", n: "calm · on power", html: `<div class="rows"><table class="act"><tr><th>Plugin</th><th>CPU</th><th>Memory</th><th>Network</th><th>Status</th></tr>
+    <tr><td>Search</td><td class="num">1.2%</td><td class="num">184 MB</td><td class="num">0</td><td>Indexing 9 sources</td></tr><tr><td>Feeds &amp; alerts</td><td class="num">0.1%</td><td class="num">22 MB</td><td class="num">14 KB</td><td>Next check in 38 min</td></tr>
+    <tr><td>Reading Time</td><td class="num">0%</td><td class="num">6 MB</td><td class="num">0</td><td>Idle</td></tr></table></div>`, f: "Select a plugin to pause it or change its limits." });
+  return tabs + sec({ t: "Core", f: "Built-in parts of Key.", rows: [P("Library", "Sources, collections and the inspector.", "v:On", "books"), P("PDF", "The reader, highlights and Find PDF.", "t:1", "filePdf"), P("Notes", "Notes and the notes editor.", "t:1", "note"), P("Documents", "The DOCX and PPTX editors.", "t:1", "fileDoc")] })
+    + sec({ t: "App", rows: [P("Search", "Search by words and meaning.", "t:1", "search"), P("Feeds & alerts", "Follow journals, authors and searches.", "t:1", "feed"), P("Reviews", "Systematic reviews: screening, extraction, PRISMA.", "t:1", "review"), P("Agent", "Coding agents in your library.", "t:1", "sparkle"), P("Browser bridge", "Key's browser extension.", "t:1", "globe")] })
+    + sec({ t: "Installed", f: "A new plugin is off until you turn it on. Open a plugin to uninstall it.", rows: [P("Reading Time", "Estimates how long a source takes to read.", "t:1", "timer"), P("Reading Log", "A daily reading goal.", "t:0", "calendar")] })
+    + sec({ t: "Site access", f: "Sites a plugin may read or act on in your browser.", rows: [R("Reading Time", "2 sites", "b:Withdraw all")] });
+}
+
+const page = id => PAGES.find(p => p.id === id);
+function renderNav() {
+  const item = p => `<button class="item" data-page="${p.id}" ${S.page === p.id && !S.q ? 'aria-current="page"' : ""}><span class="ic">${icon(p.icon, 16, S.icons === "plain" && S.page === p.id && !S.q)}</span>${esc(p.label)}</button>`;
+  let out = `<div class="scope">Key <small>on this Mac</small></div>`, last = 0;
+  for (const p of PAGES.filter(p => p.scope === "key")) { if (p.group !== last) { out += `<div class="gap"></div>`; last = p.group; } out += item(p); }
+  out += `<div class="scope ws">This workspace</div><button class="wspick" title="Choose the workspace to change"><span class="swatch">${icon("workspace", 12)}</span>Research${icon("chevronUpDown", 12)}</button>`;
+  last = 5;
+  for (const p of PAGES.filter(p => p.scope === "ws")) { if (p.group !== last) { out += `<div class="gap"></div>`; last = p.group; } out += item(p); }
+  document.getElementById("nav").innerHTML = out;
+  const cur = document.querySelector('#nav [aria-current="page"]'), nav = document.getElementById("nav");
+  if (cur && (cur.offsetTop < nav.scrollTop || cur.offsetTop + 30 > nav.scrollTop + nav.clientHeight)) nav.scrollTop = cur.offsetTop - nav.clientHeight / 2;
+}
+function renderContent() {
+  const el = document.getElementById("content"), bar = document.getElementById("bar");
+  if (S.q.trim()) {
+    const words = S.q.toLowerCase().split(/\s+/).filter(Boolean), hits = [];
+    const hl = t => words.reduce((s, w) => s.replace(new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig"), m => `<mark>${m}</mark>`), esc(t));
+    for (const p of PAGES) {
+      if (words.every(w => p.label.toLowerCase().includes(w))) hits.push([p, null, p.label, p.lead]);
+      for (const s of p.secs || []) for (const r of s.rows || []) if (words.every(w => `${r.label} ${r.detail || ""} ${s.t || ""}`.toLowerCase().includes(w))) hits.push([p, r, r.label, r.detail, s.t]);
+    }
+    bar.innerHTML = `<b>Search</b><span>${hits.length} ${hits.length === 1 ? "result" : "results"}</span>`;
+    el.innerHTML = `<div class="col"><h2>“${esc(S.q)}”</h2>${hits.length ? `<div class="results">${hits.slice(0, 40).map(([p, r, t, d, s]) =>
+      `<button data-page="${p.id}" data-row="${r ? esc(r.label) : ""}"><span><b style="font-weight:500">${hl(t)}</b>${d ? `<br><span style="color:var(--kx-text-2);font-size:12px">${hl(d)}</span>` : ""}</span><small>${p.scope === "ws" ? "Research" : "Key"} › ${esc(p.label)}${s ? " › " + esc(s) : ""}</small></button>`).join("")}</div>`
+      : `<p class="empty">No setting matches. Try fewer words.</p>`}</div>`;
+    return;
+  }
+  const p = page(S.page);
+  bar.innerHTML = `<span>Settings</span>${icon("chevronRight", 11)}<span>${p.scope === "ws" ? "Research" : "Key"}</span>${icon("chevronRight", 11)}<b>${esc(p.label)}</b><span class="chip">${icon(p.scope === "ws" ? "workspace" : "display", 12)}${p.scope === "ws" ? "Applies to Research" : "Applies to Key on this Mac"}</span>`;
+  el.innerHTML = `<div class="col"><h2>${esc(p.label)}</h2><p class="lead">${esc(p.lead)}</p>${p.custom === "plugins" ? pluginsPage() : p.secs.map(sec).join("")}</div>`;
+  el.scrollTop = 0;
+}
+function renderApp() {
+  const it = (ic, t, on) => `<button class="item" ${on ? 'aria-current="page"' : ""}><span class="ic">${icon(ic, 16, on)}</span>${t}</button>`;
+  document.getElementById("app").innerHTML = `<aside class="side"><div class="lights"><i></i><i></i><i></i></div><nav class="nav">${it("books", "Library", true)}${it("inbox", "Inbox")}${it("note", "Notes")}${it("review", "Reviews")}</nav>
+    <div class="bottom"><button class="item" id="open">${`<span class="ic">${icon("gear")}</span>`}Settings<em>⌘,</em></button></div></aside>
+    <div class="main"><div class="bar"><b>Library</b></div><div class="hint"><div><b>Library</b>This stands in for the app. Open Settings from the sidebar or press ⌘,.</div></div></div>`;
+}
+function render() {
+  document.body.className = "t-" + S.theme;
+  const win = document.getElementById("win"); win.dataset.icons = S.icons;
+  document.getElementById("back").innerHTML = `${icon("chevronLeft", 14)}Back to Research<kbd>esc</kbd>`;
+  document.getElementById("findic").innerHTML = icon("search", 14);
+  const mk = (id, opts, key) => { document.getElementById(id).innerHTML = opts.map(([v, l]) => `<button aria-pressed="${S[key] === v}" data-set="${key}" data-v="${v}">${l}</button>`).join(""); };
+  mk("theme", [["light", "Light"], ["dark", "Dark"]], "theme"); mk("icons", [["plain", "Plain"], ["tile", "Pearl / Graphite tiles"]], "icons");
+  renderNav(); renderContent(); renderApp();
+}
+function go(id, rowLabel) {
+  S.page = id; S.q = ""; document.getElementById("q").value = ""; renderNav(); renderContent();
+  if (rowLabel) { const r = [...document.querySelectorAll(".row")].find(x => x.dataset.label === rowLabel); if (r) { r.scrollIntoView({ block: "center" }); r.classList.add("flash"); } }
+}
+document.addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.set) { S[t.dataset.set] = t.dataset.v; return render(); }
+  if (t.dataset.page) return go(t.dataset.page, t.dataset.row);
+  if (t.dataset.go) return go(t.dataset.go);
+  if (t.dataset.ptab) { S.ptab = t.dataset.ptab; return renderContent(); }
+  if (t.id === "back") { document.getElementById("win").dataset.view = "app"; return; }
+  if (t.id === "open") { document.getElementById("win").dataset.view = "settings"; return; }
+  const group = t.closest("[data-seg], .accents, .tiles");
+  if (group) { group.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b === t)); return; }
+  if (t.classList.contains("chipx")) t.setAttribute("aria-pressed", t.getAttribute("aria-pressed") !== "true");
+});
+document.getElementById("q").addEventListener("input", e => { S.q = e.target.value; renderNav(); renderContent(); });
+document.addEventListener("keydown", e => {
+  const win = document.getElementById("win");
+  if (e.key === "Escape") { if (S.q) { S.q = ""; document.getElementById("q").value = ""; renderNav(); renderContent(); } else win.dataset.view = "app"; }
+  if (e.key === "," && e.metaKey) { e.preventDefault(); win.dataset.view = "settings"; }
+});
+new URLSearchParams(location.hash.slice(1)).forEach((v, k) => { if (k in S) S[k] = v; });
+if (!page(S.page)) S.page = "general";
+render();
+</script>
+</body>
+</html>
