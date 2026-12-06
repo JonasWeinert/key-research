@@ -47,6 +47,7 @@ export interface UiActionParams {
   "ui.group.resize": { windowId: number; groupIds: string[]; sizes: number[]; done: boolean };
   "ui.group.equalize": { windowId: number };
   "ui.pane.navigate": { windowId: number; viewId: string; step: -1 | 1 };
+  "ui.pane.history.get": { windowId: number; viewId: string };
   "ui.pane.focus": { windowId: number; viewId: string };
   "ui.selection.set": { windowId: number; viewId: string; ids: string[] };
   "ui.reveal": { windowId: number; viewId: string; anchor: UiRevealAnchor };
@@ -163,6 +164,8 @@ const bool: Schema = { enum: [true, false] };
 const any: Schema = {};
 const kind = object({ name: text, extensions: array(id) }, ["extensions"]);
 const view = object({ viewId: id, kind: text, title: text, workspaceId: nullableId, item: object({ kind: id, id }) }, ["viewId", "kind", "title", "workspaceId"]);
+/** One place in a pane's history (ui.pane.history.get). */
+const historyPlace = object({ title: { type: "string" }, kind: { type: "string" } }, ["title", "kind"]);
 /** A menu-bar entry (ui.menubar.get); a nested menu's entries (`submenu`) have the same shape. */
 const menubarNode = object({
   label: { type: "string" }, id: { type: "string" }, command: { type: "string" }, role: { type: "string" }, accelerator: { type: "string" },
@@ -200,6 +203,7 @@ const specs: { [K in UiActionName]: { title: string; description: string; params
   "ui.group.focus": { title: "Focus an editor group", description: "Focuses an explicitly named group through the existing shell layout. keyboard true also transfers native content focus; false or omitted retains the mouse path.", params: object({ windowId, groupId: id, keyboard: { enum: [true, false] } }, ["windowId", "groupId"]), result: windowState, target: "main" },
   "ui.group.resize": { title: "Resize editor groups", description: "Sets shares for the complete, ordered groupIds of the named window. Stale order is refused. Existing normalization retains nonpositive shares; done false places views without final persistence, done true also publishes and saves tabs.", params: object({ windowId, groupIds: { ...ids, maxItems: 6 }, sizes: { type: "array", items: { type: "number" }, maxItems: 6 }, done: { enum: [true, false] } }), result: windowState, target: "main" },
   "ui.group.equalize": { title: "Equalize editor groups", description: "Gives every group of the named window an equal share through the existing shell layout and persistence path.", params: object({ windowId }), result: windowState, target: "main" },
+  "ui.pane.history.get": { title: "Read pane history", description: "What Back and Forward would show in the named pane, nearest first: each place's title and kind (a library section, note, record, source, PDF, document, web page or plugin view). A browser tab lists its own pages first. Hidden panes may be read.", params: object({ windowId, viewId: id }), result: object({ back: array(historyPlace), forward: array(historyPlace) }, ["back", "forward"]), target: "main" },
   "ui.pane.navigate": { title: "Navigate pane history", description: "Steps back (-1) or forward (1) in a named visible pane. Retains the shell's dirty/no-entry guards and native web history. An entry already open elsewhere is focused there, as in the existing Back/Forward controls. Web navigation is requested, not awaited.", params: object({ windowId, viewId: id, step: { type: "integer", enum: [-1, 1] } }), result: windowState, target: "main" },
   "ui.pane.focus": { title: "Focus a pane", description: "Activates and focuses the named tab view or docked panel within the named window.", params: object({ windowId, viewId: id }), result: windowState, target: "main" },
   "ui.selection.set": { title: "Select rows", description: "Replaces the named view's row selection with explicit ids (empty clears it). Unloaded/filtered ids and hidden views are refused. Initially supported by library source lists; ui.context reports each mounted adapter.", params: object({ windowId, viewId: id, ids: inputIds }), result: object({ kind: id, ids }), target: "renderer" },
@@ -310,7 +314,7 @@ function check(schema: Schema, value: unknown, path: string): void {
   }
 }
 /** Actions that only read. */
-const READS = new Set(["ui.context", "ui.menubar.get", "ui.share.info", "ui.clipboard.readFiles", "ui.window.fullScreen"]);
+const READS = new Set(["ui.context", "ui.menubar.get", "ui.pane.history.get", "ui.share.info", "ui.clipboard.readFiles", "ui.window.fullScreen"]);
 export function uiActionSpecs(): ActionSpec[] {
   return Object.entries(specs).map(([name, spec]) => structuredClone({ ...spec, params: spec.params as Record<string, unknown>, result: spec.result as Record<string, unknown>, name, kinds: [], contexts: ["workspace"], mutates: !READS.has(name) }));
 }

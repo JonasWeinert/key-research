@@ -128,3 +128,18 @@ export function tabRefKey(ref: TabRef): string {
     }
   }
 }
+
+/** One place in a tab's back or forward list, as a window saves it (S2). */
+export interface TabHistoryEntry { title: string; ref: TabRef }
+/** How many places back and forward a saved tab keeps. */
+export const SAVED_HISTORY = 20;
+
+/** A saved back or forward list read back: the valid entries, the nearest `SAVED_HISTORY` kept
+ *  (lists run oldest first, so the nearest are last). */
+export function tabHistory(value: unknown): TabHistoryEntry[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((e): e is TabHistoryEntry => !!e && typeof e === "object" && typeof (e as TabHistoryEntry).title === "string" && isTabRef((e as TabHistoryEntry).ref))
+    .map((e) => ({ title: e.title.slice(0, 200), ref: e.ref }))
+    .slice(-SAVED_HISTORY);
+}

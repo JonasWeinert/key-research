@@ -54,6 +54,9 @@ export interface AppSettings {
   openAtLaunch: OpenAtLaunch
   /** Where a new tab opens: right after the active tab, or at the end of its group. */
   newTabPosition: 'next' | 'end'
+  /** S2: where links followed from each link context open (renderer/link-contexts.ts): in the
+   *  tab, in a new tab, or beside. A context not named keeps its default. */
+  linkPlacement: Record<string, 'here' | 'tab' | 'split'>
   /** Which sources open in reading mode: the view last used for each kind (off by default). */
   readingMode: ReadingModeSetting
   /** The PDF reader: citation cards, link marks and the zoom a PDF opens at (shared/reader-settings.ts). */
@@ -94,7 +97,15 @@ export interface WebProviderSetting {
   /** A self-hosted engine's address (SearXNG). */
   baseUrl?: string
 }
-const DEFAULTS: AppSettings = { keyboard: DEFAULT_KEYBOARD, webEngines: { order: [], fallback: 'next', scholarly: false }, theme: 'system', onboarded: false, layoutModel: true, modelsAutoDownload: true, modelsOwnSourcesOnly: false, zoteroSync: false, openalex: true, openalexMailto: '', openalexApiKey: '', webProviders: {}, addFromSource: 'ask', citationStyle: 'apa', citationLocale: 'en-US', citationHost: '', findPdfOnAdd: false, openAtLaunch: 'workspaces', newTabPosition: 'next', signInBrowser: 'default', tips: { seen: [], off: false }, readingMode: { pdf: false, web: false }, reader: DEFAULT_READER, spelling: DEFAULT_SPELLING, access: DEFAULT_ACCESS }
+/** The link contexts' placements: known values under plain ids, at most 50. */
+function linkPlacement(value: unknown): Record<string, 'here' | 'tab' | 'split'> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  const out: Record<string, 'here' | 'tab' | 'split'> = {}
+  for (const [id, where] of Object.entries(value as Record<string, unknown>).slice(0, 50))
+    if (/^[a-z][a-z0-9.-]{0,63}$/.test(id) && (where === 'here' || where === 'tab' || where === 'split')) out[id] = where
+  return out
+}
+const DEFAULTS: AppSettings = { keyboard: DEFAULT_KEYBOARD, webEngines: { order: [], fallback: 'next', scholarly: false }, theme: 'system', onboarded: false, layoutModel: true, modelsAutoDownload: true, modelsOwnSourcesOnly: false, zoteroSync: false, openalex: true, openalexMailto: '', openalexApiKey: '', webProviders: {}, addFromSource: 'ask', citationStyle: 'apa', citationLocale: 'en-US', citationHost: '', findPdfOnAdd: false, openAtLaunch: 'workspaces', newTabPosition: 'next', linkPlacement: {}, signInBrowser: 'default', tips: { seen: [], off: false }, readingMode: { pdf: false, web: false }, reader: DEFAULT_READER, spelling: DEFAULT_SPELLING, access: DEFAULT_ACCESS }
 
 export class AppSettingsStore {
   private value: AppSettings = { ...DEFAULTS }
@@ -143,6 +154,7 @@ function sanitize(input: AppSettings): AppSettings {
     citationStyle: typeof input.citationStyle === 'string' && /^[A-Za-z0-9._-]{1,200}$/.test(input.citationStyle) ? input.citationStyle : 'apa',
     openAtLaunch: (['workspaces', 'restore', 'last'] as const).includes(input.openAtLaunch) ? input.openAtLaunch : 'workspaces',
     newTabPosition: input.newTabPosition === 'end' ? 'end' : 'next',
+    linkPlacement: linkPlacement(input.linkPlacement),
     signInBrowser: SIGN_IN_BROWSERS.includes(input.signInBrowser) ? input.signInBrowser : 'default',
     citationLocale: typeof input.citationLocale === 'string' && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$/.test(input.citationLocale) ? input.citationLocale : 'en-US',
     tips: tips(input.tips),

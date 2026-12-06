@@ -423,6 +423,8 @@ export interface AppSettings {
   openAtLaunch?: "workspaces" | "restore" | "last";
   /** Where a new tab opens: right after the active tab (default) or at the end. */
   newTabPosition?: "next" | "end";
+  /** Where links followed from each link context open (renderer/link-contexts.ts). */
+  linkPlacement?: Record<string, "here" | "tab" | "split">;
   /** Which sources open in reading mode (the view last used for each kind; off by default). */
   readingMode?: { pdf: boolean; web: boolean };
   /** The PDF reader's preferences: citation cards, link marks, the zoom a PDF opens at. */

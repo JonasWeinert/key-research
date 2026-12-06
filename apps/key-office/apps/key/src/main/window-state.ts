@@ -1,7 +1,7 @@
 import { mkdir, open, readFile, rename } from "node:fs/promises";
 import { writeFileSync, renameSync } from "node:fs";
 import { dirname } from "node:path";
-import type { TabRef } from "../shared/tab-ref";
+import type { TabHistoryEntry, TabRef } from "../shared/tab-ref";
 
 /** Enough to open a view again: never its live content or drafts (the view's TabRef, F9). */
 export type SavedView = TabRef;
@@ -9,7 +9,9 @@ export interface SavedTab {
   view: SavedView;
   pinned?: boolean;
   /** A reader's docked details-and-notes panel, and its share of the tab. */
-  panel?: { view: SavedView; ratio: number };
+  panel?: { view: SavedView; ratio: number };  /** S2: where the tab was before (oldest first) and after, so Back and Forward work after a restart. */
+  back?: TabHistoryEntry[];
+  forward?: TabHistoryEntry[];
 }
 export interface SavedGroup {
   tabs: SavedTab[];

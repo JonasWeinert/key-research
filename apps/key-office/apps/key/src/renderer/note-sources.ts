@@ -13,6 +13,7 @@ import type { ItemLink, NoteCheckIssue, NoteCiteRequest, NoteCiteResult, NoteMed
 import type { Found } from "../../../../../../plugins/org.key.search/ui/api";
 import { searchFind } from "./contributions/search";
 import { headingSlug, noteHeadings, splitHeadingQuery } from "./heading-anchors";
+import { linkPlacement } from "./link-contexts";
 
 type OpenSource = (source: unknown, hit?: unknown) => Promise<unknown>;
 
@@ -140,7 +141,7 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
       const bib = await bibliography(workspaceId, ids);
       return bib && { entries: bib.entries, hangingIndent: bib.hangingIndent };
     },
-    onOpenItem: (item: ItemLink) => void import("./item-actions").then(({ openItemAt }) => openItemAt(item, "here", undefined, workspaceId, invoke)),
+    onOpenItem: (item: ItemLink) => void import("./item-actions").then(({ openItemAt }) => openItemAt(item, linkPlacement("notes"), undefined, workspaceId, invoke)),
     searchSources: async (query: string): Promise<SourceRef[]> => {
       const page = await libraryAction("library.source.list", { text: query.trim() || null, limit: 8, offset: 0, sort: query.trim() ? "title" : "added", descending: !query.trim(), workspaceId });
       return page.items.map(sourceRef);

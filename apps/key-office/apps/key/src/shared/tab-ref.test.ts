@@ -2,7 +2,7 @@
 // a window's own save are validated, and two recipes for the same item share a key.
 import { describe, expect, it, vi } from "vitest";
 import { savedTabItem } from "../main/saved-tabs";
-import { TAB_REF_ITEMS, TAB_REF_SECTIONS, isTabRef, tabRefKey, tabRefKind, type TabRef } from "./tab-ref";
+import { SAVED_HISTORY, TAB_REF_ITEMS, TAB_REF_SECTIONS, isTabRef, tabHistory, tabRefKey, tabRefKind, type TabRef } from "./tab-ref";
 
 describe("TabRef", () => {
   it("gives every kind an item check, through typed reads only", () => {
@@ -44,5 +44,13 @@ describe("TabRef", () => {
     expect(tabRefKey(a)).not.toBe(tabRefKey({ ...a, noteId: "n2" }));
     expect(tabRefKey({ type: "pdf", workspaceId: "w1", hash: "h", title: "a", viewState: 1 })).toBe(tabRefKey({ type: "pdf", workspaceId: "w1", hash: "h", title: "b" }));
     expect(tabRefKind(a)).toBe("note");
+  });
+  it("reads a saved back or forward list back, keeping the valid and nearest places (S2)", () => {
+    const note: TabRef = { type: "content", section: "note", workspaceId: "w1", noteId: "n1", title: "Notes" };
+    const many = Array.from({ length: SAVED_HISTORY + 5 }, (_, i) => ({ title: `p${i}`, ref: note }));
+    const read = tabHistory([...many, { title: "bad", ref: { type: "nowhere" } }, null, { ref: note }]);
+    expect(read).toHaveLength(SAVED_HISTORY);
+    expect(read.at(-1)?.title).toBe(`p${SAVED_HISTORY + 4}`);
+    expect(tabHistory("nope")).toEqual([]);
   });
 });
