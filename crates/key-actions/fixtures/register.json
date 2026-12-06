@@ -16,6 +16,7 @@
     "citations.setData": "office.citation.data.set",
     "citations.update": "office.citation.update",
     "citations.useKeyFormat": "office.citation.adoptKeyFormat",
+    "citations.zoteroField": "office.citation.zoteroField",
     "document.close": "office.document.close",
     "document.export": "office.document.export",
     "document.exportFor": "office.document.exportFor",

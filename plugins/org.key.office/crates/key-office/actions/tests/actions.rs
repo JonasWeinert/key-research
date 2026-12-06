@@ -463,7 +463,10 @@ fn plain_text_citations_are_found_and_converted_in_place() {
     assert_eq!(found.len(), 2, "{scanned}");
     assert_eq!((found[1]["occurrence"].as_u64(), found[1]["status"].as_str()), (Some(1), Some("matched")));
     assert_eq!(found[1]["cites"][0]["matches"], json!(["w1"]));
-    h.run("citations.insert", json!({"doc": doc, "items": [{"id": "w1"}], "text": "(Doe 2020)", "replace": {"text": "(Doe, 2020)", "occurrence": 1}}));
+    h.run(
+        "citations.insert",
+        json!({"doc": doc, "items": [{"id": "w1"}], "text": "(Doe 2020)", "replace": {"text": "(Doe, 2020)", "occurrence": 1}}),
+    );
     let listed = h.run("citations.list", json!({"doc": doc}))["citations"].as_array().unwrap().clone();
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0]["text"], "(Doe 2020)");
@@ -471,5 +474,15 @@ fn plain_text_citations_are_found_and_converted_in_place() {
     assert!(text.starts_with("Sleep helps (Doe, 2020). Naps too ") && !text.contains("too (Doe, 2020)"), "{text}");
     let again = h.run("citations.scanText", json!({"doc": doc}));
     assert_eq!(again["found"].as_array().unwrap().len(), 1);
-    assert!(h.fails("citations.insert", json!({"doc": doc, "items": [{"id": "w1"}], "text": "x", "replace": {"text": "(Roe, 1999)"}})).contains("not in the document"));
+    // What the Word and LibreOffice add-ins insert: Zotero's field code and reference-mark name.
+    let field = h.run("citations.zoteroField", json!({"items": [{"id": "w1", "locator": "4"}], "csl": library, "text": "(Doe, 2020, p. 4)"}));
+    assert!(
+        field["code"].as_str().unwrap().starts_with(" ADDIN ZOTERO_ITEM CSL_CITATION {") && field["mark"].as_str().unwrap().contains("} RND"),
+        "{field}"
+    );
+    assert!(h.fails("citations.zoteroField", json!({"items": [], "csl": [], "text": "x"})).contains("at least one work"));
+    assert!(
+        h.fails("citations.insert", json!({"doc": doc, "items": [{"id": "w1"}], "text": "x", "replace": {"text": "(Roe, 1999)"}}))
+            .contains("not in the document")
+    );
 }

@@ -125,6 +125,7 @@ A bookmark takes inline text.
 | `citations.setData` | docx/pptx | yes | doc, data |
 | `citations.bibliography` | docx/pptx | yes | doc, entries, hangingIndent?, anchor?, position?, slide?, title? |
 | `citations.scanText` | docx |  | doc, library? |
+| `citations.zoteroField` | docx |  | items, csl, text, noteIndex? |
 | `engine.commands` | docx/pptx |  | doc?, kind?, filter? |
 | `engine.command` | docx/pptx | yes | doc, id, params? |
 | `engine.query` | docx/pptx |  | doc, name, params? |

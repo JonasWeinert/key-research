@@ -13,24 +13,24 @@ use crate::{Ctx, DOCX, Spec, doc_of};
 const YEAR: &str = r"(?:1[5-9]\d\d|20\d\d)[a-z]?";
 const PARTICLES: &str = r"(?:(?:van|von|de|der|den|del|della|da|di|du|la|le|ter|ten|zu|dos|das|bin|al|el)\s+)*";
 
-static PARENS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\(([^()]{1,400})\)").expect("parens"));
-static PART: LazyLock<Regex> = LazyLock::new(|| {
+static PARENS: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"\(([^()]{1,400})\)").ok());
+static PART: LazyLock<Option<Regex>> = LazyLock::new(|| {
     Regex::new(&format!(
         r"^\s*(?:(?:e\.g\.|see also|see|cf\.|i\.e\.|also)\s*,?\s+)?(?P<authors>{PARTICLES}\p{{Lu}}[^0-9();]*?),?\s+(?P<years>{YEAR}(?:\s*,\s*{YEAR})*)(?:\s*,\s*(?P<loc>(?:p|pp|chap|ch|sec|para|fig)\.?\s*[0-9][0-9\-–]*))?\s*$"
     ))
-    .expect("part")
+    .ok()
 });
-static NARRATIVE: LazyLock<Regex> = LazyLock::new(|| {
+static NARRATIVE: LazyLock<Option<Regex>> = LazyLock::new(|| {
     let name = format!(r"{PARTICLES}\p{{Lu}}[\p{{L}}'’\-]+");
     Regex::new(&format!(
         r"(?P<authors>{name}(?:\s+(?:&|and)\s+{name}|\s+et\s+al\.)?)\s+\((?P<years>{YEAR}(?:\s*,\s*{YEAR})*)(?:\s*,\s*(?P<loc>(?:p|pp)\.?\s*[0-9][0-9\-–]*))?\)"
     ))
-    .expect("narrative")
+    .ok()
 });
-static NUMERIC: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[(\d{1,4}(?:\s*[-–,]\s*\d{1,4})*)\]").expect("numeric"));
-static ENTRY_NUMBER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*(?:\[(\d{1,4})\]|(\d{1,4})[.)])\s+").expect("entry"));
-static REFERENCES: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)^\s*(references?|bibliography|works cited|literature(?: cited)?|literatur(?:verzeichnis)?|quellen(?:verzeichnis)?|références|bibliographie|referencias|bibliografía|bibliografia)\s*$").expect("references")
+static NUMERIC: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"\[(\d{1,4}(?:\s*[-–,]\s*\d{1,4})*)\]").ok());
+static ENTRY_NUMBER: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"^\s*(?:\[(\d{1,4})\]|(\d{1,4})[.)])\s+").ok());
+static REFERENCES: LazyLock<Option<Regex>> = LazyLock::new(|| {
+    Regex::new(r"(?i)^\s*(references?|bibliography|works cited|literature(?: cited)?|literatur(?:verzeichnis)?|quellen(?:verzeichnis)?|références|bibliographie|referencias|bibliografía|bibliografia)\s*$").ok()
 });
 
 /// One cited work as the text names it.
@@ -88,9 +88,9 @@ fn numbers_of(text: &str) -> Vec<usize> {
 /// The plain-text citations in one paragraph, in order.
 pub fn scan_paragraph(text: &str) -> Vec<Found> {
     let mut found = Vec::new();
-    for m in PARENS.captures_iter(text) {
-        let whole = m.get(0).expect("match");
-        let parts: Vec<_> = m[1].split(';').map(|p| PART.captures(p)).collect();
+    for m in PARENS.iter().flat_map(|r| r.captures_iter(text)) {
+        let Some(whole) = m.get(0) else { continue };
+        let parts: Vec<_> = m[1].split(';').map(|p| PART.as_ref().and_then(|r| r.captures(p))).collect();
         if parts.is_empty() || parts.iter().any(Option::is_none) {
             continue;
         }
@@ -102,21 +102,36 @@ pub fn scan_paragraph(text: &str) -> Vec<Found> {
                 break;
             }
             for year in years_of(&c["years"]) {
-                cites.push(Cite { authors: authors.clone(), et_al, year: Some(year), locator: c.name("loc").map(|l| l.as_str().to_string()), number: None });
+                cites.push(Cite {
+                    authors: authors.clone(),
+                    et_al,
+                    year: Some(year),
+                    locator: c.name("loc").map(|l| l.as_str().to_string()),
+                    number: None,
+                });
             }
         }
         if !cites.is_empty() {
             found.push(Found { text: whole.as_str().to_string(), style: "author-year", narrative: false, at: whole.start(), cites });
         }
     }
-    for c in NARRATIVE.captures_iter(text) {
-        let whole = c.get(0).expect("match");
+    for c in NARRATIVE.iter().flat_map(|r| r.captures_iter(text)) {
+        let Some(whole) = c.get(0) else { continue };
         let (authors, et_al) = authors_of(&c["authors"]);
-        let cites = years_of(&c["years"]).into_iter().map(|year| Cite { authors: authors.clone(), et_al, year: Some(year), locator: c.name("loc").map(|l| l.as_str().to_string()), number: None }).collect();
+        let cites = years_of(&c["years"])
+            .into_iter()
+            .map(|year| Cite {
+                authors: authors.clone(),
+                et_al,
+                year: Some(year),
+                locator: c.name("loc").map(|l| l.as_str().to_string()),
+                number: None,
+            })
+            .collect();
         found.push(Found { text: whole.as_str().to_string(), style: "author-year", narrative: true, at: whole.start(), cites });
     }
-    for c in NUMERIC.captures_iter(text) {
-        let whole = c.get(0).expect("match");
+    for c in NUMERIC.iter().flat_map(|r| r.captures_iter(text)) {
+        let Some(whole) = c.get(0) else { continue };
         let cites: Vec<Cite> = numbers_of(&c[1]).into_iter().map(|n| Cite { number: Some(n), ..Default::default() }).collect();
         if !cites.is_empty() {
             found.push(Found { text: whole.as_str().to_string(), style: "numeric", narrative: false, at: whole.start(), cites });
@@ -129,13 +144,14 @@ pub fn scan_paragraph(text: &str) -> Vec<Found> {
 /// A document's reference list: the paragraphs under a "References" heading (or the like), by
 /// entry number (their own "[n]" or "n." numbering, else their order).
 pub fn reference_list(sections: &[(String, Vec<String>)]) -> Vec<(usize, String)> {
-    let Some((_, paragraphs)) = sections.iter().rev().find(|(h, _)| REFERENCES.is_match(h)) else { return Vec::new() };
+    let Some((_, paragraphs)) = sections.iter().rev().find(|(h, _)| REFERENCES.as_ref().is_some_and(|r| r.is_match(h))) else { return Vec::new() };
     let mut out = Vec::new();
     for (i, p) in paragraphs.iter().filter(|p| !p.trim().is_empty()).enumerate() {
-        match ENTRY_NUMBER.captures(p) {
+        match ENTRY_NUMBER.as_ref().and_then(|r| r.captures(p)) {
             Some(c) => {
                 let n = c.get(1).or(c.get(2)).and_then(|n| n.as_str().parse().ok()).unwrap_or(i + 1);
-                out.push((n, p[c.get(0).expect("match").end()..].trim().to_string()));
+                let start = c.get(0).map_or(0, |m| m.end());
+                out.push((n, p[start..].trim().to_string()));
             }
             None => out.push((i + 1, p.trim().to_string())),
         }
@@ -197,7 +213,9 @@ fn work(item: &Value) -> (Vec<String>, Option<String>, String) {
         .as_i64()
         .map(|y| y.to_string())
         .or_else(|| item["issued"]["date-parts"][0][0].as_str().map(str::to_string))
-        .or_else(|| item["issued"]["literal"].as_str().and_then(|l| l.split(|c: char| !c.is_ascii_digit()).find(|w| w.len() == 4)).map(str::to_string));
+        .or_else(|| {
+            item["issued"]["literal"].as_str().and_then(|l| l.split(|c: char| !c.is_ascii_digit()).find(|w| w.len() == 4)).map(str::to_string)
+        });
     (families, year, fold(item["title"].as_str().unwrap_or("")))
 }
 
@@ -246,7 +264,7 @@ fn match_entry(entry: &str, library: &[Value]) -> Vec<String> {
 pub fn scan(sections: &[(String, String, Vec<String>)], library: Option<&[Value]>, live: &[String]) -> Value {
     let headed: Vec<(String, Vec<String>)> = sections.iter().map(|(_, h, p)| (h.clone(), p.clone())).collect();
     let entries = reference_list(&headed);
-    let in_references = |heading: &str| REFERENCES.is_match(heading);
+    let in_references = |heading: &str| REFERENCES.as_ref().is_some_and(|r| r.is_match(heading));
     let mut seen: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
     let mut live_left: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
     for t in live {
@@ -303,10 +321,10 @@ pub fn scan(sections: &[(String, String, Vec<String>)], library: Option<&[Value]
         }
     }
     for (_, entry) in &entries {
-        if let Some(first) = entry.split([',', '.', '(']).next().map(last_word).filter(|w| w.chars().count() > 1) {
-            if !names.contains(&first) {
-                names.push(first);
-            }
+        if let Some(first) = entry.split([',', '.', '(']).next().map(last_word).filter(|w| w.chars().count() > 1)
+            && !names.contains(&first)
+        {
+            names.push(first);
         }
     }
     json!({"found": out, "names": names, "references": entries.iter().map(|(n, t)| json!({"number": n, "text": t})).collect::<Vec<_>>()})
@@ -337,7 +355,12 @@ pub fn specs() -> Vec<Spec> {
         description: "Finds citations typed as plain text in a Word document — author-year \"(Doe & Roe, 2020; Poe et al., 2019a, p. 4)\" and \"Doe (2020)\", numeric \"[3, 5–7]\" against the document's reference list — and, given library works as CSL-JSON (`library`), the works each can mean. Text that already is a live citation is left out. Each found citation's `text` and `occurrence` are what citations.cite's `replace` takes to turn it into a Key citation. `names` are the authors to look up in the library.",
         kinds: DOCX,
         mutates: false,
-        params: || object(json!({"doc": doc(), "library": array(any("A work as CSL-JSON, with its library `id`"), "Library works to match against")}), &["doc"]),
+        params: || {
+            object(
+                json!({"doc": doc(), "library": array(any("A work as CSL-JSON, with its library `id`"), "Library works to match against")}),
+                &["doc"],
+            )
+        },
         result: || {
             object(
                 json!({
@@ -363,7 +386,8 @@ mod tests {
 
     #[test]
     fn finds_author_year_narrative_and_numeric() {
-        let f = scan_paragraph("As shown (Doe & Roe, 2020; Poe et al., 2019a, p. 4), and van der Berg (2018) agrees [3, 5–7]. See Table 1 (n = 2020).");
+        let f =
+            scan_paragraph("As shown (Doe & Roe, 2020; Poe et al., 2019a, p. 4), and van der Berg (2018) agrees [3, 5–7]. See Table 1 (n = 2020).");
         assert_eq!(f.len(), 3);
         assert_eq!(f[0].text, "(Doe & Roe, 2020; Poe et al., 2019a, p. 4)");
         assert_eq!(f[0].cites[0].authors, vec!["Doe", "Roe"]);
@@ -381,7 +405,11 @@ mod tests {
         ];
         let sections = vec![
             ("".to_string(), "".to_string(), vec!["Known (Doe & Roe, 2020) and van der Berg (2018); naps [1]; live (Doe & Roe, 2020).".to_string()]),
-            ("heading:references".to_string(), "References".to_string(), vec!["[1] Muller, K. (2015). Napping in the afternoon. J Sleep.".to_string()]),
+            (
+                "heading:references".to_string(),
+                "References".to_string(),
+                vec!["[1] Muller, K. (2015). Napping in the afternoon. J Sleep.".to_string()],
+            ),
         ];
         let v = scan(&sections, Some(&library), &["(Doe & Roe, 2020)".to_string()]);
         let found = v["found"].as_array().unwrap();
@@ -389,7 +417,10 @@ mod tests {
         assert_eq!(found.len(), 3);
         assert_eq!(found[0]["cites"][0]["matches"], json!(["b"]));
         assert_eq!(found[1]["cites"][0]["matches"], json!(["c"]));
-        assert_eq!((found[2]["text"].as_str(), found[2]["occurrence"].as_u64(), found[2]["status"].as_str()), (Some("(Doe & Roe, 2020)"), Some(1), Some("matched")));
+        assert_eq!(
+            (found[2]["text"].as_str(), found[2]["occurrence"].as_u64(), found[2]["status"].as_str()),
+            (Some("(Doe & Roe, 2020)"), Some(1), Some("matched"))
+        );
         assert!(v["names"].as_array().unwrap().contains(&json!("muller")));
     }
 }
