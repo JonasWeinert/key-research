@@ -131,12 +131,19 @@ export default function CommandCenter({
           return items.length && workspaceId ? void copyInTextCitation(invoke, workspaceId, items) : toast("Select a source or highlight to cite");
         case "send-to":
           return items.length ? setOpen({ mode: "send", items }) : toast("Select something to send");
+        case "look-up": {
+          // The text selected in this window; readers in their own views look up through their
+          // selection menus (text/selection) instead.
+          const text = document.getSelection()?.toString().trim();
+          return text ? setOpen({ mode: "search", text: text.slice(0, 2000) }) : toast("Select some text to look up");
+        }
       }
     };
     const base: Command[] = [
       { id: "quick-open", label: "Open quickly…", icon: "quickOpen", run: () => run("quick-open") },
       { id: "palette", label: "Commands…", icon: "command", run: () => run("palette") },
       { id: "search", label: "Search everything…", icon: "search", run: () => run("search") },
+      { id: "look-up", label: "Look up selection", icon: "search", keywords: "find define selected text", run: () => run("look-up") },
       { id: "copy-link", label: "Copy link", icon: "link", run: () => run("copy-link") },
       { id: "copy-citation", label: "Copy reference", icon: "cite", run: () => run("copy-citation") },
       { id: "copy-in-text", label: "Copy in-text citation", icon: "cite", run: () => run("copy-in-text") },
@@ -151,7 +158,7 @@ export default function CommandCenter({
       // Copy reference and Copy in-text citation are org.key.citations' (gone while it is off).
       if ((command.id === "copy-citation" || command.id === "copy-in-text") && !isPluginEnabled("org.key.citations")) return false;
       // Open quickly and Search everything are org.key.search's; ⌘K still lists the commands.
-      if ((command.id === "quick-open" || command.id === "search") && !isPluginEnabled("org.key.search")) return false;
+      if ((command.id === "quick-open" || command.id === "search" || command.id === "look-up") && !isPluginEnabled("org.key.search")) return false;
       // A focused button or tab keeps Space for itself (⌘Y still previews, from item-ui's keys).
       if (command.id === "selection.quick-look") return !!workspaceId && quickLookTarget(true) !== null && (current().length > 0 || !!quickLookTarget(false));
       if (["copy-link", "copy-citation", "copy-in-text", "send-to"].includes(command.id) || command.id.startsWith("selection."))

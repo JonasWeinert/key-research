@@ -9,7 +9,7 @@ Queue from `docs/program/roadmap-2026-12.md` §2.7, in order.
 - [x] R3 Remember zoom and position after a restart
 - [x] R11 Two-page view (commands `pdf.single-page`, `pdf.two-pages`; their View › Page Layout places come with app S9)
 - [x] F4a Text-selection contribution, shell half
-- [ ] S3 Look up selected text
+- [x] S3 Look up selected text (⌘⇧E, Edit menu "Look Up Selection"; ⌘⇧L was taken by the notes library)
 - [ ] F4b Text-selection contribution, reader half
 - [ ] R13 Dictionary lookup from a selection
 - [ ] R4 Your own highlight colours

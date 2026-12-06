@@ -3529,6 +3529,7 @@ function baseMenu() {
           { id: "command:quick-open", label: "Open Quickly…", accelerator: "CmdOrCtrl+P", click: () => emitTo(focusedShell(), "command", "quick-open") },
           { id: "command:palette", label: "Commands…", accelerator: "CmdOrCtrl+K", click: () => emitTo(focusedShell(), "command", "palette") },
           { id: "command:search", label: "Search Everything…", accelerator: "CmdOrCtrl+Shift+F", click: () => emitTo(focusedShell(), "command", "search") },
+          { id: "command:look-up", label: "Look Up Selection", accelerator: "CmdOrCtrl+Shift+E", click: () => emitTo(focusedShell(), "command", "look-up") },
           { type: "separator" },
           { id: "command:copy-link", label: "Copy Link", accelerator: "CmdOrCtrl+L", click: () => emitTo(focusedShell(), "command", "copy-link") },
           { id: "command:copy-citation", label: "Copy Reference", accelerator: "CmdOrCtrl+Shift+C", click: () => emitTo(focusedShell(), "command", "copy-citation") },
