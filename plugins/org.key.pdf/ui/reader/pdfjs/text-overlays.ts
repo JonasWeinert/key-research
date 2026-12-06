@@ -1,4 +1,5 @@
 import { colorRgb } from '../../../../org.key.annotations/ui/palette';
+import { markKindOf } from '../../../../org.key.annotations/ui/mark-kind';
 import type {
   NativeBounds,
   NativeLink,
@@ -543,7 +544,8 @@ export class PdfJsTextOverlayManager {
     }
     for (const annotation of this.annotations) {
       if (page < annotation.range.start.page || page > annotation.range.end.page) continue;
-      const className = `pdfjs-highlight color-${annotation.color}${
+      const kind = markKindOf(annotation);
+      const className = `pdfjs-highlight color-${annotation.color}${kind === 'highlight' ? '' : ` kind-${kind}`}${
         annotation.comment ? ' has-comment' : ''
       }${annotation.id === this.flashId ? ' flash' : ''}`;
       const bounds = annotation.anchor?.pages.find(p => p.page === page)?.bounds ?? (text ? boundsForRange(text, annotation.range) : []);

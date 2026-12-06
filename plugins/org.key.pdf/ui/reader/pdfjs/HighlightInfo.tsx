@@ -4,6 +4,8 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Icon } from '../ui/Icon';
 import { colorRgb, paletteEntry } from '../../../../org.key.annotations/ui/palette';
+import { MarkKindToggle } from '../ui/SelectionMenu';
+import type { MarkKind } from '../../../../org.key.annotations/ui/mark-kind';
 import './highlight-info.css';
 
 export interface HighlightUsage {
@@ -50,6 +52,9 @@ export interface HighlightInfoProps {
   place?: string;
   usage?: () => Promise<HighlightUsage[]>;
   onColor(color: string): void;
+  /** How it marks its words, with a toggle to change it (left out: no toggle). */
+  kind?: MarkKind;
+  onKind?(kind: MarkKind): void;
   onComment(): void;
   onCopy(): void;
   onCite?: () => void;
@@ -59,7 +64,7 @@ export interface HighlightInfoProps {
   style?: CSSProperties;
 }
 
-export function HighlightInfo({ text, comment, color, colors, colorLabels, createdAt, updatedAt, place, usage, onColor, onComment, onCopy, onCite, onDelete, renderComment, className, style }: HighlightInfoProps) {
+export function HighlightInfo({ text, comment, color, colors, colorLabels, createdAt, updatedAt, place, usage, onColor, kind, onKind, onComment, onCopy, onCite, onDelete, renderComment, className, style }: HighlightInfoProps) {
   const [uses, setUses] = useState<HighlightUsage[] | null | undefined>(usage ? undefined : null);
   useEffect(() => {
     if (!usage) return setUses(null);
@@ -98,6 +103,7 @@ export function HighlightInfo({ text, comment, color, colors, colorLabels, creat
             onClick={() => onColor(id)}
           />
         ))}
+        {kind && onKind && <MarkKindToggle value={kind} onChange={onKind} className="key-highlight-info-kinds" buttonClassName="key-highlight-info-action" />}
         <span className="key-highlight-info-gap" />
         <button type="button" className="key-highlight-info-action" aria-label="Copy selected text" title="Copy" onClick={onCopy}>
           <Icon name="copy" />
@@ -117,7 +123,7 @@ export function HighlightInfo({ text, comment, color, colors, colorLabels, creat
       <div className="key-highlight-info-body">
         <AnnotationText text={text} comment={comment} rgb={rgb} renderComment={renderComment} />
         <p className="key-highlight-info-meta">
-          {[name(color), place, created && `Created ${created}`, edited && edited !== created ? `Edited ${edited}` : ''].filter(Boolean).join(' · ')}
+          {[kind && kind !== 'highlight' ? `${name(color)} ${kind === 'strike' ? 'strikethrough' : 'underline'}` : name(color), place, created && `Created ${created}`, edited && edited !== created ? `Edited ${edited}` : ''].filter(Boolean).join(' · ')}
         </p>
       </div>
       {uses !== null && (

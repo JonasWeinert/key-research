@@ -1651,6 +1651,7 @@ pub fn marks(doc: &WebDocument, annotations: &[Json]) -> Vec<Mark> {
                 start: s.start,
                 end: s.end,
                 color: a["color"].as_str().unwrap_or("orange").to_string(),
+                kind: crate::reflow::mark_kind(a),
                 comment: a["comment"].as_str().filter(|c| !c.trim().is_empty()).map(str::to_string),
             });
         }

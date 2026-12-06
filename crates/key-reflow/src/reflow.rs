@@ -712,8 +712,16 @@ pub struct Mark {
     pub start: usize,
     pub end: usize,
     pub color: String,
+    /// "underline" or "strike" (a highlight has none).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub comment: Option<String>,
+}
+
+/// An annotation's text mark kind, when it is not a highlight.
+pub(crate) fn mark_kind(annotation: &Json) -> Option<String> {
+    annotation["kind"].as_str().filter(|k| matches!(*k, "underline" | "strike")).map(str::to_string)
 }
 
 /// Where each annotation's text is in the document (annotations as the reader stores them:
@@ -731,6 +739,7 @@ pub fn marks(document: &Document, annotations: &[Json]) -> Vec<Mark> {
             start,
             end,
             color: annotation["color"].as_str().unwrap_or("orange").to_string(),
+            kind: mark_kind(annotation),
             comment: annotation["comment"].as_str().filter(|c| !c.trim().is_empty()).map(str::to_string),
         };
         let needle = fold(text);
@@ -1038,9 +1047,14 @@ mod tests {
         assert_eq!(last, (0, 3));
         // Stored as the reader stores highlights, it shows on the same words.
         let quote = slice16(&paragraph.text, start, end);
-        let annotation = serde_json::json!({ "id": "a1", "text": quote, "color": "green", "range": { "start": { "page": 0, "index": first.0 }, "end": { "page": 1, "index": last.1 } } });
+        let annotation_range = |first: &(usize, usize), last: &(usize, usize)| serde_json::json!({ "start": { "page": 0, "index": first.0 }, "end": { "page": 1, "index": last.1 } });
+        let annotation = serde_json::json!({ "id": "a1", "text": quote, "color": "green", "range": annotation_range(&first, &last) });
         let found = marks(&doc, &[annotation]);
-        assert_eq!(found, vec![Mark { annotation_id: "a1".into(), item: paragraph.id, part: None, start, end, color: "green".into(), comment: None }]);
+        assert_eq!(found, vec![Mark { annotation_id: "a1".into(), item: paragraph.id, part: None, start, end, color: "green".into(), kind: None, comment: None }]);
+        // An underline or strikethrough keeps its kind in reading mode; other kinds draw as highlights.
+        let underline = serde_json::json!({ "id": "a2", "kind": "underline", "text": quote, "color": "green", "range": annotation_range(&first, &last) });
+        let region = serde_json::json!({ "id": "a3", "kind": "region", "text": quote, "color": "green", "range": annotation_range(&first, &last) });
+        assert_eq!(marks(&doc, &[underline, region]).iter().map(|m| m.kind.as_deref()).collect::<Vec<_>>(), [Some("underline"), None]);
         // Twice on a page and not inside the selection's rectangles: not certain.
         let twice = PageChars { page: 0, width: 600.0, height: 800.0, chars: chars("both both", 700.0) };
         assert_eq!(locate(&twice, &Piece { page: 0, text: "both".into(), rects: vec![q(0.1, 0.1, 0.1, 0.05)] }), None);

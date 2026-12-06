@@ -651,6 +651,30 @@ button.kx-reading-comment:hover {
     0 0 0 2px var(--key-ui-bg),
     0 0 0 3.5px var(--key-ui-focus);
 }
+.kx-reading-kinds {
+  display: inline-flex;
+  gap: 1px;
+  margin-left: auto;
+}
+.kx-reading-kind {
+  display: grid;
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: var(--kx-radius-sm);
+  background: transparent;
+  color: var(--key-ui-muted);
+}
+.kx-reading-kind:hover,
+.kx-reading-kind[aria-checked="true"] {
+  background: var(--kx-fill);
+  color: var(--key-ui-text);
+}
+.kx-reading-kind[aria-checked="true"] {
+  --kx-glyph-caret: currentColor;
+}
 .kx-reading-comment-card blockquote {
   margin: 0;
   padding-left: 8px;

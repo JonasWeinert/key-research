@@ -36,7 +36,8 @@ import { AnnotationText, HighlightInfo, type HighlightUsage } from './HighlightI
 import { EmptyState, IconButton, PanelShell } from '../ui/primitives';
 import { useReaderOverlay } from './reader-dismiss';
 import { PaletteEditor } from '../ui/PaletteEditor';
-import { colorRgb, paletteLabel, shortcutEntry, usePalette } from '../../../../org.key.annotations/ui/palette';
+import { colorRgb, paletteEntry, paletteLabel, shortcutEntry, usePalette } from '../../../../org.key.annotations/ui/palette';
+import { markKindOf, storedMarkKind, useMarkKind, type MarkKind } from '../../../../org.key.annotations/ui/mark-kind';
 import {
   annotationId,
   boundsForRange,
@@ -2057,9 +2058,9 @@ export interface PdfReaderHandle {
    *  background work, dropped (null) when `signal` aborts first. */
   renderRegion(page: number, rect: number[], width: number, signal?: AbortSignal): Promise<string | null>;
   /** Reading mode: a highlight on a text range the host located; its id. */
-  addHighlightAt(range: TextRange, text: string, color: HighlightColor, comment?: string): string | undefined;
+  addHighlightAt(range: TextRange, text: string, color: HighlightColor, comment?: string, kind?: MarkKind): string | undefined;
   /** Reading mode: a highlight's colour or comment changed; false when it is not here. */
-  updateAnnotation(id: string, patch: { color?: HighlightColor; comment?: string }): boolean;
+  updateAnnotation(id: string, patch: { color?: HighlightColor; comment?: string; kind?: MarkKind }): boolean;
   removeAnnotation(id: string): boolean;
 }
 
@@ -2104,6 +2105,7 @@ function PdfJsBenchmarkApp({
   workspaceId,
 }: PdfJsBenchmarkAppProps = {}, ref) {
   const palette = usePalette(workspaceId);
+  const [markKind, setMarkKind] = useMarkKind();
   const scrollRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -2761,7 +2763,7 @@ function PdfJsBenchmarkApp({
   }, []);
 
   const addHighlight = useCallback(
-    (color: HighlightColor) => {
+    (color: HighlightColor, kind?: MarkKind) => {
       const documentId = documentIdRef.current;
       if (!documentId) return;
       const range = selection?.range ?? activeAnnotation?.range;
@@ -2774,11 +2776,14 @@ function PdfJsBenchmarkApp({
           annotation.range.end.index === range.end.index,
       );
       const now = new Date().toISOString();
+      // A new mark is the kind picked in the toolbar; a recoloured one keeps its own.
+      const as = kind ?? (exact && !selection ? markKindOf(exact) : markKind);
       const updated: ReaderAnnotation = exact
-        ? { ...exact, color, updatedAt: now }
+        ? { ...exact, color, kind: as, updatedAt: now }
         : {
             id: annotationId(),
             documentId,
+            kind: as,
             range,
             text: selection?.text ?? activeAnnotation?.text ?? '',
             color,
@@ -2798,11 +2803,27 @@ function PdfJsBenchmarkApp({
           overlayRef.current?.viewportRectForRange(updated.range) ?? null,
         );
       });
-      setStatus(`Added ${color} highlight`);
+      setStatus(`Added ${paletteEntry(color)?.name ?? color} ${as === 'highlight' ? 'highlight' : as === 'strike' ? 'strikethrough' : 'underline'}`);
       return updated;
     },
-    [activeAnnotation, annotations, selection, updateAnnotations],
+    [activeAnnotation, annotations, markKind, selection, updateAnnotations],
   );
+
+  // The toolbar's highlight/underline/strikethrough: an open mark's own kind (changed in
+  // place), else the kind the swatches make next.
+  const kindToggle = useMemo(() => {
+    const open = !selection && activeAnnotation ? activeAnnotation : null;
+    return {
+      value: open ? markKindOf(open) : markKind,
+      onChange: (kind: MarkKind) => {
+        setMarkKind(kind);
+        if (!open) return;
+        const updated = { ...open, kind, updatedAt: new Date().toISOString() };
+        updateAnnotations([...annotationSnapshotRef.current.filter(a => a.id !== open.id), updated]);
+        setActiveAnnotation(updated);
+      },
+    };
+  }, [activeAnnotation, markKind, selection, setMarkKind, updateAnnotations]);
 
   const openCommentEditor = useCallback(() => {
     const range = selection?.range ?? activeAnnotation?.range;
@@ -3485,11 +3506,11 @@ function PdfJsBenchmarkApp({
       goTo: (page, top = 0) =>
         controllerRef.current?.scrollToBounds(page, { left: 0, right: 0, top, bottom: top }),
       renderRegion: (page, rect, width, signal) => controllerRef.current?.renderRegion(page, rect, width, signal) ?? Promise.resolve(null),
-      addHighlightAt: (range, text, color, comment) => {
+      addHighlightAt: (range, text, color, comment, kind = storedMarkKind()) => {
         const documentId = documentIdRef.current;
         if (!documentId) return undefined;
         const now = new Date().toISOString();
-        const created: ReaderAnnotation = { id: annotationId(), documentId, range, text, color, createdAt: now, updatedAt: now, ...(comment?.trim() ? { comment: comment.trim() } : {}) };
+        const created: ReaderAnnotation = { id: annotationId(), documentId, kind, range, text, color, createdAt: now, updatedAt: now, ...(comment?.trim() ? { comment: comment.trim() } : {}) };
         updateAnnotations([...annotationSnapshotRef.current, created]);
         return created.id;
       },
@@ -3500,7 +3521,7 @@ function PdfJsBenchmarkApp({
         updateAnnotations(
           current.map(a =>
             a.id === id
-              ? { ...a, ...(patch.color ? { color: patch.color } : {}), ...(patch.comment !== undefined ? { comment: patch.comment.trim() || undefined } : {}), updatedAt: now }
+              ? { ...a, ...(patch.color ? { color: patch.color } : {}), ...(patch.kind ? { kind: patch.kind } : {}), ...(patch.comment !== undefined ? { comment: patch.comment.trim() || undefined } : {}), updatedAt: now }
               : a,
           ),
         );
@@ -3781,6 +3802,8 @@ function PdfJsBenchmarkApp({
             return { left: Math.max(lo, Math.min(hi, context.left + context.width / 2 - 156)) - origin.x, top: top - origin.y };
           })()}
           onColor={color => addHighlight(color as HighlightColor)}
+          kind={kindToggle.value}
+          onKind={kindToggle.onChange}
           onComment={openCommentEditor}
           onCopy={() => void copyContextText()}
           onCite={onCite ? citeContext : undefined}
@@ -3803,6 +3826,7 @@ function PdfJsBenchmarkApp({
           run: () => void addHighlight(entry.id),
         }))}
         onEditColors={workspaceId ? () => setActivePanel('palette') : undefined}
+        kind={kindToggle}
         tools={[
           { id: 'copy', label: 'Copy selected text', title: 'Copy', icon: 'copy', run: () => void copyContextText() },
           ...(onCite ? [{ id: 'cite', label: 'Cite', title: 'Copy as a quote with its source', icon: 'cite' as const, run: citeContext }] : []),

@@ -92,6 +92,20 @@
 .key-highlight-info-swatch[aria-pressed="true"]::before {
   box-shadow: 0 0 0 2px var(--key-ui-bg, var(--kx-bg-raised)), 0 0 0 3.5px rgb(var(--swatch));
 }
+.key-highlight-info-kinds {
+  display: inline-flex;
+  margin-left: 4px;
+  padding-left: 4px;
+  border-left: 0.5px solid var(--key-ui-border, var(--kx-line));
+}
+.key-highlight-info-kinds .key-highlight-info-action {
+  width: 24px;
+}
+.key-highlight-info-kinds .key-highlight-info-action[aria-checked="true"] {
+  background: var(--key-ui-hover, var(--kx-fill));
+  color: var(--key-ui-text, var(--kx-text));
+  --kx-glyph-caret: currentColor;
+}
 .key-highlight-info-gap {
   flex: 1;
 }

@@ -37,7 +37,31 @@ import { createPortal } from 'react-dom';
 import { Glyph } from './Glyph';
 import { glyphs, type GlyphName } from './glyphs';
 import { clipArea, filterItems, grouped, keyLabel, keyMatches, moveIndex, placeMenu, type Box, type Placement } from './selection-menu-layout';
+import { MARK_KINDS, MARK_KIND_ICON, MARK_KIND_LABEL, type MarkKind } from '../../../../org.key.annotations/ui/mark-kind';
 import './selection-menu.css';
+
+/** Highlight, underline or strikethrough: what the swatches make, or what a mark is. */
+export function MarkKindToggle({ value, onChange, className, buttonClassName }: { value: MarkKind; onChange(kind: MarkKind): void; className?: string; buttonClassName?: string }) {
+  return (
+    <span className={className} role="radiogroup" aria-label="Mark as">
+      {MARK_KINDS.map(kind => (
+        <button
+          key={kind}
+          type="button"
+          role="radio"
+          className={buttonClassName}
+          data-kind={kind}
+          aria-checked={value === kind}
+          aria-label={MARK_KIND_LABEL[kind]}
+          title={MARK_KIND_LABEL[kind]}
+          onClick={() => onChange(kind)}
+        >
+          <Glyph name={MARK_KIND_ICON[kind]} size={14} />
+        </button>
+      ))}
+    </span>
+  );
+}
 
 export interface ReaderPassage {
   text: string;
@@ -167,6 +191,8 @@ interface Props {
   colors?: SelectionColor[];
   /** Opens the palette editor: "Colours…" after the swatches. */
   onEditColors?(): void;
+  /** What the swatches make (highlight, underline, strikethrough): a toggle before them. */
+  kind?: { value: MarkKind; onChange(kind: MarkKind): void };
   tools?: SelectionTool[];
   label?: string;
   /** Extra class names (the reader's old ones, which its smokes and styles know). */
@@ -426,6 +452,12 @@ export function SelectionMenu(props: Props) {
   const colorRow = (compact: boolean) =>
     colors.length > 0 || tools.length > 0 ? (
       <div className="ksm-generic" data-compact={compact || undefined} role="group" aria-label="Highlight and tools">
+        {colors.length > 0 && props.kind && (
+          <>
+            <MarkKindToggle value={props.kind.value} onChange={props.kind.onChange} className="ksm-kinds" buttonClassName="ksm-tool" />
+            <span className="ksm-divider" aria-hidden="true" />
+          </>
+        )}
         {colors.map(c => (
           <button
             key={c.id}
