@@ -148,6 +148,7 @@ mod tests {
         }
         assert!(String::from_utf8_lossy(&output).contains("HOST_PTY_OK"));
         call("file_terminal_close", json!({"session":session}), &[]);
-        assert!(!host.plugins().busy(), "no terminal is left open");
+        // The session is gone. (Not `plugins().busy()`: search may still be indexing the file saved above.)
+        assert!(runtime.block_on(host.dispatch("file_terminal_poll", &json!({"session":session}), &[], &headers)).is_err(), "no terminal is left open");
     }
 }
