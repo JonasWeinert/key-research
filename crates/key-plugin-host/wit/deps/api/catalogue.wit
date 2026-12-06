@@ -478,6 +478,41 @@ interface %ai {
 interface %annotation {
     use types.{json, action-error};
 
+    record %export-params {
+        %workspace-id: string,
+        %colors: option<list<string>>,
+        %text: option<string>,
+        %tags: option<list<string>>,
+        %kinds: option<json>,
+        %sources: option<list<string>>,
+        %ids: option<list<string>>,
+        %style: option<string>,
+        %locale: option<string>,
+    }
+
+    /// The annotations matching every filter given (as annotation.query, or ids for chosen ones), grouped by source in reading order, as Markdown, HTML and plain text: each quote with its in-text citation and page and its comment, then the references, in the workspace's citation style through the cite.processor seam. While no citation processor is on, each quote names its source's title and page and there is no reference list (cited is false). Bookmarks and annotations with neither words nor a comment are left out; at most 10000.
+    %export: func(params: %export-params) -> result<json, action-error>;
+
+    record %merge-params {
+        %workspace-id: string,
+        %ids: list<string>,
+    }
+
+    /// Merge two or more text highlights of one source's PDF into the first in reading order: their rectangles together, texts joined, comments as paragraphs, tags together and mergedFrom naming the others. Links and quotes in notes that pointed at the others point at the merged one. Undoable in one step.
+    /// Mutates.
+    %merge: func(params: %merge-params) -> result<json, action-error>;
+
+    record %move-params {
+        %workspace-id: string,
+        %ids: list<string>,
+        %to-source: string,
+        %copy: option<bool>,
+    }
+
+    /// Move annotations (or, with copy, copies of them) to another source, such as another attachment of the same work. Text highlights in a PDF are found again by their quote in the other source's PDF; those whose text is not there stay where they were and are listed. A move takes its links along. Undoable in one step.
+    /// Mutates.
+    %move: func(params: %move-params) -> result<json, action-error>;
+
     record %query-params {
         %workspace-id: string,
         %colors: option<list<string>>,
@@ -488,6 +523,7 @@ interface %annotation {
         %sort: option<json>,
         %limit: option<s64>,
         %offset: option<s64>,
+        %ids: option<list<string>>,
     }
 
     /// Annotations across the workspace's sources matching every filter given: palette colours, words in the quote or comment, tags (on the annotation or linked to it), kinds and explicit source ids. sort is updated (newest first, the default) or source (by source title, then place in it); limit (default 200, at most 2000) and offset page through them. Each item has its source's id and title, its page and the annotation (model v2); total counts them all.
@@ -640,6 +676,54 @@ interface %api-sessions {
     /// Settings › Local API: revoke an agent session's caller and stop its thread.
     /// Mutates.
     %stop: func(params: %stop-params) -> result<json, action-error>;
+}
+
+interface %automations {
+    use types.{json, action-error};
+
+    record %delete-params {
+        %workspace-id: string,
+        %id: string,
+    }
+
+    /// Delete an automation. Undoable.
+    /// Mutates.
+    %delete: func(params: %delete-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// Every automation in the workspace, enabled or not: its trigger, conditions and steps, when a timed one runs next, how often it ran and its last error.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %run-params {
+        %workspace-id: string,
+        %id: string,
+        %context: option<json>,
+    }
+
+    /// Run an automation's steps now, with an optional context for its templates (such as {"event": {"itemId": "…"}}). Each step runs through the kernel as the Automations plugin; answers each step's outcome.
+    /// Mutates.
+    %run: func(params: %run-params) -> result<json, action-error>;
+
+    record %save-params {
+        %workspace-id: string,
+        %automation: json,
+        %offset-minutes: option<s64>,
+    }
+
+    /// Add an automation (no id) or replace one. trigger.kind is event (a fact such as item.created, item.updated, tag.changed or a family like item.*, optionally only for item kinds or changed fields), row (a database's rows created, updated or deleted, optionally only when some columns changed), schedule (every everyMinutes) or cron (minute hour day month weekday, on the wall clock; offsetMinutes is the clock's offset from UTC). conditions are library filters the event's item must match. Each step is a catalogue action with parameters; a string "{{path}}" takes the value at path in the run (event.*, item.*, row.id, automation.id, now) and {{path}} inside text takes its text. Each step runs through the kernel as the Automations plugin. An automation runs at most 20 times a minute. Undoable.
+    /// Mutates.
+    %save: func(params: %save-params) -> result<json, action-error>;
+
+    record %tick-params {
+        %workspace-id: string,
+    }
+
+    /// Run the schedule and cron automations that are due (the plugin's job, every minute).
+    /// Mutates.
+    %tick: func(params: %tick-params) -> result<json, action-error>;
 }
 
 interface %browser-bridge {
@@ -907,9 +991,11 @@ interface %database-auto-add {
 
     record %run-params {
         %workspace-id: string,
+        %database-id: option<string>,
+        %rule-id: option<string>,
     }
 
-    /// Add the library items that match each database's auto-add rules. Runs at idle priority; the scheduler's autoAdd job, asked for after each change in the workspace. Answers the databases that changed.
+    /// Add the library items that match auto-add rules: one rule (databaseId and ruleId; each rule's automation runs this after a library change) or every database's (the daily autoAdd job). Runs at idle priority. Answers the databases that changed.
     /// Mutates.
     %run: func(params: %run-params) -> result<json, action-error>;
 }
@@ -929,6 +1015,40 @@ interface %database-cell {
     /// Find the items an explicit row's relation cell can link to whose title matches search (the target database's rows, or Key's title search over the column's kinds), at most 200. With apply, add the ones not linked yet after the cell's links as one undoable step, mirrored into two-way partners; without, return them only.
     /// Mutates.
     %link-matching: func(params: %link-matching-params) -> result<json, action-error>;
+}
+
+interface %database-container {
+    use types.{json, action-error};
+
+    record %add-table-params {
+        %id: string,
+        %title: string,
+        %workspace-id: string,
+    }
+
+    /// Create a table database at the end of a container: its record, its schema (pointing at the container) and the container's list.
+    /// Mutates.
+    %add-table: func(params: %add-table-params) -> result<json, action-error>;
+
+    record %get-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// A container's record and its member databases' records, in order (members since deleted are left out).
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %save-params {
+        %databases: list<string>,
+        %expected-revision: option<s64>,
+        %id: option<string>,
+        %title: string,
+        %workspace-id: string,
+    }
+
+    /// Create or update a container: one record that keeps several table databases together (their order is the table switcher's). Each member must be a table database. Give the record's revision to update one.
+    /// Mutates.
+    %save: func(params: %save-params) -> result<json, action-error>;
 }
 
 interface %database-formula {
@@ -1023,6 +1143,256 @@ interface %database-formula {
     %status: func(params: %status-params) -> result<json, action-error>;
 }
 
+interface %database-tasks {
+    use types.{json, action-error};
+
+    record %list-params {
+        %assignee: option<string>,
+        %database-id: option<string>,
+        %due-by: option<string>,
+        %include-done: option<bool>,
+        %limit: option<s64>,
+        %workspace-id: string,
+    }
+
+    /// Tasks across every database that has a done role: open ones by due date (undated last), then done ones when asked. Filter by assignee, a due date to be due by, or one database.
+    %list: func(params: %list-params) -> result<json, action-error>;
+}
+
+interface %database-template {
+    use types.{json, action-error};
+
+    record %delete-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Delete a template no database makes for its new rows.
+    /// Mutates.
+    %delete: func(params: %delete-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// The templates a database can make for each new row, by name.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %save-params {
+        %template: json,
+        %expected-revision: option<s64>,
+        %workspace-id: string,
+    }
+
+    /// Create a template (no id) or update one (give expectedRevision): rows to make in a database, with placeholders filled from the new row and today's date. A database runs it for each new row after a setAddTemplate op.
+    /// Mutates.
+    %save: func(params: %save-params) -> result<json, action-error>;
+}
+
+interface %database-type {
+    use types.{json, action-error};
+
+    record %delete-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Delete a type no database adopts.
+    /// Mutates.
+    %delete: func(params: %delete-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// The shared types databases can adopt (each a set of fields), by name.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %save-params {
+        %type: json,
+        %expected-revision: option<s64>,
+        %workspace-id: string,
+    }
+
+    /// Create a type (no id) or update one (give expectedRevision). Every type has the title; field keys are unique. Databases that adopt it stop mapping fields that went or changed type.
+    /// Mutates.
+    %save: func(params: %save-params) -> result<json, action-error>;
+}
+
+interface %database-type-view {
+    use types.{json, action-error};
+
+    record %save-params {
+        %id: option<string>,
+        %title: string,
+        %type-id: string,
+        %view: option<json>,
+        %expected-revision: option<s64>,
+        %workspace-id: string,
+    }
+
+    /// Create or update a workspace record of kind view that shows the rows of every database adopting a type, with a stored view (filter, sorts, hidden fields).
+    /// Mutates.
+    %save: func(params: %save-params) -> result<json, action-error>;
+
+    record %set-cell-params {
+        %row-id: string,
+        %field: string,
+        %value: json,
+        %workspace-id: string,
+    }
+
+    /// Write one field of a row shown in a view of a type; it goes to the row's own database, as database.apply.
+    /// Mutates.
+    %set-cell: func(params: %set-cell-params) -> result<json, action-error>;
+
+    record %window-params {
+        %id: string,
+        %view: option<json>,
+        %offset: s64,
+        %limit: s64,
+        %workspace-id: string,
+    }
+
+    /// A window of a view of a type: the rows of every adopting database (cells keyed by field, the title as title), filtered and sorted like a database's view; each shown row's database.
+    %window: func(params: %window-params) -> result<json, action-error>;
+}
+
+interface %epub {
+    use types.{json, action-error};
+
+    record %anchor-params {
+        %workspace-id: string,
+        %id: string,
+        %start: s64,
+        %end: s64,
+    }
+
+    /// The anchor a highlight of a passage keeps: its EPUB CFI, and the quote with its context (also as text selectors). Offsets are UTF-16 units into the text of the book's page.
+    %anchor: func(params: %anchor-params) -> result<json, action-error>;
+
+    record %book-params {
+        %workspace-id: string,
+        %id: string,
+    }
+
+    /// An EPUB book of the library made safe to read: its chapters as one page of HTML (no scripts, styles or remote loads; the book's pictures inlined), its table of contents and chapters with their places in the page's text, and that text's length and checksum.
+    %book: func(params: %book-params) -> result<json, action-error>;
+
+    record %extract-params {
+        %workspace-id: string,
+        %id: string,
+    }
+
+    /// Reads the book's chapters again and keeps their text by section for search (the book is indexed again); the book's title, authors, publisher, year, language, ISBN and description fill in the source's where it has none.
+    /// Mutates.
+    %extract: func(params: %extract-params) -> result<json, action-error>;
+
+    record %resolve-params {
+        %workspace-id: string,
+        %id: string,
+        %cfi: option<string>,
+        %anchor: option<json>,
+    }
+
+    /// Where an EPUB CFI, or a stored epub-cfi anchor (its CFI, else its quote), is in the text of the book's page: start and end offsets, or null when it is not in the book.
+    %resolve: func(params: %resolve-params) -> result<json, action-error>;
+
+    record %sweep-params {
+        %workspace-id: string,
+    }
+
+    /// Reads the text of the newest books whose text is not kept for search yet, a few at a time. Run by the background job.
+    /// Mutates.
+    %sweep: func(params: %sweep-params) -> result<json, action-error>;
+}
+
+interface %epub-reflow {
+    use types.{json, action-error};
+
+    record %document-params {
+        %workspace-id: string,
+        %id: string,
+        %offset: option<s64>,
+    }
+
+    /// The book's page as reading mode's reflowed document, with its highlights placed in it.
+    %document: func(params: %document-params) -> result<json, action-error>;
+
+    record %locate-params {
+        %workspace-id: string,
+        %id: string,
+        %item: s64,
+        %part: option<string>,
+        %start: s64,
+        %end: s64,
+    }
+
+    /// A selection in reading mode, placed in the text of the book's page: certain when its ends and its text are the page's.
+    %locate: func(params: %locate-params) -> result<json, action-error>;
+
+    record %project-params {
+        %workspace-id: string,
+        %id: string,
+        %ranges: json,
+    }
+
+    /// Ranges of the book's page text as reading mode's stretches (item, part, start, end).
+    %project: func(params: %project-params) -> result<json, action-error>;
+
+    record %resource-params {
+        %workspace-id: string,
+        %id: string,
+        %resource: s64,
+    }
+
+    /// A picture reading mode shows, as its inlined data: URL.
+    %resource: func(params: %resource-params) -> result<json, action-error>;
+}
+
+interface %ereader-device {
+    use types.{json, action-error};
+
+    record %folder-params {
+        %workspace-id: string,
+    }
+
+    /// The folder books are sent to for an e-reader (a Boox or Kindle sync folder), or null when none is chosen.
+    %folder: func(params: %folder-params) -> result<json, action-error>;
+
+    record %send-params {
+        %workspace-id: string,
+        %sources: list<string>,
+    }
+
+    /// Copies the sources' PDF or EPUB files into the device folder, named Author - Year - Title. A file sent before is replaced; a different book of the same name is kept and this one numbered. Never writes outside the chosen folder. Sources with no PDF or EPUB are listed as skipped.
+    /// Mutates.
+    %send: func(params: %send-params) -> result<json, action-error>;
+
+    record %set-folder-params {
+        %workspace-id: string,
+        %folder: option<string>,
+    }
+
+    /// Sets the folder Send to device copies books into (an absolute path to an existing folder, such as a Dropbox, OneDrive or Send to Kindle folder an e-reader syncs); null forgets it.
+    /// Mutates.
+    %set-folder: func(params: %set-folder-params) -> result<json, action-error>;
+}
+
+interface %ereader-koreader {
+    use types.{json, action-error};
+
+    record %import-params {
+        %workspace-id: string,
+        %path: string,
+        %source-id: option<string>,
+    }
+
+    /// Reads the highlights and notes KOReader kept for books (a book's .sdr folder, its metadata .lua file, a folder holding .sdr folders, or KOReader's highlights export .json; the Lua is read as data, never run) and adds them to the matching library sources as annotations: matched by KOReader's checksum of the file, else the file name, else the title and author. On a PDF each highlight is found again in the page text by its quote; elsewhere it keeps a quote anchor. Importing again adds only new highlights. Books with no matching source are listed with the closest titles; give sourceId to import one book into a source chosen by the person.
+    /// Mutates.
+    %import: func(params: %import-params) -> result<json, action-error>;
+}
+
 interface %feeds {
     use types.{json, action-error};
 
@@ -1091,7 +1461,7 @@ interface %feeds {
         %paused: option<bool>,
     }
 
-    /// Follow an RSS/Atom feed (found from a page address when needed), an OpenAlex search, author, journal or topic, new citations of a collection or source, or a PubMed search. Checked at once. Returns the subscription, how many items came in and whether it existed.
+    /// Follow an RSS/Atom feed (found from a page address when needed), an OpenAlex search, author, journal or topic, new citations of a collection, a source or a discovery map's works (config openalexIds), the works OpenAlex lists as related to a map's works (related), or a PubMed search; config readingListId also adds what comes to that reading list. Checked at once. Returns the subscription, how many items came in and whether it existed.
     /// Mutates.
     %subscribe: func(params: %subscribe-params) -> result<json, action-error>;
 
@@ -1635,11 +2005,23 @@ interface %history {
     record %list-params {
         %limit: option<s64>,
         %actor: option<string>,
+        %source-id: option<string>,
+        %before: option<s64>,
         %workspace-id: string,
     }
 
-    /// Read the existing workspace journal; limit defaults to 20 (at most 200; with actor, 1000: an agent thread's entries are kept 30 days or the latest 1000). With actor ("agent:<threadId>"), only the entries that agent thread made. Each entry says its actor (null: the person).
+    /// Read the existing workspace journal, newest first; limit defaults to 20 (at most 200 a page; with actor, 1000: an agent thread's entries are kept 30 days or the latest 1000). With actor ("agent:<threadId>"), only the entries that agent thread made; with sourceId, only the entries that changed that source; with before, only entries older than that seq. next is the before of the following page (null at the end). Each entry says its actor (null: the person), its stable id, clock (hlc), device, whether it is pinned, and changes: the values it changed ({sourceId or table, field, label, before, after, truncated when shortened}; at most 30, moreChanges counts the rest).
     %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %pin-params {
+        %seq: s64,
+        %pinned: bool,
+        %workspace-id: string,
+    }
+
+    /// Pin one journal entry (by seq) so retention and compaction keep it however old it gets, or unpin it. Returns whether the entry exists.
+    /// Mutates.
+    %pin: func(params: %pin-params) -> result<json, action-error>;
 
     record %redo-params {
         %workspace-id: string,
@@ -1648,6 +2030,35 @@ interface %history {
     /// Redo the latest undone workspace library edit through the existing journal and linked-review synchronization.
     /// Mutates.
     %redo: func(params: %redo-params) -> result<json, action-error>;
+
+    record %revert-params {
+        %seq: s64,
+        %fields: option<list<string>>,
+        %force: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Write the reverse of one journal entry (by seq) as a new entry: a live entry's earlier values come back, an undone entry is re-applied. With fields, only those fields. Values changed since the entry come back as conflicts and nothing is written, unless force is true.
+    /// Mutates.
+    %revert: func(params: %revert-params) -> result<json, action-error>;
+
+    record %rollback-params {
+        %seq: s64,
+        %source-id: option<string>,
+        %force: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Roll back to one journal entry (by seq): every later entry still in effect is undone as a whole, newest first, in one step that one Undo reverses; with sourceId, only the later entries that changed that source (with all their changes). Values changed since those entries come back as conflicts and nothing is written, unless force is true. undone lists the entries rolled back; outside, those whose changes outside the library stay.
+    /// Mutates.
+    %rollback: func(params: %rollback-params) -> result<json, action-error>;
+
+    record %stats-params {
+        %workspace-id: string,
+    }
+
+    /// The workspace journal's size: its entries, how many are pinned, the bytes they take and when the oldest was made (milliseconds, null when empty).
+    %stats: func(params: %stats-params) -> result<json, action-error>;
 
     record %undo-params {
         %workspace-id: string,
@@ -1674,6 +2085,67 @@ interface %history {
     /// Undo one journal entry out of order (by seq); later edits keep theirs.
     /// Mutates.
     %undo-entry: func(params: %undo-entry-params) -> result<json, action-error>;
+}
+
+interface %history-settings {
+    use types.{json, action-error};
+
+    record %get-params {
+        %workspace-id: string,
+    }
+
+    /// How long the workspace's journal is kept: keepDays (null: forever), maxBytes (null: no limit) and compactAfterDays (one actor's plain edits of a day are combined after that many days). Pinned entries and checkpoints are always kept.
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %set-params {
+        %keep-days: option<s64>,
+        %max-bytes: option<s64>,
+        %compact-after-days: s64,
+        %workspace-id: string,
+    }
+
+    /// Set how long the workspace's journal is kept and apply it at once: entries older than keepDays (null: forever), or past maxBytes (null: no limit), are removed for good; after compactAfterDays one actor's plain edits of a day become one entry. Pinned entries and checkpoints are always kept. Returns the settings.
+    /// Mutates.
+    %set: func(params: %set-params) -> result<json, action-error>;
+}
+
+interface %ideas {
+    use types.{json, action-error};
+
+    record %attach-params {
+        %workspace-id: string,
+        %idea-id: string,
+        %annotation-ids: list<string>,
+    }
+
+    /// Quotes the highlights given at the end of an existing idea, each linked to its highlight; highlights it quotes already are not added again (added counts the new ones).
+    /// Mutates.
+    %attach: func(params: %attach-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// The workspace's ideas, most recently edited first, each with how many highlights it quotes and from how many sources.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %promote-params {
+        %workspace-id: string,
+        %annotation-ids: list<string>,
+        %title: option<string>,
+    }
+
+    /// A new idea (a note of kind idea) quoting the highlights given, in that order, each linked to its highlight (source#highlight:<id>). The title is the one given, or the start of the first quote. Highlights with neither words nor a comment are left out; at most 500.
+    /// Mutates.
+    %promote: func(params: %promote-params) -> result<json, action-error>;
+
+    record %promoted-params {
+        %workspace-id: string,
+        %source-id: string,
+    }
+
+    /// Which of a source's highlights are quoted in ideas, and in which: the reader's promoted marks.
+    %promoted: func(params: %promoted-params) -> result<json, action-error>;
 }
 
 interface %library {
@@ -1801,7 +2273,7 @@ interface %library-bibliography {
         %workspace-id: string,
     }
 
-    /// Explicit library sources (ids), or works outside the library in a source's shape (sources), as text in a quick-copy format (sources wins when both are given): bibtex, biblatex, ris, csl-json, pandoc, latex or keys.
+    /// Explicit library sources (ids), or works outside the library in a source's shape (sources), as text in a quick-copy format (sources wins when both are given): bibtex, biblatex, ris, csl-json, pandoc, latex or keys; for library sources also key-cite or key-cite-in-text, the citation Key pastes as a live citation ({v, items: [{sourceId}], mode} as JSON text).
     %copy: func(params: %copy-params) -> result<json, action-error>;
 
     record %export-params {
@@ -2737,6 +3209,25 @@ interface %library-file-names {
     %save-rules: func(params: %save-rules-params) -> result<json, action-error>;
 }
 
+interface %library-find {
+    use types.{json, action-error};
+
+    record %all-params {
+        %counted: option<bool>,
+        %filters: option<json>,
+        %kinds: option<list<string>>,
+        %limit: option<s64>,
+        %phase: option<string>,
+        %show: option<list<string>>,
+        %text: option<string>,
+        %titles-only: option<bool>,
+        %first: option<string>,
+    }
+
+    /// library.find in every workspace at once: the same sections (titles and details, in the text, related by meaning) with each hit tagged with its workspaceId and workspaceName. Each workspace keeps its own order; the sections interleave them by rank, first's workspace leading, at most limit hits each. A workspace that fails or takes too long is left out and listed in workspaces with why. kind counts and all are summed.
+    %all: func(params: %all-params) -> result<json, action-error>;
+}
+
 interface %library-folder {
     use types.{json, action-error};
 
@@ -2944,6 +3435,31 @@ interface %library-item {
     %view: func(params: %view-params) -> result<json, action-error>;
 }
 
+interface %library-item-type {
+    use types.{json, action-error};
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// Read the item types Key knows: id, label, whether the pickers offer it, CSL type, source kind, Zotero, BibTeX, RIS and EndNote names, and the fields the source page shows for each, in the workspace's order (`ordered` marks a type someone reordered).
+    %list: func(params: %list-params) -> result<json, action-error>;
+}
+
+interface %library-item-type-fields {
+    use types.{json, action-error};
+
+    record %set-params {
+        %workspace-id: string,
+        %item-type: string,
+        %fields: option<list<string>>,
+    }
+
+    /// Set the order of the fields the source page shows for one item type in this workspace. Keys listed come first, in that order, and a field from "more fields" listed here joins them; the type's other fields follow. null or an empty list restores Key's order.
+    /// Mutates.
+    %set: func(params: %set-params) -> result<json, action-error>;
+}
+
 interface %library-media {
     use types.{json, action-error};
 
@@ -3059,6 +3575,28 @@ interface %library-merge {
 
     /// Read fields, tags, collections and attachment counts before merging; keep optionally chooses the retained source.
     %preview: func(params: %preview-params) -> result<json, action-error>;
+}
+
+interface %library-outline {
+    use types.{json, action-error};
+
+    record %get-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// The outline the person edited for the source an explicit id or content hash names: each heading's title, page (0-based), depth and place down the page. Null when it was never edited (readers then show the outline in the file).
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %set-params {
+        %id: string,
+        %entries: json,
+        %workspace-id: string,
+    }
+
+    /// Keep an edited outline for the source an explicit id or content hash names, shown over the outline in its file; null goes back to the file's. Titles are tidied and must not be empty, and no heading is more than one level below the one before it. Answers the outline as kept.
+    /// Mutates.
+    %set: func(params: %set-params) -> result<json, action-error>;
 }
 
 interface %library-person {
@@ -3522,6 +4060,26 @@ interface %library-source {
     /// Read one workspace's paged sources using the existing filters, ordered sorts and grouping.
     %list: func(params: %list-params) -> result<json, action-error>;
 
+    record %network-params {
+        %workspace-id: string,
+        %seeds: list<string>,
+        %depth: option<s64>,
+        %direction: option<json>,
+        %limit: option<s64>,
+    }
+
+    /// The citation network around library sources (seeds): the works they cite (backward: the references Key matched, else OpenAlex's list) and the works citing them (forward, from OpenAlex), stepping out depth times (1 or 2), kept to limit works (default 100, at most 500) ranked by how many of the others they link to. Nodes have the OpenAlex id, title, year, authors, DOI, venue, citation count, whether they are a seed, their depth, their links and the library source they are, if any; edges say which work cites which. unresolved lists seeds OpenAlex does not know and that have no matched references; dropped counts works left out by limit.
+    %network: func(params: %network-params) -> result<json, action-error>;
+
+    record %open-at-params {
+        %source-id: string,
+        %locator: option<json>,
+        %workspace-id: string,
+    }
+
+    /// Where a citation's locator (page, chapter, section, part, figure, table, paragraph) is in a source's file: a page through the PDF's page labels, a chapter or section through the outline or the headings found, a figure or table through its caption, a paragraph through the analysed paragraphs. What isn't found gives the start of the file and a note.
+    %open-at: func(params: %open-at-params) -> result<json, action-error>;
+
     record %origins-params {
         %id: string,
         %workspace-id: string,
@@ -3582,6 +4140,18 @@ interface %library-source {
 
     /// Read counts, shared values and duplicates for explicit source ids.
     %selection: func(params: %selection-params) -> result<json, action-error>;
+
+    record %split-params {
+        %workspace-id: string,
+        %id: string,
+        %from: option<json>,
+        %chapters: option<json>,
+        %preview: option<bool>,
+    }
+
+    /// Break a book into chapter references: each chapter becomes a source of its own, paired with the book as a part, with the book's container, publisher, ISBN and editors and the book PDF's pages it covers. Without chapters, they are found in the book PDF's contents, else Crossref's book-chapter works with its ISBN; preview returns them without adding. One undo removes the chapters again.
+    /// Mutates.
+    %split: func(params: %split-params) -> result<json, action-error>;
 
     record %tag-params {
         %add: option<list<string>>,
@@ -4477,6 +5047,41 @@ interface %literature-translation {
     %list: func(params: %list-params) -> result<json, action-error>;
 }
 
+interface %media {
+    use types.{json, action-error};
+
+    record %transcribe-params {
+        %workspace-id: string,
+        %source: string,
+        %language: option<string>,
+        %model: option<string>,
+    }
+
+    /// Recognises the speech in a video or audio source's file on this computer (NeMo-Speech.cpp; the engine and the model download on first use) and keeps it as the source's transcript, replacing any before. Takes minutes for long recordings.
+    /// Mutates.
+    %transcribe: func(params: %transcribe-params) -> result<json, action-error>;
+}
+
+interface %media-transcribe {
+    use types.{json, action-error};
+
+    record %cancel-params {
+        %workspace-id: string,
+        %source: string,
+    }
+
+    /// Stops the transcription running for a source; its transcript stays as it was.
+    /// Mutates.
+    %cancel: func(params: %cancel-params) -> result<json, action-error>;
+
+    record %models-params {
+        %workspace-id: string,
+    }
+
+    /// The speech engine and the models Transcribe can use, with the languages each covers, its licence and whether it is downloaded.
+    %models: func(params: %models-params) -> result<json, action-error>;
+}
+
 interface %metadata {
     use types.{json, action-error};
 
@@ -4760,8 +5365,127 @@ interface %note {
     %save: func(params: %save-params) -> result<json, action-error>;
 }
 
+interface %pdf {
+    use types.{json, action-error};
+
+    record %ocr-params {
+        %workspace-id: string,
+        %source: string,
+        %pages: option<list<s64>>,
+        %languages: option<list<string>>,
+        %engine: option<string>,
+    }
+
+    /// Reads the text in a PDF source's page images on this computer (macOS Vision first, Tesseract where Vision is not there) and keeps it as the text of the pages that have none, so they can be selected, searched and highlighted; the source is indexed again. Takes a few seconds a page.
+    /// Mutates.
+    %ocr: func(params: %ocr-params) -> result<json, action-error>;
+}
+
+interface %pdf-export {
+    use types.{json, action-error};
+
+    record %annotated-params {
+        %workspace-id: string,
+        %ids: option<list<string>>,
+        %source-id: option<string>,
+        %annotations: option<list<string>>,
+        %path: option<string>,
+    }
+
+    /// Save a copy of each source's PDF with its annotations written in as standard PDF annotations that other PDF readers show: text highlights, underlines and strike-throughs on their lines, regions as rectangles and pen drawings as ink, in their palette colours, each with its comment as its note. The source's own PDF is not changed. path names the copy when one source is exported; otherwise copies go to the Downloads folder as "<name> (annotated).pdf". annotations limits it to those annotation ids. skipped counts annotations with nothing to draw.
+    %annotated: func(params: %annotated-params) -> result<json, action-error>;
+}
+
+interface %pdf-ocr {
+    use types.{json, action-error};
+
+    record %cancel-params {
+        %workspace-id: string,
+        %source: string,
+    }
+
+    /// Stops the text recognition running for a source; what it kept before stays.
+    /// Mutates.
+    %cancel: func(params: %cancel-params) -> result<json, action-error>;
+
+    record %engines-params {
+        %workspace-id: string,
+    }
+
+    /// The text recognition engines on this computer, whether each is ready, and the languages macOS Vision reads.
+    %engines: func(params: %engines-params) -> result<json, action-error>;
+
+    record %sweep-params {
+        %workspace-id: string,
+    }
+
+    /// Reads the text of the newest PDF in the library whose analysis found none and that has not been tried, with macOS Vision. Run by the idle job.
+    /// Mutates.
+    %sweep: func(params: %sweep-params) -> result<json, action-error>;
+
+    record %text-params {
+        %workspace-id: string,
+        %source: option<string>,
+        %hash: option<string>,
+    }
+
+    /// The text recognised in a PDF's pages, page by page with each character's box (fractions of the page), as the reader reads page text.
+    %text: func(params: %text-params) -> result<json, action-error>;
+}
+
+interface %pdf-read-aloud {
+    use types.{json, action-error};
+
+    record %control-params {
+        %workspace-id: string,
+        %action: string,
+        %rate: option<f64>,
+    }
+
+    /// Pause or carry on (playPause), move a sentence (next, previous), stop, or set the speed (rate, with rate 0.5 to 3, 1 = normal).
+    %control: func(params: %control-params) -> result<json, action-error>;
+
+    record %start-params {
+        %workspace-id: string,
+        %reader: string,
+        %items: json,
+        %skip: option<json>,
+        %from: option<json>,
+        %rate: option<f64>,
+        %voice: option<string>,
+        %command: option<string>,
+    }
+
+    /// Read a reader's text aloud with the system's speech (or the user's own speech command), sentence by sentence, from an item and UTF-16 offset or from the top. items are reading mode's items (key-reflow); figures, tables, equations and algorithms are never read; skip leaves out headings, footnotes, line numbers, and citations with the reference list. Replaces any reading in progress.
+    %start: func(params: %start-params) -> result<json, action-error>;
+
+    record %status-params {
+        %workspace-id: string,
+    }
+
+    /// The reading's state, the sentence being read (its item and UTF-16 offsets) and the reader it belongs to.
+    %status: func(params: %status-params) -> result<json, action-error>;
+
+    record %voices-params {
+        %workspace-id: string,
+    }
+
+    /// The system's voices Read Aloud can use (macOS say, espeak-ng, Windows speech).
+    %voices: func(params: %voices-params) -> result<json, action-error>;
+}
+
 interface %plugin {
     use types.{json, action-error};
+
+    record %install-params {
+        %path: string,
+        %dry-run: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Install a third-party plugin from the package folder the person chose (its manifest.json and built code): the kernel checks the manifest and the files, copies the package into Key and adds it turned off, so the person turns it on after reading what it asks for. With dryRun the package is only checked and its permissions, with their reasons, are returned. Only the person installs plugins, in Settings › Plugins; other callers are refused.
+    /// Mutates.
+    %install: func(params: %install-params) -> result<json, action-error>;
 
     record %uninstall-params {
         %plugin: string,
@@ -5022,6 +5746,86 @@ interface %plugin-data-upgrade {
     /// The scheduler's idle job: upgrade up to limit records still at an older data version (one plugin's, or all), with the loaded plugins' upgrade functions. Returns upgraded, failed and remaining.
     /// Mutates.
     %step: func(params: %step-params) -> result<json, action-error>;
+}
+
+interface %reading-list {
+    use types.{json, action-error};
+
+    record %add-params {
+        %workspace-id: string,
+        %id: string,
+        %items: list<string>,
+    }
+
+    /// Adds sources at the end of a reading list; sources already on it keep their place. One undoable step. Answers how many were added and the list.
+    /// Mutates.
+    %add: func(params: %add-params) -> result<json, action-error>;
+
+    record %create-params {
+        %workspace-id: string,
+        %name: string,
+        %items: option<list<string>>,
+    }
+
+    /// Creates a reading list with a name and, optionally, sources in order. One undoable step.
+    /// Mutates.
+    %create: func(params: %create-params) -> result<json, action-error>;
+
+    record %delete-params {
+        %workspace-id: string,
+        %id: string,
+    }
+
+    /// Deletes a reading list (its sources stay in the library). One undoable step: Undo brings the list back.
+    /// Mutates.
+    %delete: func(params: %delete-params) -> result<json, action-error>;
+
+    record %get-params {
+        %workspace-id: string,
+        %id: string,
+    }
+
+    /// One reading list with its sources in the list's order: title, creators, year, reading status, pages seen, page count, progress (pages seen over page count, 0 to 1), citations and date added. Sources in the Trash are left out; a merged source shows as the one it was merged into.
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// The workspace's reading lists, oldest first, each with its name and how many sources it shows (sources in the Trash are not counted).
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %remove-params {
+        %workspace-id: string,
+        %id: string,
+        %items: list<string>,
+    }
+
+    /// Takes sources off a reading list (the sources stay in the library). One undoable step.
+    /// Mutates.
+    %remove: func(params: %remove-params) -> result<json, action-error>;
+
+    record %rename-params {
+        %workspace-id: string,
+        %id: string,
+        %name: string,
+    }
+
+    /// Renames a reading list. One undoable step.
+    /// Mutates.
+    %rename: func(params: %rename-params) -> result<json, action-error>;
+
+    record %reorder-params {
+        %workspace-id: string,
+        %id: string,
+        %items: option<list<string>>,
+        %preset: option<string>,
+        %descending: option<bool>,
+    }
+
+    /// Puts a reading list in a new order: items gives the sources in the order wanted (any left out keep their order after them), or preset sorts it once by date added, year, citations or metadata (first author, year, title). Presets sort newest or most cited first, metadata A to Z; descending turns that around. One undoable step.
+    /// Mutates.
+    %reorder: func(params: %reorder-params) -> result<json, action-error>;
 }
 
 interface %review {
@@ -6330,6 +7134,16 @@ interface %review-output {
     /// Mutates.
     %insert: func(params: %insert-params) -> result<json, action-error>;
 
+    record %outbox-params {
+        %workspace-id: string,
+        %target: string,
+        %review-id: option<string>,
+        %after: option<s64>,
+    }
+
+    /// What was inserted for Key Cite in Word (wordDesktop) or LibreOffice (libreOffice) since a time, newest first, rendered again from the saved options, for the add-in to place.
+    %outbox: func(params: %outbox-params) -> result<json, action-error>;
+
     record %refresh-params {
         %workspace-id: string,
         %review-id: string,
@@ -7128,6 +7942,92 @@ interface %review-xpilot {
     %create: func(params: %create-params) -> result<json, action-error>;
 }
 
+interface %rules {
+    use types.{json, action-error};
+
+    record %apply-params {
+        %workspace-id: string,
+        %ids: option<list<string>>,
+    }
+
+    /// Run the enabled rules (or only those ids) over the sources in the library as one undoable operation, after a pinned history checkpoint.
+    /// Mutates.
+    %apply: func(params: %apply-params) -> result<json, action-error>;
+
+    record %delete-params {
+        %workspace-id: string,
+        %id: string,
+    }
+
+    /// Delete a metadata rule by id; values it already wrote stay. Undoable.
+    /// Mutates.
+    %delete: func(params: %delete-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// The workspace's metadata rules in the order they run, enabled or not.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %preview-params {
+        %workspace-id: string,
+        %rule: json,
+        %limit: option<s64>,
+    }
+
+    /// What a rule (saved or not) would change in the library now: how many sources, and the first ones (limit, default 20) with their value before and after.
+    %preview: func(params: %preview-params) -> result<json, action-error>;
+
+    record %save-params {
+        %workspace-id: string,
+        %rule: json,
+    }
+
+    /// Add a metadata rule (no id) or replace one. Enabled rules fix every source added to the library from then on: imports, the clipper, feeds, merges and metadata updates. Use rules.apply for the sources already there. Undoable.
+    /// Mutates.
+    %save: func(params: %save-params) -> result<json, action-error>;
+}
+
+interface %rules-abbreviations {
+    use types.{json, action-error};
+
+    record %delete-params {
+        %workspace-id: string,
+        %id: string,
+    }
+
+    /// Delete an abbreviation by id. Undoable.
+    /// Mutates.
+    %delete: func(params: %delete-params) -> result<json, action-error>;
+
+    record %learn-params {
+        %workspace-id: string,
+    }
+
+    /// Learn abbreviations from the library: each journal's most used short name, and each series' tex.shortseries line in Extra. The person's own entries stay. Answers the entries added or changed.
+    /// Mutates.
+    %learn: func(params: %learn-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// The workspace's journal and series abbreviations: the person's own (learned false) and those learned from the library.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %save-params {
+        %workspace-id: string,
+        %kind: json,
+        %full: string,
+        %short: string,
+    }
+
+    /// Add or replace the short form of a journal or series name (case and punctuation ignored). It wins over a learned one, fills the short journal name of sources added later and is used when citations are formatted. Undoable.
+    /// Mutates.
+    %save: func(params: %save-params) -> result<json, action-error>;
+}
+
 interface %scheduler-activity {
     use types.{json, action-error};
 
@@ -7301,6 +8201,104 @@ interface %search-index {
 
     /// Read the workspace's existing model, queue, reference and source indexing activity.
     %status: func(params: %status-params) -> result<json, action-error>;
+}
+
+interface %tabs-bookmark {
+    use types.{json, action-error};
+
+    record %add-params {
+        %workspace-id: string,
+        %title: string,
+        %ref: json,
+    }
+
+    /// Add a bookmark for a tab at the end of the list: a title (1 to 200 characters) and the tab's TabRef. A workspace keeps at most 500 bookmarks.
+    /// Mutates.
+    %add: func(params: %add-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// The workspace's tab bookmarks in their order. Each has its id, title, the tab it reopens (a TabRef) and when it was made.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %remove-params {
+        %workspace-id: string,
+        %id: string,
+    }
+
+    /// Remove a bookmark by id. Answers whether there was one to remove.
+    /// Mutates.
+    %remove: func(params: %remove-params) -> result<json, action-error>;
+
+    record %rename-params {
+        %workspace-id: string,
+        %id: string,
+        %title: string,
+    }
+
+    /// Give a bookmark another title (1 to 200 characters). Answers the bookmark.
+    /// Mutates.
+    %rename: func(params: %rename-params) -> result<json, action-error>;
+
+    record %reorder-params {
+        %workspace-id: string,
+        %ids: list<string>,
+    }
+
+    /// Put the bookmarks the id list names first, in that order; the others keep their order after them. Answers the bookmarks in the new order.
+    /// Mutates.
+    %reorder: func(params: %reorder-params) -> result<json, action-error>;
+}
+
+interface %tabs-set {
+    use types.{json, action-error};
+
+    record %get-params {
+        %workspace-id: string,
+        %id: string,
+    }
+
+    /// One saved tab set by id, with its tabs as the shell saved them.
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// The workspace's saved tab sets, newest change first: each one's id, name, how many tabs it holds and when it was saved and changed, without the tabs themselves.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %remove-params {
+        %workspace-id: string,
+        %id: string,
+    }
+
+    /// Remove a saved tab set by id. Answers whether there was one to remove.
+    /// Mutates.
+    %remove: func(params: %remove-params) -> result<json, action-error>;
+
+    record %rename-params {
+        %workspace-id: string,
+        %id: string,
+        %name: string,
+    }
+
+    /// Give a saved tab set another name (1 to 200 characters). Answers the set.
+    /// Mutates.
+    %rename: func(params: %rename-params) -> result<json, action-error>;
+
+    record %save-params {
+        %workspace-id: string,
+        %name: string,
+        %tabs: json,
+        %id: option<string>,
+    }
+
+    /// Save the open tabs as a named set (a name of 1 to 200 characters). With an id, replace that set's name and tabs and keep when it was first saved. A workspace keeps at most 100 sets.
+    /// Mutates.
+    %save: func(params: %save-params) -> result<json, action-error>;
 }
 
 interface %web {
@@ -7523,13 +8521,23 @@ world catalogue {
     import %api;
     import %api-clients;
     import %api-sessions;
+    import %automations;
     import %browser-bridge;
     import %browser-bridge-pill;
     import %cli-install;
     import %database;
     import %database-auto-add;
     import %database-cell;
+    import %database-container;
     import %database-formula;
+    import %database-tasks;
+    import %database-template;
+    import %database-type;
+    import %database-type-view;
+    import %epub;
+    import %epub-reflow;
+    import %ereader-device;
+    import %ereader-koreader;
     import %feeds;
     import %feeds-environment;
     import %feeds-journal-feed;
@@ -7545,6 +8553,8 @@ world catalogue {
     import %fill-recipe;
     import %fill-run;
     import %history;
+    import %history-settings;
+    import %ideas;
     import %library;
     import %library-auto-export;
     import %library-bib-file;
@@ -7566,12 +8576,16 @@ world catalogue {
     import %library-file-text;
     import %library-file-mirror;
     import %library-file-names;
+    import %library-find;
     import %library-folder;
     import %library-import;
     import %library-inbox;
     import %library-item;
+    import %library-item-type;
+    import %library-item-type-fields;
     import %library-media;
     import %library-merge;
+    import %library-outline;
     import %library-person;
     import %library-person-merge;
     import %library-project;
@@ -7610,6 +8624,8 @@ world catalogue {
     import %literature-strategy;
     import %literature-term;
     import %literature-translation;
+    import %media;
+    import %media-transcribe;
     import %metadata;
     import %metadata-citations-by-year;
     import %metadata-cited;
@@ -7623,12 +8639,17 @@ world catalogue {
     import %metadata-work;
     import %models;
     import %note;
+    import %pdf;
+    import %pdf-export;
+    import %pdf-ocr;
+    import %pdf-read-aloud;
     import %plugin;
     import %plugin-data;
     import %plugin-data-cache;
     import %plugin-data-field;
     import %plugin-data-record;
     import %plugin-data-upgrade;
+    import %reading-list;
     import %review;
     import %review-ai;
     import %review-analyses;
@@ -7657,6 +8678,8 @@ world catalogue {
     import %review-search;
     import %review-studies;
     import %review-xpilot;
+    import %rules;
+    import %rules-abbreviations;
     import %scheduler-activity;
     import %scheduler-job;
     import %scheduler-limits;
@@ -7665,6 +8688,8 @@ world catalogue {
     import %scheduler-resident;
     import %search-analysis;
     import %search-index;
+    import %tabs-bookmark;
+    import %tabs-set;
     import %web;
     import %web-page;
     import %web-references;

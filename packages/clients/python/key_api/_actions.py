@@ -7,8 +7,14 @@ from ._base import Namespace
 
 HistoryUndoParams = TypedDict("HistoryUndoParams", {"workspaceId": str}, total=False)
 HistoryRedoParams = TypedDict("HistoryRedoParams", {"workspaceId": str}, total=False)
-HistoryListParams = TypedDict("HistoryListParams", {"actor": Optional[str], "limit": Optional[int], "workspaceId": str}, total=False)
+HistoryListParams = TypedDict("HistoryListParams", {"actor": Optional[str], "before": Optional[int], "limit": Optional[int], "sourceId": Optional[str], "workspaceId": str}, total=False)
 HistoryUndoEntryParams = TypedDict("HistoryUndoEntryParams", {"seq": int, "workspaceId": str}, total=False)
+HistoryRevertParams = TypedDict("HistoryRevertParams", {"fields": Optional[List[str]], "force": Optional[bool], "seq": int, "workspaceId": str}, total=False)
+HistoryRollbackParams = TypedDict("HistoryRollbackParams", {"force": Optional[bool], "seq": int, "sourceId": Optional[str], "workspaceId": str}, total=False)
+HistoryPinParams = TypedDict("HistoryPinParams", {"pinned": bool, "seq": int, "workspaceId": str}, total=False)
+HistorySettingsGetParams = TypedDict("HistorySettingsGetParams", {"workspaceId": str}, total=False)
+HistorySettingsSetParams = TypedDict("HistorySettingsSetParams", {"compactAfterDays": int, "keepDays": Optional[int], "maxBytes": Optional[int], "workspaceId": str}, total=False)
+HistoryStatsParams = TypedDict("HistoryStatsParams", {"workspaceId": str}, total=False)
 HistoryUndoActorParams = TypedDict("HistoryUndoActorParams", {"actor": str, "workspaceId": str}, total=False)
 LibrarySourceProvenanceParams = TypedDict("LibrarySourceProvenanceParams", {"id": str, "workspaceId": str}, total=False)
 WorkspaceUiStateGetParams = TypedDict("WorkspaceUiStateGetParams", {"key": str, "workspaceId": str}, total=False)
@@ -33,7 +39,6 @@ FillPropertyCopyKnownParams = TypedDict("FillPropertyCopyKnownParams", {"hashes"
 FillPropertyContextParams = TypedDict("FillPropertyContextParams", {"hash": str, "inputs": List[str], "workspaceId": str}, total=False)
 FillPropertyRecipeGetParams = TypedDict("FillPropertyRecipeGetParams", {"name": str, "workspaceId": str}, total=False)
 FillPropertyRecipeSaveParams = TypedDict("FillPropertyRecipeSaveParams", {"config": Any, "name": str, "workspaceId": str}, total=False)
-AnnotationHighlightListParams = TypedDict("AnnotationHighlightListParams", {"hash": str, "workspaceId": str}, total=False)
 LibraryDocumentListParams = TypedDict("LibraryDocumentListParams", {"documentHashes": Optional[List[str]], "filter": Optional[Dict[str, Any]], "limit": Optional[int], "offset": Optional[int], "projectId": Optional[str], "removed": Optional[bool], "sort": Optional[str], "statuses": Optional[List[str]], "workspaceId": str}, total=False)
 LibraryDocumentSetProcessingParams = TypedDict("LibraryDocumentSetProcessingParams", {"action": str, "hash": str, "workspaceId": str}, total=False)
 LibraryDocumentDeleteParams = TypedDict("LibraryDocumentDeleteParams", {"hash": str, "workspaceId": str}, total=False)
@@ -48,7 +53,7 @@ LibraryDocumentSourceParams = TypedDict("LibraryDocumentSourceParams", {"path": 
 LibraryDocumentsFolderParams = TypedDict("LibraryDocumentsFolderParams", {"workspaceId": str}, total=False)
 LibraryProjectFoldersLinkParams = TypedDict("LibraryProjectFoldersLinkParams", {"path": str, "projectId": str, "workspaceId": str}, total=False)
 LibraryProjectFoldersListParams = TypedDict("LibraryProjectFoldersListParams", {"workspaceId": str}, total=False)
-LibraryProjectFoldersScanParams = TypedDict("LibraryProjectFoldersScanParams", {"id": str, "maxEntries": Optional[int], "workspaceId": str}, total=False)
+LibraryProjectFoldersScanParams = TypedDict("LibraryProjectFoldersScanParams", {"id": str, "maxEntries": Optional[int], "mirrorFolders": Optional[bool], "workspaceId": str}, total=False)
 LibraryWorkspaceRegisterFileParams = TypedDict("LibraryWorkspaceRegisterFileParams", {"editor": str, "path": str, "title": str, "workspaceId": str}, total=False)
 LibrarySourceImportUrlParams = TypedDict("LibrarySourceImportUrlParams", {"collectionId": Optional[str], "title": Optional[str], "url": str, "workspaceId": str}, total=False)
 LibraryWebClipImportParams = TypedDict("LibraryWebClipImportParams", {"html": Optional[str], "htmlPath": Optional[str], "url": str, "workspaceId": str}, total=False)
@@ -57,7 +62,7 @@ LibraryWebSaveParams = TypedDict("LibraryWebSaveParams", {"draft": Dict[str, Any
 LibraryWebAttachFullTextParams = TypedDict("LibraryWebAttachFullTextParams", {"htmlPath": Optional[str], "id": str, "kind": Literal["pdf", "page"], "path": Optional[str], "reason": Optional[str], "url": str, "workspaceId": str}, total=False)
 LibraryWebMetadataParams = TypedDict("LibraryWebMetadataParams", {"html": Optional[str], "htmlPath": Optional[str], "url": str, "workspaceId": str}, total=False)
 LibraryWebApplyMetadataParams = TypedDict("LibraryWebApplyMetadataParams", {"fresh": Optional[bool], "html": Optional[str], "htmlPath": Optional[str], "id": str, "url": str, "workspaceId": str}, total=False)
-LibraryImportFilesParams = TypedDict("LibraryImportFilesParams", {"collectionId": Optional[str], "paths": List[str], "workspaceId": str}, total=False)
+LibraryImportFilesParams = TypedDict("LibraryImportFilesParams", {"collectionId": Optional[str], "mirrorFolders": Optional[bool], "paths": List[str], "workspaceId": str}, total=False)
 LibrarySourceAttachFileParams = TypedDict("LibrarySourceAttachFileParams", {"carryFrom": Optional[str], "id": str, "keepPrevious": Optional[bool], "path": str, "workspaceId": str}, total=False)
 LibrarySourceAddFullTextParams = TypedDict("LibrarySourceAddFullTextParams", {"id": str, "path": str, "primary": Optional[bool], "workspaceId": str}, total=False)
 LibraryScholarlyLookupParams = TypedDict("LibraryScholarlyLookupParams", {"resource": str, "workspaceId": str}, total=False)
@@ -69,6 +74,7 @@ SchedulerLimitsSetParams = TypedDict("SchedulerLimitsSetParams", {"callMs": int,
 SchedulerResidentSetParams = TypedDict("SchedulerResidentSetParams", {"budget": Optional[Dict[str, Any]], "granted": bool, "plugin": str, "workspaceId": str}, total=False)
 SchedulerJobRunParams = TypedDict("SchedulerJobRunParams", {"job": str, "workspaceId": str}, total=False)
 PluginUninstallParams = TypedDict("PluginUninstallParams", {"data": Literal["keep", "exportThenDelete", "delete"], "plugin": str, "workspaceId": str}, total=False)
+PluginInstallParams = TypedDict("PluginInstallParams", {"dryRun": Optional[bool], "path": str, "workspaceId": str}, total=False)
 PluginDataDeclareParams = TypedDict("PluginDataDeclareParams", {"data": Dict[str, Any], "plugin": Any, "workspaceId": str}, total=False)
 PluginDataFieldGetParams = TypedDict("PluginDataFieldGetParams", {"field": str, "item": Dict[str, Any], "plugin": Any, "workspaceId": str}, total=False)
 PluginDataFieldListParams = TypedDict("PluginDataFieldListParams", {"item": Dict[str, Any], "plugin": Any, "workspaceId": str}, total=False)
@@ -94,6 +100,20 @@ PluginDataSweepParams = TypedDict("PluginDataSweepParams", {"workspaceId": str},
 AccessInstitutionListParams = TypedDict("AccessInstitutionListParams", {"locale": Optional[str], "query": Optional[str], "workspaceId": str}, total=False)
 AccessRouteListParams = TypedDict("AccessRouteListParams", {"institution": Optional[Dict[str, Any]], "pace": Optional[Dict[str, Any]], "proxy": Optional[Dict[str, Any]], "url": str, "workspaceId": str}, total=False)
 AccessPlatformListParams = TypedDict("AccessPlatformListParams", {"workspaceId": str}, total=False)
+AnnotationHighlightListParams = TypedDict("AnnotationHighlightListParams", {"hash": str, "workspaceId": str}, total=False)
+AnnotationQueryParams = TypedDict("AnnotationQueryParams", {"colors": List[str], "ids": List[str], "kinds": List[Literal["highlight", "underline", "strike", "ink", "region", "bookmark"]], "limit": Optional[int], "offset": Optional[int], "sort": Optional[Literal["updated", "source"]], "sources": List[str], "tags": List[str], "text": Optional[str], "workspaceId": str}, total=False)
+AnnotationExportParams = TypedDict("AnnotationExportParams", {"colors": List[str], "ids": List[str], "kinds": List[Literal["highlight", "underline", "strike", "ink", "region", "bookmark"]], "locale": Optional[str], "sources": List[str], "style": Optional[str], "tags": List[str], "text": Optional[str], "workspaceId": str}, total=False)
+AnnotationPaletteListParams = TypedDict("AnnotationPaletteListParams", {"includeDeleted": Optional[bool], "workspaceId": str}, total=False)
+AnnotationPaletteSetParams = TypedDict("AnnotationPaletteSetParams", {"entries": List[Dict[str, Any]], "workspaceId": str}, total=False)
+AnnotationPaletteRemoveParams = TypedDict("AnnotationPaletteRemoveParams", {"ids": List[str], "workspaceId": str}, total=False)
+AnnotationPaletteReorderParams = TypedDict("AnnotationPaletteReorderParams", {"ids": List[str], "workspaceId": str}, total=False)
+AnnotationRecolorParams = TypedDict("AnnotationRecolorParams", {"from": Optional[str], "ids": List[str], "sourceIds": List[str], "to": str, "workspaceId": str}, total=False)
+AnnotationReanchorParams = TypedDict("AnnotationReanchorParams", {"ids": List[str], "sourceId": str, "workspaceId": str}, total=False)
+AnnotationMergeParams = TypedDict("AnnotationMergeParams", {"ids": List[str], "workspaceId": str}, total=False)
+AnnotationMoveParams = TypedDict("AnnotationMoveParams", {"copy": Optional[bool], "ids": List[str], "toSource": str, "workspaceId": str}, total=False)
+AutomationsListParams = TypedDict("AutomationsListParams", {"workspaceId": str}, total=False)
+AutomationsSaveParams = TypedDict("AutomationsSaveParams", {"automation": Dict[str, Any], "offsetMinutes": Optional[int], "workspaceId": str}, total=False)
+AutomationsDeleteParams = TypedDict("AutomationsDeleteParams", {"id": str, "workspaceId": str}, total=False)
 LibraryAutoExportTargetsParams = TypedDict("LibraryAutoExportTargetsParams", {"workspaceId": str}, total=False)
 LibraryAutoExportSaveParams = TypedDict("LibraryAutoExportSaveParams", {"target": Dict[str, Any], "workspaceId": str}, total=False)
 LibraryAutoExportRemoveParams = TypedDict("LibraryAutoExportRemoveParams", {"id": str, "workspaceId": str}, total=False)
@@ -158,7 +178,21 @@ DatabaseAddMatchingParams = TypedDict("DatabaseAddMatchingParams", {"databaseId"
 DatabaseAutoAddRulesParams = TypedDict("DatabaseAutoAddRulesParams", {"databaseId": str, "workspaceId": str}, total=False)
 DatabaseRemoveAutoAddParams = TypedDict("DatabaseRemoveAutoAddParams", {"databaseId": str, "ruleId": str, "workspaceId": str}, total=False)
 DatabaseSweepParams = TypedDict("DatabaseSweepParams", {"workspaceId": str}, total=False)
-DatabaseAutoAddRunParams = TypedDict("DatabaseAutoAddRunParams", {"workspaceId": str}, total=False)
+DatabaseAutoAddRunParams = TypedDict("DatabaseAutoAddRunParams", {"databaseId": str, "ruleId": str, "workspaceId": str}, total=False)
+DatabaseContainerSaveParams = TypedDict("DatabaseContainerSaveParams", {"databases": List[str], "expectedRevision": int, "id": str, "title": str, "workspaceId": str}, total=False)
+DatabaseContainerGetParams = TypedDict("DatabaseContainerGetParams", {"id": str, "workspaceId": str}, total=False)
+DatabaseContainerAddTableParams = TypedDict("DatabaseContainerAddTableParams", {"id": str, "title": str, "workspaceId": str}, total=False)
+DatabaseTasksListParams = TypedDict("DatabaseTasksListParams", {"assignee": str, "databaseId": str, "dueBy": str, "includeDone": bool, "limit": int, "workspaceId": str}, total=False)
+DatabaseTypeListParams = TypedDict("DatabaseTypeListParams", {"workspaceId": str}, total=False)
+DatabaseTypeSaveParams = TypedDict("DatabaseTypeSaveParams", {"expectedRevision": int, "type": Dict[str, Any], "workspaceId": str}, total=False)
+DatabaseTypeDeleteParams = TypedDict("DatabaseTypeDeleteParams", {"id": str, "workspaceId": str}, total=False)
+DatabaseTypeViewSaveParams = TypedDict("DatabaseTypeViewSaveParams", {"expectedRevision": int, "id": str, "title": str, "typeId": str, "view": Dict[str, Any], "workspaceId": str}, total=False)
+DatabaseTypeViewWindowParams = TypedDict("DatabaseTypeViewWindowParams", {"id": str, "limit": int, "offset": int, "view": Dict[str, Any], "workspaceId": str}, total=False)
+DatabaseTypeViewSetCellParams = TypedDict("DatabaseTypeViewSetCellParams", {"field": str, "rowId": str, "value": Any, "workspaceId": str}, total=False)
+DatabaseTemplateListParams = TypedDict("DatabaseTemplateListParams", {"workspaceId": str}, total=False)
+DatabaseTemplateSaveParams = TypedDict("DatabaseTemplateSaveParams", {"expectedRevision": int, "template": Dict[str, Any], "workspaceId": str}, total=False)
+DatabaseTemplateDeleteParams = TypedDict("DatabaseTemplateDeleteParams", {"id": str, "workspaceId": str}, total=False)
+LibrarySourceNetworkParams = TypedDict("LibrarySourceNetworkParams", {"depth": Optional[int], "direction": Optional[Literal["backward", "forward", "both"]], "limit": Optional[int], "seeds": List[str], "workspaceId": str}, total=False)
 LibraryEndnoteLibrariesParams = TypedDict("LibraryEndnoteLibrariesParams", {"workspaceId": str}, total=False)
 LibraryEndnotePreviewParams = TypedDict("LibraryEndnotePreviewParams", {"path": str, "workspaceId": str}, total=False)
 LibraryEndnoteImportParams = TypedDict("LibraryEndnoteImportParams", {"options": Optional[Dict[str, Any]], "path": str, "workspaceId": str}, total=False)
@@ -166,15 +200,28 @@ LibraryEndnoteConfigureParams = TypedDict("LibraryEndnoteConfigureParams", {"ena
 LibraryEndnoteStatusParams = TypedDict("LibraryEndnoteStatusParams", {"workspaceId": str}, total=False)
 LibraryEndnoteProgressParams = TypedDict("LibraryEndnoteProgressParams", {"workspaceId": str}, total=False)
 LibraryEndnoteSyncParams = TypedDict("LibraryEndnoteSyncParams", {"force": Optional[bool], "workspaceId": str}, total=False)
+EpubBookParams = TypedDict("EpubBookParams", {"id": str, "workspaceId": str}, total=False)
+EpubAnchorParams = TypedDict("EpubAnchorParams", {"end": int, "id": str, "start": int, "workspaceId": str}, total=False)
+EpubResolveParams = TypedDict("EpubResolveParams", {"anchor": Optional[Dict[str, Any]], "cfi": Optional[str], "id": str, "workspaceId": str}, total=False)
+EpubReflowDocumentParams = TypedDict("EpubReflowDocumentParams", {"id": str, "offset": Optional[int], "workspaceId": str}, total=False)
+EpubReflowLocateParams = TypedDict("EpubReflowLocateParams", {"end": int, "id": str, "item": int, "part": Optional[str], "start": int, "workspaceId": str}, total=False)
+EpubReflowProjectParams = TypedDict("EpubReflowProjectParams", {"id": str, "ranges": List[Dict[str, Any]], "workspaceId": str}, total=False)
+EpubReflowResourceParams = TypedDict("EpubReflowResourceParams", {"id": str, "resource": int, "workspaceId": str}, total=False)
+EpubExtractParams = TypedDict("EpubExtractParams", {"id": str, "workspaceId": str}, total=False)
+EpubSweepParams = TypedDict("EpubSweepParams", {"workspaceId": str}, total=False)
+EreaderKoreaderImportParams = TypedDict("EreaderKoreaderImportParams", {"path": str, "sourceId": Optional[str], "workspaceId": str}, total=False)
+EreaderDeviceFolderParams = TypedDict("EreaderDeviceFolderParams", {"workspaceId": str}, total=False)
+EreaderDeviceSetFolderParams = TypedDict("EreaderDeviceSetFolderParams", {"folder": Optional[str], "workspaceId": str}, total=False)
+EreaderDeviceSendParams = TypedDict("EreaderDeviceSendParams", {"sources": List[str], "workspaceId": str}, total=False)
 FeedsSubscriptionListParams = TypedDict("FeedsSubscriptionListParams", {"workspaceId": str}, total=False)
-FeedsSubscriptionFindParams = TypedDict("FeedsSubscriptionFindParams", {"config": Optional[Dict[str, Any]], "kind": Literal["rss", "openalex", "author", "venue", "topic", "citing", "pubmed"], "workspaceId": str}, total=False)
-FeedsSubscribeParams = TypedDict("FeedsSubscribeParams", {"config": Optional[Dict[str, Any]], "intervalMinutes": Optional[int], "kind": Literal["rss", "openalex", "author", "venue", "topic", "citing", "pubmed"], "paused": Optional[bool], "title": Optional[str], "workspaceId": str}, total=False)
+FeedsSubscriptionFindParams = TypedDict("FeedsSubscriptionFindParams", {"config": Optional[Dict[str, Any]], "kind": Literal["rss", "openalex", "author", "venue", "topic", "citing", "related", "pubmed"], "workspaceId": str}, total=False)
+FeedsSubscribeParams = TypedDict("FeedsSubscribeParams", {"config": Optional[Dict[str, Any]], "intervalMinutes": Optional[int], "kind": Literal["rss", "openalex", "author", "venue", "topic", "citing", "related", "pubmed"], "paused": Optional[bool], "title": Optional[str], "workspaceId": str}, total=False)
 FeedsSubscriptionUpdateParams = TypedDict("FeedsSubscriptionUpdateParams", {"config": Optional[Dict[str, Any]], "id": str, "intervalMinutes": Optional[int], "paused": Optional[bool], "title": Optional[str], "workspaceId": str}, total=False)
 FeedsUnsubscribeParams = TypedDict("FeedsUnsubscribeParams", {"id": str, "workspaceId": str}, total=False)
 FeedsRefreshParams = TypedDict("FeedsRefreshParams", {"id": Optional[str], "workspaceId": str}, total=False)
 FeedsSuggestParams = TypedDict("FeedsSuggestParams", {"query": str, "workspaceId": str}, total=False)
 FeedsFromLibraryParams = TypedDict("FeedsFromLibraryParams", {"workspaceId": str}, total=False)
-FeedsPreviewParams = TypedDict("FeedsPreviewParams", {"config": Optional[Dict[str, Any]], "kind": Literal["rss", "openalex", "author", "venue", "topic", "citing", "pubmed"], "workspaceId": str}, total=False)
+FeedsPreviewParams = TypedDict("FeedsPreviewParams", {"config": Optional[Dict[str, Any]], "kind": Literal["rss", "openalex", "author", "venue", "topic", "citing", "related", "pubmed"], "workspaceId": str}, total=False)
 FeedsArxivCategoriesParams = TypedDict("FeedsArxivCategoriesParams", {"workspaceId": str}, total=False)
 FeedsDiscoverParams = TypedDict("FeedsDiscoverParams", {"url": str, "workspaceId": str}, total=False)
 FeedsOpmlExportParams = TypedDict("FeedsOpmlExportParams", {"ids": Optional[List[str]], "path": Optional[str], "workspaceId": str}, total=False)
@@ -236,8 +283,15 @@ FillCellGetParams = TypedDict("FillCellGetParams", {"id": str, "property": str, 
 FillCellUseAnswerParams = TypedDict("FillCellUseAnswerParams", {"id": str, "property": str, "workspaceId": str}, total=False)
 FillCellKeepParams = TypedDict("FillCellKeepParams", {"id": str, "property": str, "workspaceId": str}, total=False)
 FillAgainIdsParams = TypedDict("FillAgainIdsParams", {"ids": Optional[List[str]], "includeEdited": Optional[bool], "recipeId": str, "workspaceId": str}, total=False)
+IdeasPromoteParams = TypedDict("IdeasPromoteParams", {"annotationIds": List[str], "title": Optional[str], "workspaceId": str}, total=False)
+IdeasAttachParams = TypedDict("IdeasAttachParams", {"annotationIds": List[str], "ideaId": str, "workspaceId": str}, total=False)
+IdeasListParams = TypedDict("IdeasListParams", {"workspaceId": str}, total=False)
+IdeasPromotedParams = TypedDict("IdeasPromotedParams", {"sourceId": str, "workspaceId": str}, total=False)
 LibrarySourceGetParams = TypedDict("LibrarySourceGetParams", {"id": str, "workspaceId": str}, total=False)
+LibrarySourceOpenAtParams = TypedDict("LibrarySourceOpenAtParams", {"locator": Optional[Dict[str, Any]], "sourceId": str, "workspaceId": str}, total=False)
 LibrarySummaryGetParams = TypedDict("LibrarySummaryGetParams", {"workspaceId": str}, total=False)
+LibraryItemTypeListParams = TypedDict("LibraryItemTypeListParams", {"workspaceId": str}, total=False)
+LibraryItemTypeFieldsSetParams = TypedDict("LibraryItemTypeFieldsSetParams", {"fields": Optional[List[str]], "itemType": str, "workspaceId": str}, total=False)
 LibrarySourceSelectionParams = TypedDict("LibrarySourceSelectionParams", {"ids": List[str], "workspaceId": str}, total=False)
 LibrarySourceTrashParams = TypedDict("LibrarySourceTrashParams", {"ids": List[str], "trashed": Optional[bool], "workspaceId": str}, total=False)
 LibrarySourceDeleteParams = TypedDict("LibrarySourceDeleteParams", {"ids": List[str], "workspaceId": str}, total=False)
@@ -334,6 +388,8 @@ LibraryEntriesGetParams = TypedDict("LibraryEntriesGetParams", {"id": str, "work
 LibraryEntriesSaveParams = TypedDict("LibraryEntriesSaveParams", {"content": Optional[str], "expectedRevision": Optional[int], "id": Optional[str], "projectId": Optional[str], "properties": Optional[Dict[str, Any]], "sourceType": str, "title": str, "url": Optional[str], "workspaceId": str}, total=False)
 LibrarySourceDetailsParams = TypedDict("LibrarySourceDetailsParams", {"hash": str, "workspaceId": str}, total=False)
 LibraryPropertySetValueParams = TypedDict("LibraryPropertySetValueParams", {"hash": str, "name": str, "value": Any, "workspaceId": str}, total=False)
+LibraryOutlineGetParams = TypedDict("LibraryOutlineGetParams", {"id": str, "workspaceId": str}, total=False)
+LibraryOutlineSetParams = TypedDict("LibraryOutlineSetParams", {"entries": Optional[List[Dict[str, Any]]], "id": str, "workspaceId": str}, total=False)
 LiteratureOptionsSetParams = TypedDict("LiteratureOptionsSetParams", {"connectorsDir": Optional[str], "keys": Optional[Dict[str, Any]], "mailto": Optional[str], "updateUrl": Optional[str], "workspaceId": str}, total=False)
 LiteratureConnectorListParams = TypedDict("LiteratureConnectorListParams", {"workspaceId": str}, total=False)
 LiteratureConnectorStatusParams = TypedDict("LiteratureConnectorStatusParams", {"workspaceId": str}, total=False)
@@ -387,14 +443,33 @@ MetadataWorkGetParams = TypedDict("MetadataWorkGetParams", {"openalexId": str, "
 MetadataLookupsRunParams = TypedDict("MetadataLookupsRunParams", {"workspaceId": str}, total=False)
 MetadataRetractionRecheckParams = TypedDict("MetadataRetractionRecheckParams", {"workspaceId": str}, total=False)
 MetadataIconsSweepParams = TypedDict("MetadataIconsSweepParams", {"workspaceId": str}, total=False)
+LibrarySourceSplitParams = TypedDict("LibrarySourceSplitParams", {"chapters": List[Dict[str, Any]], "from": Literal["auto", "pdf", "crossref"], "id": str, "preview": bool, "workspaceId": str}, total=False)
 NoteListParams = TypedDict("NoteListParams", {"sourceId": Optional[str], "workspaceId": str}, total=False)
 NoteGetParams = TypedDict("NoteGetParams", {"id": str, "workspaceId": str}, total=False)
 NoteSaveParams = TypedDict("NoteSaveParams", {"body": str, "id": Optional[str], "sourceId": Optional[str], "title": Optional[str], "workspaceId": str}, total=False)
 NoteMetadataParams = TypedDict("NoteMetadataParams", {"id": str, "patch": Dict[str, Any], "workspaceId": str}, total=False)
 NoteDeleteParams = TypedDict("NoteDeleteParams", {"id": str, "workspaceId": str}, total=False)
+PdfOcrParams = TypedDict("PdfOcrParams", {"engine": Optional[Literal["vision", "tesseract"]], "languages": Optional[List[str]], "pages": Optional[List[int]], "source": str, "workspaceId": str}, total=False)
+PdfOcrTextParams = TypedDict("PdfOcrTextParams", {"hash": Optional[str], "source": Optional[str], "workspaceId": str}, total=False)
+PdfOcrCancelParams = TypedDict("PdfOcrCancelParams", {"source": str, "workspaceId": str}, total=False)
+PdfOcrEnginesParams = TypedDict("PdfOcrEnginesParams", {"workspaceId": str}, total=False)
+PdfOcrSweepParams = TypedDict("PdfOcrSweepParams", {"workspaceId": str}, total=False)
+PdfReadAloudStartParams = TypedDict("PdfReadAloudStartParams", {"command": Optional[str], "from": Optional[Dict[str, Any]], "items": List[Dict[str, Any]], "rate": Optional[float], "reader": str, "skip": Dict[str, Any], "voice": Optional[str], "workspaceId": str}, total=False)
+PdfReadAloudControlParams = TypedDict("PdfReadAloudControlParams", {"action": Literal["playPause", "next", "previous", "stop", "rate"], "rate": Optional[float], "workspaceId": str}, total=False)
+PdfReadAloudStatusParams = TypedDict("PdfReadAloudStatusParams", {"workspaceId": str}, total=False)
+PdfReadAloudVoicesParams = TypedDict("PdfReadAloudVoicesParams", {"workspaceId": str}, total=False)
+PdfExportAnnotatedParams = TypedDict("PdfExportAnnotatedParams", {"annotations": Optional[List[str]], "ids": List[str], "path": Optional[str], "sourceId": Optional[str], "workspaceId": str}, total=False)
 LibraryReadingGetParams = TypedDict("LibraryReadingGetParams", {"id": str, "workspaceId": str}, total=False)
 LibraryReadingEventParams = TypedDict("LibraryReadingEventParams", {"id": str, "kind": Optional[str], "page": Optional[int], "pageCount": Optional[int], "workspaceId": str}, total=False)
 LibraryReadingSetParams = TypedDict("LibraryReadingSetParams", {"ids": List[str], "status": Optional[Literal["unread", "reading", "read"]], "workspaceId": str}, total=False)
+ReadingListListParams = TypedDict("ReadingListListParams", {"workspaceId": str}, total=False)
+ReadingListGetParams = TypedDict("ReadingListGetParams", {"id": str, "workspaceId": str}, total=False)
+ReadingListCreateParams = TypedDict("ReadingListCreateParams", {"items": List[str], "name": str, "workspaceId": str}, total=False)
+ReadingListRenameParams = TypedDict("ReadingListRenameParams", {"id": str, "name": str, "workspaceId": str}, total=False)
+ReadingListAddParams = TypedDict("ReadingListAddParams", {"id": str, "items": List[str], "workspaceId": str}, total=False)
+ReadingListRemoveParams = TypedDict("ReadingListRemoveParams", {"id": str, "items": List[str], "workspaceId": str}, total=False)
+ReadingListReorderParams = TypedDict("ReadingListReorderParams", {"descending": Optional[bool], "id": str, "items": List[str], "preset": Literal["added", "year", "citations", "metadata"], "workspaceId": str}, total=False)
+ReadingListDeleteParams = TypedDict("ReadingListDeleteParams", {"id": str, "workspaceId": str}, total=False)
 ReviewListParams = TypedDict("ReviewListParams", {"workspaceId": str}, total=False)
 ReviewCreateParams = TypedDict("ReviewCreateParams", {"ownerName": Optional[str], "protocol": Optional[Dict[str, Any]], "team": Optional[List[Any]], "title": str, "workspaceId": str}, total=False)
 ReviewGetParams = TypedDict("ReviewGetParams", {"reviewId": str, "workspaceId": str}, total=False)
@@ -432,6 +507,7 @@ ReviewOutputRenderParams = TypedDict("ReviewOutputRenderParams", {"output": Dict
 ReviewOutputInsertParams = TypedDict("ReviewOutputInsertParams", {"anchor": Optional[str], "output": Dict[str, Any], "path": Optional[str], "reviewId": str, "target": Optional[str], "workspaceId": str}, total=False)
 ReviewOutputRefreshParams = TypedDict("ReviewOutputRefreshParams", {"document": str, "reviewId": str, "target": Optional[str], "workspaceId": str}, total=False)
 ReviewOutputSnippetParams = TypedDict("ReviewOutputSnippetParams", {"reviewId": str, "section": str, "workspaceId": str}, total=False)
+ReviewOutputOutboxParams = TypedDict("ReviewOutputOutboxParams", {"after": Optional[int], "reviewId": Optional[str], "target": str, "workspaceId": str}, total=False)
 ReviewSummariesParams = TypedDict("ReviewSummariesParams", {"workspaceId": str}, total=False)
 ReviewImportParams = TypedDict("ReviewImportParams", {"path": str, "text": str, "workspaceId": str}, total=False)
 ReviewLookupParams = TypedDict("ReviewLookupParams", {"doi": str, "pmid": str, "workspaceId": str}, total=False)
@@ -573,6 +649,15 @@ ReviewRobClassicToolsParams = TypedDict("ReviewRobClassicToolsParams", {"reviewI
 ReviewRobPlotsParams = TypedDict("ReviewRobPlotsParams", {"options": Any, "result": Optional[str], "reviewId": str, "toolId": str, "workspaceId": str}, total=False)
 ReviewGradePreviewParams = TypedDict("ReviewGradePreviewParams", {"rating": Any, "reviewId": str, "workspaceId": str}, total=False)
 ReviewDuplicatesUnfoldParams = TypedDict("ReviewDuplicatesUnfoldParams", {"person": str, "reviewId": str, "rowId": str, "workspaceId": str}, total=False)
+RulesListParams = TypedDict("RulesListParams", {"workspaceId": str}, total=False)
+RulesSaveParams = TypedDict("RulesSaveParams", {"rule": Dict[str, Any], "workspaceId": str}, total=False)
+RulesDeleteParams = TypedDict("RulesDeleteParams", {"id": str, "workspaceId": str}, total=False)
+RulesPreviewParams = TypedDict("RulesPreviewParams", {"limit": Optional[int], "rule": Dict[str, Any], "workspaceId": str}, total=False)
+RulesApplyParams = TypedDict("RulesApplyParams", {"ids": Optional[List[str]], "workspaceId": str}, total=False)
+RulesAbbreviationsListParams = TypedDict("RulesAbbreviationsListParams", {"workspaceId": str}, total=False)
+RulesAbbreviationsSaveParams = TypedDict("RulesAbbreviationsSaveParams", {"full": str, "kind": Literal["journal", "series"], "short": str, "workspaceId": str}, total=False)
+RulesAbbreviationsDeleteParams = TypedDict("RulesAbbreviationsDeleteParams", {"id": str, "workspaceId": str}, total=False)
+RulesAbbreviationsLearnParams = TypedDict("RulesAbbreviationsLearnParams", {"workspaceId": str}, total=False)
 LibraryFindParams = TypedDict("LibraryFindParams", {"counted": Optional[bool], "filters": Optional[List[Dict[str, Any]]], "item": Optional[Dict[str, Any]], "kinds": Optional[List[str]], "limit": Optional[int], "phase": Optional[str], "show": Optional[List[str]], "text": Optional[str], "titlesOnly": Optional[bool], "workspaceId": str}, total=False)
 SearchIndexStatusParams = TypedDict("SearchIndexStatusParams", {"workspaceId": str}, total=False)
 SearchIndexControlParams = TypedDict("SearchIndexControlParams", {"action": Literal["pause", "resume", "retry_failed", "retry", "reindex", "warm"], "ids": Optional[List[str]], "workspaceId": str}, total=False)
@@ -582,6 +667,19 @@ SearchAnalysisGetParams = TypedDict("SearchAnalysisGetParams", {"id": str, "work
 SearchAnalysisMarkdownParams = TypedDict("SearchAnalysisMarkdownParams", {"id": str, "workspaceId": str}, total=False)
 SearchAnalysisRerunParams = TypedDict("SearchAnalysisRerunParams", {"id": str, "workspaceId": str}, total=False)
 SearchIndexRunParams = TypedDict("SearchIndexRunParams", {"workspaceId": str}, total=False)
+TabsBookmarkListParams = TypedDict("TabsBookmarkListParams", {"workspaceId": str}, total=False)
+TabsBookmarkAddParams = TypedDict("TabsBookmarkAddParams", {"ref": Dict[str, Any], "title": str, "workspaceId": str}, total=False)
+TabsBookmarkRenameParams = TypedDict("TabsBookmarkRenameParams", {"id": str, "title": str, "workspaceId": str}, total=False)
+TabsBookmarkRemoveParams = TypedDict("TabsBookmarkRemoveParams", {"id": str, "workspaceId": str}, total=False)
+TabsBookmarkReorderParams = TypedDict("TabsBookmarkReorderParams", {"ids": List[str], "workspaceId": str}, total=False)
+TabsSetListParams = TypedDict("TabsSetListParams", {"workspaceId": str}, total=False)
+TabsSetGetParams = TypedDict("TabsSetGetParams", {"id": str, "workspaceId": str}, total=False)
+TabsSetSaveParams = TypedDict("TabsSetSaveParams", {"id": Optional[str], "name": str, "tabs": Dict[str, Any], "workspaceId": str}, total=False)
+TabsSetRenameParams = TypedDict("TabsSetRenameParams", {"id": str, "name": str, "workspaceId": str}, total=False)
+TabsSetRemoveParams = TypedDict("TabsSetRemoveParams", {"id": str, "workspaceId": str}, total=False)
+MediaTranscribeParams = TypedDict("MediaTranscribeParams", {"language": Optional[str], "model": Optional[str], "source": str, "workspaceId": str}, total=False)
+MediaTranscribeModelsParams = TypedDict("MediaTranscribeModelsParams", {"workspaceId": str}, total=False)
+MediaTranscribeCancelParams = TypedDict("MediaTranscribeCancelParams", {"source": str, "workspaceId": str}, total=False)
 LibraryZoteroPreviewParams = TypedDict("LibraryZoteroPreviewParams", {"annotations": Optional[bool], "attachments": Optional[bool], "collectionKeys": Optional[List[str]], "collections": Optional[List[str]], "dataDir": Optional[str], "itemKeys": Optional[List[str]], "mirrorCollections": Optional[bool], "notes": Optional[bool], "unlinkOutsideScope": Optional[bool], "workspaceId": str, "writeBack": Optional[bool], "writeBackAll": Optional[bool]}, total=False)
 LibraryZoteroItemsParams = TypedDict("LibraryZoteroItemsParams", {"annotations": Optional[bool], "attachments": Optional[bool], "collectionKeys": Optional[List[str]], "collections": Optional[List[str]], "dataDir": Optional[str], "itemKeys": Optional[List[str]], "mirrorCollections": Optional[bool], "notes": Optional[bool], "unlinkOutsideScope": Optional[bool], "workspaceId": str, "writeBack": Optional[bool], "writeBackAll": Optional[bool]}, total=False)
 LibraryZoteroImportParams = TypedDict("LibraryZoteroImportParams", {"annotations": Optional[bool], "attachments": Optional[bool], "collectionKeys": Optional[List[str]], "collections": Optional[List[str]], "dataDir": Optional[str], "itemKeys": Optional[List[str]], "mirrorCollections": Optional[bool], "notes": Optional[bool], "unlinkOutsideScope": Optional[bool], "workspaceId": str, "writeBack": Optional[bool], "writeBackAll": Optional[bool]}, total=False)
@@ -630,6 +728,7 @@ OfficeCitationAdoptKeyFormatParams = TypedDict("OfficeCitationAdoptKeyFormatPara
 OfficeCitationDataGetParams = TypedDict("OfficeCitationDataGetParams", {"doc": int}, total=False)
 OfficeCitationDataSetParams = TypedDict("OfficeCitationDataSetParams", {"data": Dict[str, Any], "doc": int}, total=False)
 OfficeBibliographyInsertParams = TypedDict("OfficeBibliographyInsertParams", {"anchor": str, "doc": int, "entries": List[Dict[str, Any]], "hangingIndent": bool, "position": Literal["start", "end"], "slide": Union[int, str], "title": str}, total=False)
+OfficeCitationZoteroFieldParams = TypedDict("OfficeCitationZoteroFieldParams", {"csl": List[Any], "items": List[Dict[str, Any]], "noteIndex": int, "text": str}, total=False)
 OfficeCitationScanTextParams = TypedDict("OfficeCitationScanTextParams", {"doc": int, "library": List[Any]}, total=False)
 OfficeEngineCommandsParams = TypedDict("OfficeEngineCommandsParams", {"doc": int, "filter": str, "kind": Literal["docx", "pptx"]}, total=False)
 OfficeEngineCommandParams = TypedDict("OfficeEngineCommandParams", {"doc": int, "id": str, "params": Dict[str, Any]}, total=False)
@@ -638,8 +737,13 @@ OfficeBatchRunParams = TypedDict("OfficeBatchRunParams", {"doc": int, "keepGoing
 OfficeCitationRefreshParams = TypedDict("OfficeCitationRefreshParams", {"doc": int, "workspaceId": str, "style": str, "locale": str, "bibliography": Literal["keep", "update", "ensure"]}, total=False)
 OfficeCitationCiteParams = TypedDict("OfficeCitationCiteParams", {"doc": int, "workspaceId": str, "items": List[Dict[str, Any]], "anchor": str, "position": Literal["start", "end"], "slide": Union[int, str], "shape": Union[int, str], "notes": bool, "replace": Dict[str, Any], "style": str, "locale": str, "bibliography": Literal["keep", "update", "ensure"]}, total=False)
 OfficeCitationScanParams = TypedDict("OfficeCitationScanParams", {"doc": int, "workspaceId": str}, total=False)
+OfficeAddinStatusParams = TypedDict("OfficeAddinStatusParams", {"app": Literal["word", "libreoffice"]}, total=False)
+OfficeAddinInstallParams = TypedDict("OfficeAddinInstallParams", {"app": Literal["word", "libreoffice"]}, total=False)
+OfficeAddinSetupParams = TypedDict("OfficeAddinSetupParams", {"app": Literal["word", "libreoffice"]}, total=False)
 UiContextParams = TypedDict("UiContextParams", {"windowId": int}, total=False)
+UiMenubarGetParams = TypedDict("UiMenubarGetParams", {}, total=False)
 UiTabOpenParams = TypedDict("UiTabOpenParams", {"windowId": int, "workspaceId": str, "target": Any, "groupId": str, "placement": Dict[str, Any]}, total=False)
+UiTabOpenRefParams = TypedDict("UiTabOpenRefParams", {"windowId": int, "ref": Any}, total=False)
 UiTabActivateParams = TypedDict("UiTabActivateParams", {"windowId": int, "tabId": str}, total=False)
 UiTabCloseParams = TypedDict("UiTabCloseParams", {"windowId": int, "tabId": str}, total=False)
 UiTabMoveParams = TypedDict("UiTabMoveParams", {"windowId": int, "tabId": str, "groupId": str, "index": int}, total=False)
@@ -649,6 +753,18 @@ UiTabPinParams = TypedDict("UiTabPinParams", {"windowId": int, "tabId": str, "pi
 UiGroupFocusParams = TypedDict("UiGroupFocusParams", {"windowId": int, "groupId": str, "keyboard": Any}, total=False)
 UiGroupResizeParams = TypedDict("UiGroupResizeParams", {"windowId": int, "groupIds": List[str], "sizes": List[float], "done": Any}, total=False)
 UiGroupEqualizeParams = TypedDict("UiGroupEqualizeParams", {"windowId": int}, total=False)
+UiTabGroupParams = TypedDict("UiTabGroupParams", {"windowId": int, "tabIds": List[str], "groupTag": Any, "name": str, "color": Literal["grey", "blue", "teal", "green", "yellow", "orange", "red", "pink", "purple"]}, total=False)
+UiTabGroupUpdateParams = TypedDict("UiTabGroupUpdateParams", {"windowId": int, "groupTag": str, "name": str, "color": Literal["grey", "blue", "teal", "green", "yellow", "orange", "red", "pink", "purple"], "collapsed": Any}, total=False)
+UiTabGroupRemoveParams = TypedDict("UiTabGroupRemoveParams", {"windowId": int, "groupTag": str, "closeTabs": Any}, total=False)
+UiTabRefParams = TypedDict("UiTabRefParams", {"windowId": int, "tabId": str}, total=False)
+UiTabsSavedParams = TypedDict("UiTabsSavedParams", {"windowId": int}, total=False)
+UiTabsRestoreParams = TypedDict("UiTabsRestoreParams", {"windowId": int, "saved": Dict[str, Any]}, total=False)
+UiPaneHistoryGetParams = TypedDict("UiPaneHistoryGetParams", {"windowId": int, "viewId": str}, total=False)
+UiLayoutGetParams = TypedDict("UiLayoutGetParams", {"windowId": int}, total=False)
+UiLayoutSetParams = TypedDict("UiLayoutSetParams", {"windowId": int, "bar": Literal["sidebar", "bottomBar"], "order": List[str], "hidden": List[str], "scope": Literal["app", "workspace", "followApp"]}, total=False)
+UiQuickActionsListParams = TypedDict("UiQuickActionsListParams", {"windowId": int}, total=False)
+UiPinAddParams = TypedDict("UiPinAddParams", {"windowId": int, "bar": Literal["sidebar", "bottomBar"], "target": str}, total=False)
+UiPinRemoveParams = TypedDict("UiPinRemoveParams", {"windowId": int, "bar": Literal["sidebar", "bottomBar"], "target": str}, total=False)
 UiPaneNavigateParams = TypedDict("UiPaneNavigateParams", {"windowId": int, "viewId": str, "step": Literal[-1, 1]}, total=False)
 UiPaneFocusParams = TypedDict("UiPaneFocusParams", {"windowId": int, "viewId": str}, total=False)
 UiSelectionSetParams = TypedDict("UiSelectionSetParams", {"windowId": int, "viewId": str, "ids": List[str]}, total=False)
@@ -669,6 +785,7 @@ UiRecordOpenFileParams = TypedDict("UiRecordOpenFileParams", {"windowId": int, "
 UiNoteTakeAppendsParams = TypedDict("UiNoteTakeAppendsParams", {"windowId": int, "sourceId": str}, total=False)
 UiPaneStateParams = TypedDict("UiPaneStateParams", {"windowId": int, "viewId": str, "dirty": Any, "title": str, "docId": Any, "recordId": Any}, total=False)
 UiPaneSavedParams = TypedDict("UiPaneSavedParams", {"windowId": int, "viewId": str, "recordId": str}, total=False)
+UiSearchOpenParams = TypedDict("UiSearchOpenParams", {"windowId": int, "text": str}, total=False)
 UiSearchPreviewParams = TypedDict("UiSearchPreviewParams", {"windowId": int, "sourceViewId": str, "hit": Any, "results": List[Any], "query": str, "beside": Any, "source": Any}, total=False)
 UiReaderFocusParams = TypedDict("UiReaderFocusParams", {"windowId": int, "workspaceId": str, "documentHash": str, "page": float, "top": float, "annotationId": str, "text": str}, total=False)
 UiCommandRunParams = TypedDict("UiCommandRunParams", {"windowId": int, "viewId": str, "commandId": str}, total=False)
@@ -771,6 +888,8 @@ ApiClientsUpdateParams = TypedDict("ApiClientsUpdateParams", {"workspaceId": str
 ApiClientsRevokeParams = TypedDict("ApiClientsRevokeParams", {"workspaceId": str, "id": str}, total=False)
 ApiClientsActivityParams = TypedDict("ApiClientsActivityParams", {"workspaceId": str, "clientId": str}, total=False)
 ApiSessionsStopParams = TypedDict("ApiSessionsStopParams", {"workspaceId": str, "id": str}, total=False)
+AutomationsRunParams = TypedDict("AutomationsRunParams", {"workspaceId": str, "id": str, "context": Optional[Dict[str, Any]]}, total=False)
+AutomationsTickParams = TypedDict("AutomationsTickParams", {"workspaceId": str}, total=False)
 LibraryBibFileSyncAllParams = TypedDict("LibraryBibFileSyncAllParams", {}, total=False)
 BrowserBridgeStatusParams = TypedDict("BrowserBridgeStatusParams", {}, total=False)
 BrowserBridgePairParams = TypedDict("BrowserBridgePairParams", {"browser": str}, total=False)
@@ -796,6 +915,7 @@ ReviewFulltextFindStatusParams = TypedDict("ReviewFulltextFindStatusParams", {"w
 ReviewFulltextFindCancelParams = TypedDict("ReviewFulltextFindCancelParams", {"workspaceId": str, "jobId": str}, total=False)
 ReviewOutboxPutParams = TypedDict("ReviewOutboxPutParams", {"workspaceId": str, "block": Dict[str, Any], "target": Dict[str, Any]}, total=False)
 ReviewOutboxStatusParams = TypedDict("ReviewOutboxStatusParams", {"workspaceId": str, "id": str}, total=False)
+LibraryFindAllParams = TypedDict("LibraryFindAllParams", {"counted": Optional[bool], "filters": Optional[List[Dict[str, Any]]], "kinds": Optional[List[str]], "limit": Optional[int], "phase": Optional[str], "show": Optional[List[str]], "text": Optional[str], "titlesOnly": Optional[bool], "first": Optional[str]}, total=False)
 WebProvidersParams = TypedDict("WebProvidersParams", {"workspaceId": str}, total=False)
 WebSearchParams = TypedDict("WebSearchParams", {"workspaceId": str, "provider": str, "query": str, "limit": float, "cursor": str, "requestId": str, "filters": Dict[str, Any], "engine": str}, total=False)
 WebSearchCancelParams = TypedDict("WebSearchCancelParams", {"workspaceId": str, "requestId": str}, total=False)
@@ -1030,8 +1150,48 @@ class AnnotationActions(Namespace):
     """The `annotation.*` actions."""
 
     def highlight_list(self, params: Optional[AnnotationHighlightListParams] = None, /, **kwargs: Any) -> Any:
-        "List a source's highlights\n\nList the highlights and notes on the source an explicit source id or file content hash names, in their stored order. A hash no source has falls back to the existing legacy-library annotations.\n\nAction `annotation.highlight.list`.\n\nParameters:\n    hash (string, required)"
+        "List a source's highlights\n\nList the highlights and notes on the source an explicit source id or file content hash names, in their stored order, as annotation model v2 payloads (older ones upgraded as read). A hash no source has falls back to the existing legacy-library annotations.\n\nAction `annotation.highlight.list`.\n\nParameters:\n    hash (string, required)"
         return self._run("annotation.highlight.list", params, kwargs)
+
+    def query(self, params: Optional[AnnotationQueryParams] = None, /, **kwargs: Any) -> Any:
+        "Find annotations\n\nAnnotations across the workspace's sources matching every filter given: palette colours, words in the quote or comment, tags (on the annotation or linked to it), kinds and explicit source ids. sort is updated (newest first, the default) or source (by source title, then place in it); limit (default 200, at most 2000) and offset page through them. Each item has its source's id and title, its page and the annotation (model v2); total counts them all.\n\nAction `annotation.query`.\n\nParameters:\n    colors (array)\n    ids (array): Annotation ids\n    kinds (array)\n    limit (integer or null)\n    offset (integer or null)\n    sort (one of \"updated\", \"source\", null)\n    sources (array)\n    tags (array)\n    text (string or null)"
+        return self._run("annotation.query", params, kwargs)
+
+    def export(self, params: Optional[AnnotationExportParams] = None, /, **kwargs: Any) -> Any:
+        "Export annotations\n\nThe annotations matching every filter given (as annotation.query, or ids for chosen ones), grouped by source in reading order, as Markdown, HTML and plain text: each quote with its in-text citation and page and its comment, then the references, in the workspace's citation style through the cite.processor seam. While no citation processor is on, each quote names its source's title and page and there is no reference list (cited is false). Bookmarks and annotations with neither words nor a comment are left out; at most 10000.\n\nAction `annotation.export`.\n\nParameters:\n    colors (array)\n    ids (array): Annotation ids\n    kinds (array)\n    locale (string or null)\n    sources (array)\n    style (string or null): A citation style id (the workspace's by default)\n    tags (array)\n    text (string or null)"
+        return self._run("annotation.export", params, kwargs)
+
+    def palette_list(self, params: Optional[AnnotationPaletteListParams] = None, /, **kwargs: Any) -> Any:
+        "List the highlight palette\n\nThe workspace's annotation palette in its order: each entry's id, name, meaning, theme token or picked hex colour and shortcut. A new workspace starts with Key's entries. With includeDeleted, removed entries are listed too (annotations of a removed entry keep its last colour).\n\nAction `annotation.palette.list`.\n\nParameters:\n    includeDeleted (boolean or null)"
+        return self._run("annotation.palette.list", params, kwargs)
+
+    def palette_set(self, params: Optional[AnnotationPaletteSetParams] = None, /, **kwargs: Any) -> Any:
+        "Add or change palette entries\n\nAdd palette entries (no id) or change existing ones by id: name, meaning, a theme token or an exact hex colour (#rrggbb or #rrggbbaa, kept as picked) and a shortcut. Answers the whole palette.\n\nAction `annotation.palette.set` (writes).\n\nParameters:\n    entries (array, required)"
+        return self._run("annotation.palette.set", params, kwargs)
+
+    def palette_remove(self, params: Optional[AnnotationPaletteRemoveParams] = None, /, **kwargs: Any) -> Any:
+        "Remove palette entries\n\nRemove explicit palette entries by id. Annotations in a removed entry keep its last colour. Answers the palette.\n\nAction `annotation.palette.remove` (writes).\n\nParameters:\n    ids (array, required)"
+        return self._run("annotation.palette.remove", params, kwargs)
+
+    def palette_reorder(self, params: Optional[AnnotationPaletteReorderParams] = None, /, **kwargs: Any) -> Any:
+        "Reorder the palette\n\nPut the palette entries an explicit id list names first, in that order; the others keep their order after them. Answers the palette.\n\nAction `annotation.palette.reorder` (writes).\n\nParameters:\n    ids (array, required)"
+        return self._run("annotation.palette.reorder", params, kwargs)
+
+    def recolor(self, params: Optional[AnnotationRecolorParams] = None, /, **kwargs: Any) -> Any:
+        "Recolour annotations\n\nGive annotations another palette entry in bulk: those an explicit id list names, those on explicit sources, those of one palette entry (from), or the ones matching all of these given. Answers how many changed.\n\nAction `annotation.recolor` (writes).\n\nParameters:\n    from (string or null)\n    ids (array)\n    sourceIds (array)\n    to (string, required)"
+        return self._run("annotation.recolor", params, kwargs)
+
+    def reanchor(self, params: Optional[AnnotationReanchorParams] = None, /, **kwargs: Any) -> Any:
+        "Anchor annotations again\n\nFind the quoted text of an explicit source's PDF annotations (all, or explicit ids) in its current PDF, by the quote and the text before and after it, and anchor them there again. Answers how many were anchored, how many only approximately, and the ids whose text is no longer in the PDF (left as they were).\n\nAction `annotation.reanchor` (writes).\n\nParameters:\n    ids (array)\n    sourceId (string, required)"
+        return self._run("annotation.reanchor", params, kwargs)
+
+    def merge(self, params: Optional[AnnotationMergeParams] = None, /, **kwargs: Any) -> Any:
+        "Merge highlights\n\nMerge two or more text highlights of one source's PDF into the first in reading order: their rectangles together, texts joined, comments as paragraphs, tags together and mergedFrom naming the others. Links and quotes in notes that pointed at the others point at the merged one. Undoable in one step.\n\nAction `annotation.merge` (writes).\n\nParameters:\n    ids (array, required)"
+        return self._run("annotation.merge", params, kwargs)
+
+    def move(self, params: Optional[AnnotationMoveParams] = None, /, **kwargs: Any) -> Any:
+        "Move annotations to another source\n\nMove annotations (or, with copy, copies of them) to another source, such as another attachment of the same work. Text highlights in a PDF are found again by their quote in the other source's PDF; those whose text is not there stay where they were and are listed. A move takes its links along. Undoable in one step.\n\nAction `annotation.move` (writes).\n\nParameters:\n    copy (boolean or null)\n    ids (array, required)\n    toSource (string, required)"
+        return self._run("annotation.move", params, kwargs)
 
 
 class ApiActions(Namespace):
@@ -1064,6 +1224,30 @@ class ApiActions(Namespace):
     def sessions_stop(self, params: Optional[ApiSessionsStopParams] = None, /, **kwargs: Any) -> Any:
         "Stop an agent session\n\nSettings › Local API: revoke an agent session's caller and stop its thread.\n\nAction `api.sessions.stop` (writes).\n\nParameters:\n    id (string, required)"
         return self._run("api.sessions.stop", params, kwargs)
+
+
+class AutomationsActions(Namespace):
+    """The `automations.*` actions."""
+
+    def list(self, params: Optional[AutomationsListParams] = None, /, **kwargs: Any) -> Any:
+        "List automations\n\nEvery automation in the workspace, enabled or not: its trigger, conditions and steps, when a timed one runs next, how often it ran and its last error.\n\nAction `automations.list`."
+        return self._run("automations.list", params, kwargs)
+
+    def save(self, params: Optional[AutomationsSaveParams] = None, /, **kwargs: Any) -> Any:
+        "Save an automation\n\nAdd an automation (no id) or replace one. trigger.kind is event (a fact such as item.created, item.updated, tag.changed or a family like item.*, optionally only for item kinds or changed fields), row (a database's rows created, updated or deleted, optionally only when some columns changed), schedule (every everyMinutes) or cron (minute hour day month weekday, on the wall clock; offsetMinutes is the clock's offset from UTC). conditions are library filters the event's item must match. Each step is a catalogue action with parameters; a string \"{{path}}\" takes the value at path in the run (event.*, item.*, row.id, automation.id, now) and {{path}} inside text takes its text. Each step runs through the kernel as the Automations plugin. An automation runs at most 20 times a minute. Undoable.\n\nAction `automations.save` (writes).\n\nParameters:\n    automation (object, required)\n    offsetMinutes (integer or null)"
+        return self._run("automations.save", params, kwargs)
+
+    def delete(self, params: Optional[AutomationsDeleteParams] = None, /, **kwargs: Any) -> Any:
+        "Delete an automation\n\nDelete an automation. Undoable.\n\nAction `automations.delete` (writes).\n\nParameters:\n    id (string, required)"
+        return self._run("automations.delete", params, kwargs)
+
+    def run(self, params: Optional[AutomationsRunParams] = None, /, **kwargs: Any) -> Any:
+        "Run an automation now\n\nRun an automation's steps now, with an optional context for its templates (such as {\"event\": {\"itemId\": \"…\"}}). Each step runs through the kernel as the Automations plugin; answers each step's outcome.\n\nAction `automations.run` (writes).\n\nParameters:\n    id (string, required)\n    context (object or null)"
+        return self._run("automations.run", params, kwargs)
+
+    def tick(self, params: Optional[AutomationsTickParams] = None, /, **kwargs: Any) -> Any:
+        "Run due automations\n\nRun the schedule and cron automations that are due (the plugin's job, every minute).\n\nAction `automations.tick` (writes)."
+        return self._run("automations.tick", params, kwargs)
 
 
 class BrowserBridgeActions(Namespace):
@@ -1202,8 +1386,60 @@ class DatabaseActions(Namespace):
         return self._run("database.sweep", params, kwargs)
 
     def auto_add_run(self, params: Optional[DatabaseAutoAddRunParams] = None, /, **kwargs: Any) -> Any:
-        "Run auto-add rules\n\nAdd the library items that match each database's auto-add rules. Runs at idle priority; the scheduler's autoAdd job, asked for after each change in the workspace. Answers the databases that changed.\n\nAction `database.autoAdd.run` (writes)."
+        "Run auto-add rules\n\nAdd the library items that match auto-add rules: one rule (databaseId and ruleId; each rule's automation runs this after a library change) or every database's (the daily autoAdd job). Runs at idle priority. Answers the databases that changed.\n\nAction `database.autoAdd.run` (writes).\n\nParameters:\n    databaseId (string): With ruleId: run only this database's rule\n    ruleId (string): The rule to run (with databaseId)"
         return self._run("database.autoAdd.run", params, kwargs)
+
+    def container_save(self, params: Optional[DatabaseContainerSaveParams] = None, /, **kwargs: Any) -> Any:
+        "Save a database container\n\nCreate or update a container: one record that keeps several table databases together (their order is the table switcher's). Each member must be a table database. Give the record's revision to update one.\n\nAction `database.container.save` (writes).\n\nParameters:\n    databases (array, required)\n    expectedRevision (integer)\n    id (string)\n    title (string, required)"
+        return self._run("database.container.save", params, kwargs)
+
+    def container_get(self, params: Optional[DatabaseContainerGetParams] = None, /, **kwargs: Any) -> Any:
+        "Get a database container\n\nA container's record and its member databases' records, in order (members since deleted are left out).\n\nAction `database.container.get`.\n\nParameters:\n    id (string, required)"
+        return self._run("database.container.get", params, kwargs)
+
+    def container_add_table(self, params: Optional[DatabaseContainerAddTableParams] = None, /, **kwargs: Any) -> Any:
+        "New table in a container\n\nCreate a table database at the end of a container: its record, its schema (pointing at the container) and the container's list.\n\nAction `database.container.addTable` (writes).\n\nParameters:\n    id (string, required)\n    title (string, required)"
+        return self._run("database.container.addTable", params, kwargs)
+
+    def tasks_list(self, params: Optional[DatabaseTasksListParams] = None, /, **kwargs: Any) -> Any:
+        "List tasks\n\nTasks across every database that has a done role: open ones by due date (undated last), then done ones when asked. Filter by assignee, a due date to be due by, or one database.\n\nAction `database.tasks.list`.\n\nParameters:\n    assignee (string)\n    databaseId (string)\n    dueBy (string): YYYY-MM-DD: tasks due on or before it\n    includeDone (boolean)\n    limit (integer)"
+        return self._run("database.tasks.list", params, kwargs)
+
+    def type_list(self, params: Optional[DatabaseTypeListParams] = None, /, **kwargs: Any) -> Any:
+        "List shared types\n\nThe shared types databases can adopt (each a set of fields), by name.\n\nAction `database.type.list`."
+        return self._run("database.type.list", params, kwargs)
+
+    def type_save(self, params: Optional[DatabaseTypeSaveParams] = None, /, **kwargs: Any) -> Any:
+        "Save a shared type\n\nCreate a type (no id) or update one (give expectedRevision). Every type has the title; field keys are unique. Databases that adopt it stop mapping fields that went or changed type.\n\nAction `database.type.save` (writes).\n\nParameters:\n    expectedRevision (integer)\n    type (object, required)"
+        return self._run("database.type.save", params, kwargs)
+
+    def type_delete(self, params: Optional[DatabaseTypeDeleteParams] = None, /, **kwargs: Any) -> Any:
+        "Delete a shared type\n\nDelete a type no database adopts.\n\nAction `database.type.delete` (writes).\n\nParameters:\n    id (string, required)"
+        return self._run("database.type.delete", params, kwargs)
+
+    def type_view_save(self, params: Optional[DatabaseTypeViewSaveParams] = None, /, **kwargs: Any) -> Any:
+        "Save a view of a type\n\nCreate or update a workspace record of kind view that shows the rows of every database adopting a type, with a stored view (filter, sorts, hidden fields).\n\nAction `database.typeView.save` (writes).\n\nParameters:\n    expectedRevision (integer)\n    id (string)\n    title (string, required)\n    typeId (string, required)\n    view (object)"
+        return self._run("database.typeView.save", params, kwargs)
+
+    def type_view_window(self, params: Optional[DatabaseTypeViewWindowParams] = None, /, **kwargs: Any) -> Any:
+        "Read a view of a type\n\nA window of a view of a type: the rows of every adopting database (cells keyed by field, the title as title), filtered and sorted like a database's view; each shown row's database.\n\nAction `database.typeView.window`.\n\nParameters:\n    id (string, required)\n    limit (integer, required)\n    offset (integer, required)\n    view (object)"
+        return self._run("database.typeView.window", params, kwargs)
+
+    def type_view_set_cell(self, params: Optional[DatabaseTypeViewSetCellParams] = None, /, **kwargs: Any) -> Any:
+        "Edit a cell in a view of a type\n\nWrite one field of a row shown in a view of a type; it goes to the row's own database, as database.apply.\n\nAction `database.typeView.setCell` (writes).\n\nParameters:\n    field (string, required): A field key of the type, or title\n    rowId (string, required)\n    value (any, required)"
+        return self._run("database.typeView.setCell", params, kwargs)
+
+    def template_list(self, params: Optional[DatabaseTemplateListParams] = None, /, **kwargs: Any) -> Any:
+        "List templates\n\nThe templates a database can make for each new row, by name.\n\nAction `database.template.list`."
+        return self._run("database.template.list", params, kwargs)
+
+    def template_save(self, params: Optional[DatabaseTemplateSaveParams] = None, /, **kwargs: Any) -> Any:
+        "Save a template\n\nCreate a template (no id) or update one (give expectedRevision): rows to make in a database, with placeholders filled from the new row and today's date. A database runs it for each new row after a setAddTemplate op.\n\nAction `database.template.save` (writes).\n\nParameters:\n    expectedRevision (integer)\n    template (object, required)"
+        return self._run("database.template.save", params, kwargs)
+
+    def template_delete(self, params: Optional[DatabaseTemplateDeleteParams] = None, /, **kwargs: Any) -> Any:
+        "Delete a template\n\nDelete a template no database makes for its new rows.\n\nAction `database.template.delete` (writes).\n\nParameters:\n    id (string, required)"
+        return self._run("database.template.delete", params, kwargs)
 
     def formula_catalog(self, params: Optional[DatabaseFormulaCatalogParams] = None, /, **kwargs: Any) -> Any:
         "Formula reference\n\nRead the formula language reference and this workspace's typed fields and properties.\n\nAction `database.formula.catalog`."
@@ -1238,6 +1474,66 @@ class DatabaseActions(Namespace):
         return self._run("database.formula.parseAnswer", params, kwargs)
 
 
+class EpubActions(Namespace):
+    """The `epub.*` actions."""
+
+    def book(self, params: Optional[EpubBookParams] = None, /, **kwargs: Any) -> Any:
+        "An EPUB book's pages\n\nAn EPUB book of the library made safe to read: its chapters as one page of HTML (no scripts, styles or remote loads; the book's pictures inlined), its table of contents and chapters with their places in the page's text, and that text's length and checksum.\n\nAction `epub.book`.\n\nParameters:\n    id (string, required): The EPUB book's source id"
+        return self._run("epub.book", params, kwargs)
+
+    def anchor(self, params: Optional[EpubAnchorParams] = None, /, **kwargs: Any) -> Any:
+        "Anchor a passage of an EPUB book\n\nThe anchor a highlight of a passage keeps: its EPUB CFI, and the quote with its context (also as text selectors). Offsets are UTF-16 units into the text of the book's page.\n\nAction `epub.anchor`.\n\nParameters:\n    end (integer, required): Where it ends\n    id (string, required): The EPUB book's source id\n    start (integer, required): Where the passage starts"
+        return self._run("epub.anchor", params, kwargs)
+
+    def resolve(self, params: Optional[EpubResolveParams] = None, /, **kwargs: Any) -> Any:
+        "Find a place in an EPUB book\n\nWhere an EPUB CFI, or a stored epub-cfi anchor (its CFI, else its quote), is in the text of the book's page: start and end offsets, or null when it is not in the book.\n\nAction `epub.resolve`.\n\nParameters:\n    anchor (object or null): Or a stored epub-cfi anchor\n    cfi (string or null): An EPUB CFI, epubcfi(…)\n    id (string, required): The EPUB book's source id"
+        return self._run("epub.resolve", params, kwargs)
+
+    def reflow_document(self, params: Optional[EpubReflowDocumentParams] = None, /, **kwargs: Any) -> Any:
+        "An EPUB book in reading mode\n\nThe book's page as reading mode's reflowed document, with its highlights placed in it.\n\nAction `epub.reflow.document`.\n\nParameters:\n    id (string, required): The EPUB book's source id\n    offset (integer or null): A text offset to open at"
+        return self._run("epub.reflow.document", params, kwargs)
+
+    def reflow_locate(self, params: Optional[EpubReflowLocateParams] = None, /, **kwargs: Any) -> Any:
+        "Place a reading-mode selection in an EPUB book\n\nA selection in reading mode, placed in the text of the book's page: certain when its ends and its text are the page's.\n\nAction `epub.reflow.locate`.\n\nParameters:\n    end (integer, required): End within the item's part\n    id (string, required): The EPUB book's source id\n    item (integer, required)\n    part (string or null)\n    start (integer, required): Start within the item's part"
+        return self._run("epub.reflow.locate", params, kwargs)
+
+    def reflow_project(self, params: Optional[EpubReflowProjectParams] = None, /, **kwargs: Any) -> Any:
+        "Show page places in reading mode\n\nRanges of the book's page text as reading mode's stretches (item, part, start, end).\n\nAction `epub.reflow.project`.\n\nParameters:\n    id (string, required): The EPUB book's source id\n    ranges (array, required)"
+        return self._run("epub.reflow.project", params, kwargs)
+
+    def reflow_resource(self, params: Optional[EpubReflowResourceParams] = None, /, **kwargs: Any) -> Any:
+        "A picture of an EPUB book in reading mode\n\nA picture reading mode shows, as its inlined data: URL.\n\nAction `epub.reflow.resource`.\n\nParameters:\n    id (string, required): The EPUB book's source id\n    resource (integer, required)"
+        return self._run("epub.reflow.resource", params, kwargs)
+
+    def extract(self, params: Optional[EpubExtractParams] = None, /, **kwargs: Any) -> Any:
+        "Read an EPUB book's text for search\n\nReads the book's chapters again and keeps their text by section for search (the book is indexed again); the book's title, authors, publisher, year, language, ISBN and description fill in the source's where it has none.\n\nAction `epub.extract` (writes).\n\nParameters:\n    id (string, required): The EPUB book's source id"
+        return self._run("epub.extract", params, kwargs)
+
+    def sweep(self, params: Optional[EpubSweepParams] = None, /, **kwargs: Any) -> Any:
+        "Read new EPUB books\n\nReads the text of the newest books whose text is not kept for search yet, a few at a time. Run by the background job.\n\nAction `epub.sweep` (writes)."
+        return self._run("epub.sweep", params, kwargs)
+
+
+class EreaderActions(Namespace):
+    """The `ereader.*` actions."""
+
+    def koreader_import(self, params: Optional[EreaderKoreaderImportParams] = None, /, **kwargs: Any) -> Any:
+        "Import KOReader highlights\n\nReads the highlights and notes KOReader kept for books (a book's .sdr folder, its metadata .lua file, a folder holding .sdr folders, or KOReader's highlights export .json; the Lua is read as data, never run) and adds them to the matching library sources as annotations: matched by KOReader's checksum of the file, else the file name, else the title and author. On a PDF each highlight is found again in the page text by its quote; elsewhere it keeps a quote anchor. Importing again adds only new highlights. Books with no matching source are listed with the closest titles; give sourceId to import one book into a source chosen by the person.\n\nAction `ereader.koreader.import` (writes).\n\nParameters:\n    path (string, required): A .sdr folder, a metadata .lua file, a folder of them, or a KOReader highlights .json\n    sourceId (string or null): The source to import one book's highlights into, when the person chose it"
+        return self._run("ereader.koreader.import", params, kwargs)
+
+    def device_folder(self, params: Optional[EreaderDeviceFolderParams] = None, /, **kwargs: Any) -> Any:
+        "Device folder\n\nThe folder books are sent to for an e-reader (a Boox or Kindle sync folder), or null when none is chosen.\n\nAction `ereader.device.folder`."
+        return self._run("ereader.device.folder", params, kwargs)
+
+    def device_set_folder(self, params: Optional[EreaderDeviceSetFolderParams] = None, /, **kwargs: Any) -> Any:
+        "Choose the device folder\n\nSets the folder Send to device copies books into (an absolute path to an existing folder, such as a Dropbox, OneDrive or Send to Kindle folder an e-reader syncs); null forgets it.\n\nAction `ereader.device.setFolder` (writes).\n\nParameters:\n    folder (string or null, required)"
+        return self._run("ereader.device.setFolder", params, kwargs)
+
+    def device_send(self, params: Optional[EreaderDeviceSendParams] = None, /, **kwargs: Any) -> Any:
+        "Send to device\n\nCopies the sources' PDF or EPUB files into the device folder, named Author - Year - Title. A file sent before is replaced; a different book of the same name is kept and this one numbered. Never writes outside the chosen folder. Sources with no PDF or EPUB are listed as skipped.\n\nAction `ereader.device.send` (writes).\n\nParameters:\n    sources (array, required)"
+        return self._run("ereader.device.send", params, kwargs)
+
+
 class FeedsActions(Namespace):
     """The `feeds.*` actions."""
 
@@ -1246,11 +1542,11 @@ class FeedsActions(Namespace):
         return self._run("feeds.subscription.list", params, kwargs)
 
     def subscription_find(self, params: Optional[FeedsSubscriptionFindParams] = None, /, **kwargs: Any) -> Any:
-        "Find a subscription\n\nThe subscription that already follows this kind and config, or null.\n\nAction `feeds.subscription.find`.\n\nParameters:\n    config (object or null)\n    kind (one of \"rss\", \"openalex\", \"author\", \"venue\", \"topic\", \"citing\", \"pubmed\", required)"
+        "Find a subscription\n\nThe subscription that already follows this kind and config, or null.\n\nAction `feeds.subscription.find`.\n\nParameters:\n    config (object or null)\n    kind (one of \"rss\", \"openalex\", \"author\", \"venue\", \"topic\", \"citing\", \"related\", \"pubmed\", required)"
         return self._run("feeds.subscription.find", params, kwargs)
 
     def subscribe(self, params: Optional[FeedsSubscribeParams] = None, /, **kwargs: Any) -> Any:
-        "Follow a feed or alert\n\nFollow an RSS/Atom feed (found from a page address when needed), an OpenAlex search, author, journal or topic, new citations of a collection or source, or a PubMed search. Checked at once. Returns the subscription, how many items came in and whether it existed.\n\nAction `feeds.subscribe` (writes).\n\nParameters:\n    config (object or null)\n    intervalMinutes (integer or null)\n    kind (one of \"rss\", \"openalex\", \"author\", \"venue\", \"topic\", \"citing\", \"pubmed\", required)\n    paused (boolean or null)\n    title (string or null)"
+        "Follow a feed or alert\n\nFollow an RSS/Atom feed (found from a page address when needed), an OpenAlex search, author, journal or topic, new citations of a collection, a source or a discovery map's works (config openalexIds), the works OpenAlex lists as related to a map's works (related), or a PubMed search; config readingListId also adds what comes to that reading list. Checked at once. Returns the subscription, how many items came in and whether it existed.\n\nAction `feeds.subscribe` (writes).\n\nParameters:\n    config (object or null)\n    intervalMinutes (integer or null)\n    kind (one of \"rss\", \"openalex\", \"author\", \"venue\", \"topic\", \"citing\", \"related\", \"pubmed\", required)\n    paused (boolean or null)\n    title (string or null)"
         return self._run("feeds.subscribe", params, kwargs)
 
     def subscription_update(self, params: Optional[FeedsSubscriptionUpdateParams] = None, /, **kwargs: Any) -> Any:
@@ -1274,7 +1570,7 @@ class FeedsActions(Namespace):
         return self._run("feeds.fromLibrary", params, kwargs)
 
     def preview(self, params: Optional[FeedsPreviewParams] = None, /, **kwargs: Any) -> Any:
-        "Preview a feed or alert\n\nWhat following this would bring, before following it: recent items and how often they come.\n\nAction `feeds.preview`.\n\nParameters:\n    config (object or null)\n    kind (one of \"rss\", \"openalex\", \"author\", \"venue\", \"topic\", \"citing\", \"pubmed\", required)"
+        "Preview a feed or alert\n\nWhat following this would bring, before following it: recent items and how often they come.\n\nAction `feeds.preview`.\n\nParameters:\n    config (object or null)\n    kind (one of \"rss\", \"openalex\", \"author\", \"venue\", \"topic\", \"citing\", \"related\", \"pubmed\", required)"
         return self._run("feeds.preview", params, kwargs)
 
     def arxiv_categories(self, params: Optional[FeedsArxivCategoriesParams] = None, /, **kwargs: Any) -> Any:
@@ -1490,16 +1786,60 @@ class HistoryActions(Namespace):
         return self._run("history.redo", params, kwargs)
 
     def list(self, params: Optional[HistoryListParams] = None, /, **kwargs: Any) -> Any:
-        "Library edit history\n\nRead the existing workspace journal; limit defaults to 20 (at most 200; with actor, 1000: an agent thread's entries are kept 30 days or the latest 1000). With actor (\"agent:<threadId>\"), only the entries that agent thread made. Each entry says its actor (null: the person).\n\nAction `history.list`.\n\nParameters:\n    actor (string or null)\n    limit (integer or null)"
+        "Library edit history\n\nRead the existing workspace journal, newest first; limit defaults to 20 (at most 200 a page; with actor, 1000: an agent thread's entries are kept 30 days or the latest 1000). With actor (\"agent:<threadId>\"), only the entries that agent thread made; with sourceId, only the entries that changed that source; with before, only entries older than that seq. next is the before of the following page (null at the end). Each entry says its actor (null: the person), its stable id, clock (hlc), device, whether it is pinned, and changes: the values it changed ({sourceId or table, field, label, before, after, truncated when shortened}; at most 30, moreChanges counts the rest).\n\nAction `history.list`.\n\nParameters:\n    actor (string or null)\n    before (integer or null)\n    limit (integer or null)\n    sourceId (string or null)"
         return self._run("history.list", params, kwargs)
 
     def undo_entry(self, params: Optional[HistoryUndoEntryParams] = None, /, **kwargs: Any) -> Any:
         "Undo one library edit\n\nUndo one journal entry out of order (by seq); later edits keep theirs.\n\nAction `history.undoEntry` (writes).\n\nParameters:\n    seq (integer, required)"
         return self._run("history.undoEntry", params, kwargs)
 
+    def revert(self, params: Optional[HistoryRevertParams] = None, /, **kwargs: Any) -> Any:
+        "Revert a library edit\n\nWrite the reverse of one journal entry (by seq) as a new entry: a live entry's earlier values come back, an undone entry is re-applied. With fields, only those fields. Values changed since the entry come back as conflicts and nothing is written, unless force is true.\n\nAction `history.revert` (writes).\n\nParameters:\n    fields (array or null)\n    force (boolean or null)\n    seq (integer, required)"
+        return self._run("history.revert", params, kwargs)
+
+    def rollback(self, params: Optional[HistoryRollbackParams] = None, /, **kwargs: Any) -> Any:
+        "Roll back library edits\n\nRoll back to one journal entry (by seq): every later entry still in effect is undone as a whole, newest first, in one step that one Undo reverses; with sourceId, only the later entries that changed that source (with all their changes). Values changed since those entries come back as conflicts and nothing is written, unless force is true. undone lists the entries rolled back; outside, those whose changes outside the library stay.\n\nAction `history.rollback` (writes).\n\nParameters:\n    force (boolean or null)\n    seq (integer, required)\n    sourceId (string or null)"
+        return self._run("history.rollback", params, kwargs)
+
+    def pin(self, params: Optional[HistoryPinParams] = None, /, **kwargs: Any) -> Any:
+        "Pin a library edit\n\nPin one journal entry (by seq) so retention and compaction keep it however old it gets, or unpin it. Returns whether the entry exists.\n\nAction `history.pin` (writes).\n\nParameters:\n    pinned (boolean, required)\n    seq (integer, required)"
+        return self._run("history.pin", params, kwargs)
+
+    def settings_get(self, params: Optional[HistorySettingsGetParams] = None, /, **kwargs: Any) -> Any:
+        "History settings\n\nHow long the workspace's journal is kept: keepDays (null: forever), maxBytes (null: no limit) and compactAfterDays (one actor's plain edits of a day are combined after that many days). Pinned entries and checkpoints are always kept.\n\nAction `history.settings.get`."
+        return self._run("history.settings.get", params, kwargs)
+
+    def settings_set(self, params: Optional[HistorySettingsSetParams] = None, /, **kwargs: Any) -> Any:
+        "Change history settings\n\nSet how long the workspace's journal is kept and apply it at once: entries older than keepDays (null: forever), or past maxBytes (null: no limit), are removed for good; after compactAfterDays one actor's plain edits of a day become one entry. Pinned entries and checkpoints are always kept. Returns the settings.\n\nAction `history.settings.set` (writes).\n\nParameters:\n    compactAfterDays (integer, required)\n    keepDays (integer or null, required)\n    maxBytes (integer or null, required)"
+        return self._run("history.settings.set", params, kwargs)
+
+    def stats(self, params: Optional[HistoryStatsParams] = None, /, **kwargs: Any) -> Any:
+        "History size\n\nThe workspace journal's size: its entries, how many are pinned, the bytes they take and when the oldest was made (milliseconds, null when empty).\n\nAction `history.stats`."
+        return self._run("history.stats", params, kwargs)
+
     def undo_actor(self, params: Optional[HistoryUndoActorParams] = None, /, **kwargs: Any) -> Any:
         "Undo an agent's library edits\n\nUndo every journal entry an actor (\"agent:<threadId>\") made that is not undone, newest first. Entries with changes outside the library are skipped and listed.\n\nAction `history.undoActor` (writes).\n\nParameters:\n    actor (string, required)"
         return self._run("history.undoActor", params, kwargs)
+
+
+class IdeasActions(Namespace):
+    """The `ideas.*` actions."""
+
+    def promote(self, params: Optional[IdeasPromoteParams] = None, /, **kwargs: Any) -> Any:
+        "Promote highlights to an idea\n\nA new idea (a note of kind idea) quoting the highlights given, in that order, each linked to its highlight (source#highlight:<id>). The title is the one given, or the start of the first quote. Highlights with neither words nor a comment are left out; at most 500.\n\nAction `ideas.promote` (writes).\n\nParameters:\n    annotationIds (array, required): Annotation ids, in the order to quote them\n    title (string or null)"
+        return self._run("ideas.promote", params, kwargs)
+
+    def attach(self, params: Optional[IdeasAttachParams] = None, /, **kwargs: Any) -> Any:
+        "Add highlights to an idea\n\nQuotes the highlights given at the end of an existing idea, each linked to its highlight; highlights it quotes already are not added again (added counts the new ones).\n\nAction `ideas.attach` (writes).\n\nParameters:\n    annotationIds (array, required): Annotation ids, in the order to quote them\n    ideaId (string, required)"
+        return self._run("ideas.attach", params, kwargs)
+
+    def list(self, params: Optional[IdeasListParams] = None, /, **kwargs: Any) -> Any:
+        "List ideas\n\nThe workspace's ideas, most recently edited first, each with how many highlights it quotes and from how many sources.\n\nAction `ideas.list`."
+        return self._run("ideas.list", params, kwargs)
+
+    def promoted(self, params: Optional[IdeasPromotedParams] = None, /, **kwargs: Any) -> Any:
+        "Read a source's promoted highlights\n\nWhich of a source's highlights are quoted in ideas, and in which: the reader's promoted marks.\n\nAction `ideas.promoted`.\n\nParameters:\n    sourceId (string, required)"
+        return self._run("ideas.promoted", params, kwargs)
 
 
 class LibraryActions(Namespace):
@@ -1590,7 +1930,7 @@ class LibraryActions(Namespace):
         return self._run("library.projectFolders.list", params, kwargs)
 
     def project_folders_scan(self, params: Optional[LibraryProjectFoldersScanParams] = None, /, **kwargs: Any) -> Any:
-        "Scan a project folder\n\nScan an explicit project folder (at most maxEntries, default 10000) and import its PDFs in the background.\n\nAction `library.projectFolders.scan` (writes).\n\nParameters:\n    id (string, required)\n    maxEntries (integer or null)"
+        "Scan a project folder\n\nScan an explicit project folder (at most maxEntries, default 10000) and import its PDFs in the background. With mirrorFolders, its folders become nested collections holding their PDFs.\n\nAction `library.projectFolders.scan` (writes).\n\nParameters:\n    id (string, required)\n    maxEntries (integer or null)\n    mirrorFolders (boolean or null)"
         return self._run("library.projectFolders.scan", params, kwargs)
 
     def workspace_register_file(self, params: Optional[LibraryWorkspaceRegisterFileParams] = None, /, **kwargs: Any) -> Any:
@@ -1626,7 +1966,7 @@ class LibraryActions(Namespace):
         return self._run("library.web.applyMetadata", params, kwargs)
 
     def import_files(self, params: Optional[LibraryImportFilesParams] = None, /, **kwargs: Any) -> Any:
-        "Add files\n\nAdd explicit files (PDFs, documents, media) to the library, into an optional collection, and index them.\n\nAction `library.import.files` (writes).\n\nParameters:\n    collectionId (string or null)\n    paths (array, required)"
+        "Add files\n\nAdd explicit files (PDFs, documents, media) to the library, into an optional collection, and index them. With mirrorFolders, a folder among the paths becomes nested collections, one per folder.\n\nAction `library.import.files` (writes).\n\nParameters:\n    collectionId (string or null)\n    mirrorFolders (boolean or null)\n    paths (array, required)"
         return self._run("library.import.files", params, kwargs)
 
     def source_attach_file(self, params: Optional[LibrarySourceAttachFileParams] = None, /, **kwargs: Any) -> Any:
@@ -1766,7 +2106,7 @@ class LibraryActions(Namespace):
         return self._run("library.bibliography.exportText", params, kwargs)
 
     def bibliography_copy(self, params: Optional[LibraryBibliographyCopyParams] = None, /, **kwargs: Any) -> Any:
-        "Copy references\n\nExplicit library sources (ids), or works outside the library in a source's shape (sources), as text in a quick-copy format (sources wins when both are given): bibtex, biblatex, ris, csl-json, pandoc, latex or keys.\n\nAction `library.bibliography.copy`.\n\nParameters:\n    format (string, required)\n    ids (array or null)\n    sources (array or null)"
+        "Copy references\n\nExplicit library sources (ids), or works outside the library in a source's shape (sources), as text in a quick-copy format (sources wins when both are given): bibtex, biblatex, ris, csl-json, pandoc, latex or keys; for library sources also key-cite or key-cite-in-text, the citation Key pastes as a live citation ({v, items: [{sourceId}], mode} as JSON text).\n\nAction `library.bibliography.copy`.\n\nParameters:\n    format (string, required)\n    ids (array or null)\n    sources (array or null)"
         return self._run("library.bibliography.copy", params, kwargs)
 
     def bibliography_upsert(self, params: Optional[LibraryBibliographyUpsertParams] = None, /, **kwargs: Any) -> Any:
@@ -1808,6 +2148,10 @@ class LibraryActions(Namespace):
     def item_view(self, params: Optional[LibraryItemViewParams] = None, /, **kwargs: Any) -> Any:
         "Read an item's view\n\nRead an explicit item (any kind, or a database row as record with a row: anchor) for the item view: its resolved title, key facts with the items they name resolved, and its own links and backlinks.\n\nAction `library.item.view`.\n\nParameters:\n    item (object, required)"
         return self._run("library.item.view", params, kwargs)
+
+    def source_network(self, params: Optional[LibrarySourceNetworkParams] = None, /, **kwargs: Any) -> Any:
+        "Show the citation network\n\nThe citation network around library sources (seeds): the works they cite (backward: the references Key matched, else OpenAlex's list) and the works citing them (forward, from OpenAlex), stepping out depth times (1 or 2), kept to limit works (default 100, at most 500) ranked by how many of the others they link to. Nodes have the OpenAlex id, title, year, authors, DOI, venue, citation count, whether they are a seed, their depth, their links and the library source they are, if any; edges say which work cites which. unresolved lists seeds OpenAlex does not know and that have no matched references; dropped counts works left out by limit.\n\nAction `library.source.network`.\n\nParameters:\n    depth (integer or null)\n    direction (one of \"backward\", \"forward\", \"both\", null)\n    limit (integer or null)\n    seeds (array, required)"
+        return self._run("library.source.network", params, kwargs)
 
     def endnote_libraries(self, params: Optional[LibraryEndnoteLibrariesParams] = None, /, **kwargs: Any) -> Any:
         "Find EndNote libraries\n\nThe EndNote libraries found on this computer.\n\nAction `library.endnote.libraries`."
@@ -1933,9 +2277,21 @@ class LibraryActions(Namespace):
         "Get source\n\nRead a source by id, following merge aliases; null when absent.\n\nAction `library.source.get`.\n\nParameters:\n    id (string, required)"
         return self._run("library.source.get", params, kwargs)
 
+    def source_open_at(self, params: Optional[LibrarySourceOpenAtParams] = None, /, **kwargs: Any) -> Any:
+        "Find a cited place\n\nWhere a citation's locator (page, chapter, section, part, figure, table, paragraph) is in a source's file: a page through the PDF's page labels, a chapter or section through the outline or the headings found, a figure or table through its caption, a paragraph through the analysed paragraphs. What isn't found gives the start of the file and a note.\n\nAction `library.source.openAt`.\n\nParameters:\n    locator (object or null)\n    sourceId (string, required)"
+        return self._run("library.source.openAt", params, kwargs)
+
     def summary_get(self, params: Optional[LibrarySummaryGetParams] = None, /, **kwargs: Any) -> Any:
         "Library summary\n\nRead the existing source and note counts for one workspace.\n\nAction `library.summary.get`."
         return self._run("library.summary.get", params, kwargs)
+
+    def item_type_list(self, params: Optional[LibraryItemTypeListParams] = None, /, **kwargs: Any) -> Any:
+        "Item types\n\nRead the item types Key knows: id, label, whether the pickers offer it, CSL type, source kind, Zotero, BibTeX, RIS and EndNote names, and the fields the source page shows for each, in the workspace's order (`ordered` marks a type someone reordered).\n\nAction `library.itemType.list`."
+        return self._run("library.itemType.list", params, kwargs)
+
+    def item_type_fields_set(self, params: Optional[LibraryItemTypeFieldsSetParams] = None, /, **kwargs: Any) -> Any:
+        "Order an item type's fields\n\nSet the order of the fields the source page shows for one item type in this workspace. Keys listed come first, in that order, and a field from \"more fields\" listed here joins them; the type's other fields follow. null or an empty list restores Key's order.\n\nAction `library.itemType.fields.set` (writes).\n\nParameters:\n    fields (array or null, required): Field keys in order\n    itemType (string, required): An item type id from library.itemType.list"
+        return self._run("library.itemType.fields.set", params, kwargs)
 
     def source_selection(self, params: Optional[LibrarySourceSelectionParams] = None, /, **kwargs: Any) -> Any:
         "Describe source selection\n\nRead counts, shared values and duplicates for explicit source ids.\n\nAction `library.source.selection`.\n\nParameters:\n    ids (array, required)"
@@ -2285,6 +2641,14 @@ class LibraryActions(Namespace):
         "Set a document property\n\nSet one named workspace property value on the source or document an explicit source id or hash names. A key-store source saves it as a source edit; other values go to the semantic library.\n\nAction `library.property.setValue` (writes).\n\nParameters:\n    hash (string, required)\n    name (string, required)\n    value (any, required)"
         return self._run("library.property.setValue", params, kwargs)
 
+    def outline_get(self, params: Optional[LibraryOutlineGetParams] = None, /, **kwargs: Any) -> Any:
+        "Read a document's edited outline\n\nThe outline the person edited for the source an explicit id or content hash names: each heading's title, page (0-based), depth and place down the page. Null when it was never edited (readers then show the outline in the file).\n\nAction `library.outline.get`.\n\nParameters:\n    id (string, required)"
+        return self._run("library.outline.get", params, kwargs)
+
+    def outline_set(self, params: Optional[LibraryOutlineSetParams] = None, /, **kwargs: Any) -> Any:
+        "Edit a document's outline\n\nKeep an edited outline for the source an explicit id or content hash names, shown over the outline in its file; null goes back to the file's. Titles are tidied and must not be empty, and no heading is more than one level below the one before it. Answers the outline as kept.\n\nAction `library.outline.set` (writes).\n\nParameters:\n    entries (array or null, required)\n    id (string, required)"
+        return self._run("library.outline.set", params, kwargs)
+
     def media_get(self, params: Optional[LibraryMediaGetParams] = None, /, **kwargs: Any) -> Any:
         "Read a media source\n\nRead an explicit image or video source with its media state (size, captions, playback) and annotations.\n\nAction `library.media.get`.\n\nParameters:\n    id (string, required)"
         return self._run("library.media.get", params, kwargs)
@@ -2316,6 +2680,10 @@ class LibraryActions(Namespace):
     def media_import_file(self, params: Optional[LibraryMediaImportFileParams] = None, /, **kwargs: Any) -> Any:
         "Add a media file\n\nAdd an explicit local image or video file as a source, with an optional title, into an optional collection.\n\nAction `library.media.importFile` (writes).\n\nParameters:\n    collectionId (string or null)\n    path (string, required)\n    title (string or null)"
         return self._run("library.media.importFile", params, kwargs)
+
+    def source_split(self, params: Optional[LibrarySourceSplitParams] = None, /, **kwargs: Any) -> Any:
+        "Split into chapters\n\nBreak a book into chapter references: each chapter becomes a source of its own, paired with the book as a part, with the book's container, publisher, ISBN and editors and the book PDF's pages it covers. Without chapters, they are found in the book PDF's contents, else Crossref's book-chapter works with its ISBN; preview returns them without adding. One undo removes the chapters again.\n\nAction `library.source.split` (writes).\n\nParameters:\n    chapters (array)\n    from (one of \"auto\", \"pdf\", \"crossref\")\n    id (string, required)\n    preview (boolean)"
+        return self._run("library.source.split", params, kwargs)
 
     def reading_get(self, params: Optional[LibraryReadingGetParams] = None, /, **kwargs: Any) -> Any:
         "Read source reading state\n\nRead the existing reading state for an explicit source id or reader content hash.\n\nAction `library.reading.get`.\n\nParameters:\n    id (string, required)"
@@ -2404,6 +2772,10 @@ class LibraryActions(Namespace):
     def endnote_sync_all(self, params: Optional[LibraryEndnoteSyncAllParams] = None, /, **kwargs: Any) -> Any:
         "Sync every workspace with its EndNote library\n\nAsk each workspace that imported from EndNote to sync (each answers at once unless sync is on and the library's file changed). Run by the plugin's scheduled `sync` job every 30 seconds and when a window gets focus. Returns how many workspaces synced.\n\nAction `library.endnote.syncAll` (writes)."
         return self._run("library.endnote.syncAll", params, kwargs)
+
+    def find_all(self, params: Optional[LibraryFindAllParams] = None, /, **kwargs: Any) -> Any:
+        "Search all workspaces\n\nlibrary.find in every workspace at once: the same sections (titles and details, in the text, related by meaning) with each hit tagged with its workspaceId and workspaceName. Each workspace keeps its own order; the sections interleave them by rank, first's workspace leading, at most limit hits each. A workspace that fails or takes too long is left out and listed in workspaces with why. kind counts and all are summed.\n\nAction `library.find.all`.\n\nParameters:\n    counted (boolean or null)\n    filters (array or null)\n    kinds (array or null)\n    limit (integer or null)\n    phase (string or null)\n    show (array or null)\n    text (string or null)\n    titlesOnly (boolean or null)\n    first (string or null): The asking window's workspace: its results lead"
+        return self._run("library.find.all", params, kwargs)
 
     def zotero_plugin_sync_all(self, params: Optional[LibraryZoteroPluginSyncAllParams] = None, /, **kwargs: Any) -> Any:
         "Sync every Zotero workspace through Key Sync\n\nAsk each workspace set up to sync with Zotero to sync through the Key Sync plugin; the hosts pace it (steady while Zotero answers, backing off while it is not running). Run by the plugin's scheduled `sync` job and when a window gets focus. Returns how many workspaces synced and, as nextRunInMs, when to ask again.\n\nAction `library.zotero.pluginSyncAll` (writes)."
@@ -2552,6 +2924,22 @@ class LiteratureActions(Namespace):
     def recall_check(self, params: Optional[LiteratureRecallCheckParams] = None, /, **kwargs: Any) -> Any:
         "Check search recall\n\nWhich known works (by DOI or title) a run found, overall and per database.\n\nAction `literature.recall.check`.\n\nParameters:\n    runId (string, required)\n    seeds (array, required)"
         return self._run("literature.recall.check", params, kwargs)
+
+
+class MediaActions(Namespace):
+    """The `media.*` actions."""
+
+    def transcribe(self, params: Optional[MediaTranscribeParams] = None, /, **kwargs: Any) -> Any:
+        "Transcribe a video or audio source\n\nRecognises the speech in a video or audio source's file on this computer (NeMo-Speech.cpp; the engine and the model download on first use) and keeps it as the source's transcript, replacing any before. Takes minutes for long recordings.\n\nAction `media.transcribe` (writes).\n\nParameters:\n    language (string or null): A BCP 47 code (en, de-DE, ja-JP) or auto; Parakeet finds the language itself\n    model (string or null): parakeet-tdt-0.6b-v3-q8 (25 European languages, the default) or nemotron-3.5-asr-0.6b-q8 (40 languages)\n    source (string, required): The video or audio source"
+        return self._run("media.transcribe", params, kwargs)
+
+    def transcribe_models(self, params: Optional[MediaTranscribeModelsParams] = None, /, **kwargs: Any) -> Any:
+        "Transcription models\n\nThe speech engine and the models Transcribe can use, with the languages each covers, its licence and whether it is downloaded.\n\nAction `media.transcribe.models`."
+        return self._run("media.transcribe.models", params, kwargs)
+
+    def transcribe_cancel(self, params: Optional[MediaTranscribeCancelParams] = None, /, **kwargs: Any) -> Any:
+        "Stop a transcription\n\nStops the transcription running for a source; its transcript stays as it was.\n\nAction `media.transcribe.cancel` (writes).\n\nParameters:\n    source (string, required)"
+        return self._run("media.transcribe.cancel", params, kwargs)
 
 
 class MetadataActions(Namespace):
@@ -2801,6 +3189,10 @@ class OfficeActions(Namespace):
         "Bibliography\n\nPuts the bibliography's entries in the document: rewrites the one there, else inserts one (DOCX: at `anchor`, default the end; PPTX: on `slide`, default a new slide at the end titled `title`).\n\nAction `office.bibliography.insert` (writes).\n\nParameters:\n    anchor (string): DOCX: where a new one goes (heading:…, bookmark:…, start, end)\n    doc (integer, required): The open document (`document.open` / `document.new` answer it as `doc`)\n    entries (array, required): The bibliography's entries in the style's order, as key-cite formats them\n    hangingIndent (boolean): Default true\n    position (one of \"start\", \"end\"): DOCX: of the anchor's place (default end)\n    slide (integer or string): The slide: its 0-based index, or its anchor `slide:<key>` (document.outline)\n    title (string): PPTX: the new slide's title (default References)"
         return self._run("office.bibliography.insert", params, kwargs)
 
+    def citation_zotero_field(self, params: Optional[OfficeCitationZoteroFieldParams] = None, /, **kwargs: Any) -> Any:
+        "Zotero field for a citation\n\nWhat a citation of library works is in Zotero's own form, for an app Key does not edit: `code`, Word's field code (` ADDIN ZOTERO_ITEM CSL_CITATION {…} `), and `mark`, the name of a LibreOffice reference mark (`ZOTERO_ITEM CSL_CITATION {…} RND…`). Key's Word and LibreOffice add-ins insert them, so Zotero and Key (round-trip mode) both read the citation. `csl` carries the works as CSL-JSON; `text` is the citation as key-cite formatted it.\n\nAction `office.citation.zoteroField`.\n\nParameters:\n    csl (array, required): The cited works\n    items (array, required): The works it cites, with locators\n    noteIndex (integer): Footnote number; 0 or absent in the text\n    text (string, required): The citation as formatted"
+        return self._run("office.citation.zoteroField", params, kwargs)
+
     def citation_scan_text(self, params: Optional[OfficeCitationScanTextParams] = None, /, **kwargs: Any) -> Any:
         "Find plain-text citations\n\nFinds citations typed as plain text in a Word document — author-year \"(Doe & Roe, 2020; Poe et al., 2019a, p. 4)\" and \"Doe (2020)\", numeric \"[3, 5–7]\" against the document's reference list — and, given library works as CSL-JSON (`library`), the works each can mean. Text that already is a live citation is left out. Each found citation's `text` and `occurrence` are what citations.cite's `replace` takes to turn it into a Key citation. `names` are the authors to look up in the library.\n\nAction `office.citation.scanText`.\n\nParameters:\n    doc (integer, required): The open document (`document.open` / `document.new` answer it as `doc`)\n    library (array): Library works to match against"
         return self._run("office.citation.scanText", params, kwargs)
@@ -2832,6 +3224,18 @@ class OfficeActions(Namespace):
     def citation_scan(self, params: Optional[OfficeCitationScanParams] = None, /, **kwargs: Any) -> Any:
         "Scan for plain-text citations\n\nFinds citations typed as plain text in a Word document (author-year \"(Doe & Roe, 2020)\", \"Doe (2020)\", numeric \"[3]\" against its reference list) and matches them against the library: each with its status (matched, ambiguous, unmatched) and the works it can mean. citations.cite with `replace` turns one into a live Key citation.\n\nAction `office.citation.scan`.\n\nParameters:\n    doc (integer, required): The open document"
         return self._run("office.citation.scan", params, kwargs)
+
+    def addin_status(self, params: Optional[OfficeAddinStatusParams] = None, /, **kwargs: Any) -> Any:
+        "Key Cite add-in status\n\nWhether Key Cite, the add-in Key installs into Word or LibreOffice, is there: no-app, not-installed, outdated, pending (goes in when the app restarts), installed, disabled or incompatible; whether the app runs, the installed and bundled versions, and whether the local API it talks to is on.\n\nAction `office.addin.status`.\n\nParameters:\n    app (one of \"word\", \"libreoffice\", required): The app: word or libreoffice"
+        return self._run("office.addin.status", params, kwargs)
+
+    def addin_install(self, params: Optional[OfficeAddinInstallParams] = None, /, **kwargs: Any) -> Any:
+        "Install Key Cite\n\nInstalls (or updates) Key Cite in Word (its manifest in Word's add-in folder, pointing at the local API) or LibreOffice (LibreOffice's own unopkg, once LibreOffice has closed). Key Cite inserts citations as Zotero writes them, which Key builds (citations.zoteroField). The app picks it up when it next starts.\n\nAction `office.addin.install` (writes).\n\nParameters:\n    app (one of \"word\", \"libreoffice\", required): The app: word or libreoffice"
+        return self._run("office.addin.install", params, kwargs)
+
+    def addin_setup(self, params: Optional[OfficeAddinSetupParams] = None, /, **kwargs: Any) -> Any:
+        "Set up Key Cite\n\nOffers Key Cite for Word or LibreOffice in Key's sheets: what it does, Install or Update, then Restart the app (a normal quit, so it can ask to save) when it is open. Answers the status once the person is done.\n\nAction `office.addin.setup` (writes).\n\nParameters:\n    app (one of \"word\", \"libreoffice\", required): The app: word or libreoffice"
+        return self._run("office.addin.setup", params, kwargs)
 
 
 class OsActions(Namespace):
@@ -2886,12 +3290,60 @@ class OsActions(Namespace):
         return self._run("os.services.invoke", params, kwargs)
 
 
+class PdfActions(Namespace):
+    """The `pdf.*` actions."""
+
+    def ocr(self, params: Optional[PdfOcrParams] = None, /, **kwargs: Any) -> Any:
+        "Recognize the text of a PDF\n\nReads the text in a PDF source's page images on this computer (macOS Vision first, Tesseract where Vision is not there) and keeps it as the text of the pages that have none, so they can be selected, searched and highlighted; the source is indexed again. Takes a few seconds a page.\n\nAction `pdf.ocr` (writes).\n\nParameters:\n    engine (one of \"vision\", \"tesseract\", null): vision (macOS) or tesseract; by default the first ready one that reads the languages\n    languages (array or null): BCP 47 codes tried first (en, de, ru, uk, zh-Hans, zh-Hant, ja, ko, ar …); by default the engine finds the language itself\n    pages (array or null): Zero-based pages to read; by default every page without text of its own\n    source (string, required): The PDF source"
+        return self._run("pdf.ocr", params, kwargs)
+
+    def ocr_text(self, params: Optional[PdfOcrTextParams] = None, /, **kwargs: Any) -> Any:
+        "Recognized text of a PDF\n\nThe text recognised in a PDF's pages, page by page with each character's box (fractions of the page), as the reader reads page text.\n\nAction `pdf.ocr.text`.\n\nParameters:\n    hash (string or null): Or the PDF file's SHA-256\n    source (string or null): The PDF source"
+        return self._run("pdf.ocr.text", params, kwargs)
+
+    def ocr_cancel(self, params: Optional[PdfOcrCancelParams] = None, /, **kwargs: Any) -> Any:
+        "Stop recognizing text\n\nStops the text recognition running for a source; what it kept before stays.\n\nAction `pdf.ocr.cancel` (writes).\n\nParameters:\n    source (string, required)"
+        return self._run("pdf.ocr.cancel", params, kwargs)
+
+    def ocr_engines(self, params: Optional[PdfOcrEnginesParams] = None, /, **kwargs: Any) -> Any:
+        "Text recognition engines\n\nThe text recognition engines on this computer, whether each is ready, and the languages macOS Vision reads.\n\nAction `pdf.ocr.engines`."
+        return self._run("pdf.ocr.engines", params, kwargs)
+
+    def ocr_sweep(self, params: Optional[PdfOcrSweepParams] = None, /, **kwargs: Any) -> Any:
+        "Recognize the next scanned PDF\n\nReads the text of the newest PDF in the library whose analysis found none and that has not been tried, with macOS Vision. Run by the idle job.\n\nAction `pdf.ocr.sweep` (writes)."
+        return self._run("pdf.ocr.sweep", params, kwargs)
+
+    def read_aloud_start(self, params: Optional[PdfReadAloudStartParams] = None, /, **kwargs: Any) -> Any:
+        "Read aloud\n\nRead a reader's text aloud with the system's speech (or the user's own speech command), sentence by sentence, from an item and UTF-16 offset or from the top. items are reading mode's items (key-reflow); figures, tables, equations and algorithms are never read; skip leaves out headings, footnotes, line numbers, and citations with the reference list. Replaces any reading in progress.\n\nAction `pdf.readAloud.start`.\n\nParameters:\n    command (string or null)\n    from (object or null)\n    items (array, required)\n    rate (number or null)\n    reader (string, required)\n    skip (object)\n    voice (string or null)"
+        return self._run("pdf.readAloud.start", params, kwargs)
+
+    def read_aloud_control(self, params: Optional[PdfReadAloudControlParams] = None, /, **kwargs: Any) -> Any:
+        "Control reading aloud\n\nPause or carry on (playPause), move a sentence (next, previous), stop, or set the speed (rate, with rate 0.5 to 3, 1 = normal).\n\nAction `pdf.readAloud.control`.\n\nParameters:\n    action (one of \"playPause\", \"next\", \"previous\", \"stop\", \"rate\", required)\n    rate (number or null)"
+        return self._run("pdf.readAloud.control", params, kwargs)
+
+    def read_aloud_status(self, params: Optional[PdfReadAloudStatusParams] = None, /, **kwargs: Any) -> Any:
+        "Read aloud status\n\nThe reading's state, the sentence being read (its item and UTF-16 offsets) and the reader it belongs to.\n\nAction `pdf.readAloud.status`."
+        return self._run("pdf.readAloud.status", params, kwargs)
+
+    def read_aloud_voices(self, params: Optional[PdfReadAloudVoicesParams] = None, /, **kwargs: Any) -> Any:
+        "List speech voices\n\nThe system's voices Read Aloud can use (macOS say, espeak-ng, Windows speech).\n\nAction `pdf.readAloud.voices`."
+        return self._run("pdf.readAloud.voices", params, kwargs)
+
+    def export_annotated(self, params: Optional[PdfExportAnnotatedParams] = None, /, **kwargs: Any) -> Any:
+        "Export PDF with annotations\n\nSave a copy of each source's PDF with its annotations written in as standard PDF annotations that other PDF readers show: text highlights, underlines and strike-throughs on their lines, regions as rectangles and pen drawings as ink, in their palette colours, each with its comment as its note. The source's own PDF is not changed. path names the copy when one source is exported; otherwise copies go to the Downloads folder as \"<name> (annotated).pdf\". annotations limits it to those annotation ids. skipped counts annotations with nothing to draw.\n\nAction `pdf.export.annotated`.\n\nParameters:\n    annotations (array or null)\n    ids (array)\n    path (string or null)\n    sourceId (string or null)"
+        return self._run("pdf.export.annotated", params, kwargs)
+
+
 class PluginActions(Namespace):
     """The `plugin.*` actions."""
 
     def uninstall(self, params: Optional[PluginUninstallParams] = None, /, **kwargs: Any) -> Any:
         "Uninstall a plugin\n\nUninstall an explicit installed (third-party) plugin: the kernel turns it off with the plugins that need it, unloads it and forgets its package pin, settings, workspace grants, site grants, permissions and secrets. Its data in every workspace follows data: keep (dormant, still exported and synced, reattached on reinstall), exportThenDelete (a JSON file in the library's Plugin data folder, then deleted, undoably) or delete (undoable from history). Key's own plugins are switched off instead. Returns what was done.\n\nAction `plugin.uninstall` (writes).\n\nParameters:\n    data (one of \"keep\", \"exportThenDelete\", \"delete\", required)\n    plugin (string, required): The plugin id, for example org.key.feeds"
         return self._run("plugin.uninstall", params, kwargs)
+
+    def install(self, params: Optional[PluginInstallParams] = None, /, **kwargs: Any) -> Any:
+        "Install a plugin\n\nInstall a third-party plugin from the package folder the person chose (its manifest.json and built code): the kernel checks the manifest and the files, copies the package into Key and adds it turned off, so the person turns it on after reading what it asks for. With dryRun the package is only checked and its permissions, with their reasons, are returned. Only the person installs plugins, in Settings › Plugins; other callers are refused.\n\nAction `plugin.install` (writes).\n\nParameters:\n    dryRun (boolean or null): Check and list what it asks for, without installing\n    path (string, required): The absolute path of the plugin's package folder"
+        return self._run("plugin.install", params, kwargs)
 
     def data_declare(self, params: Optional[PluginDataDeclareParams] = None, /, **kwargs: Any) -> Any:
         "Declare plugin data\n\nRecord the plugin's data declaration (its manifest's data section: version, item fields, collections, indexes, queryable fields) and build its JSON-path indexes. The kernel calls it when the plugin is enabled; a dormant plugin's data is reattached. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.\n\nAction `plugin.data.declare` (writes).\n\nParameters:\n    data (object, required)\n    plugin (any): The plugin whose data this is: a client names it; a plugin leaves it out."
@@ -2980,6 +3432,42 @@ class PluginActions(Namespace):
     def data_sweep(self, params: Optional[PluginDataSweepParams] = None, /, **kwargs: Any) -> Any:
         "Sweep plugin data\n\nMaintenance: purge deleted plugins' data once their deletion can no longer be undone, and item data whose item is gone. Returns how many rows went.\n\nAction `plugin.data.sweep` (writes)."
         return self._run("plugin.data.sweep", params, kwargs)
+
+
+class ReadingActions(Namespace):
+    """The `reading.*` actions."""
+
+    def list_list(self, params: Optional[ReadingListListParams] = None, /, **kwargs: Any) -> Any:
+        "List reading lists\n\nThe workspace's reading lists, oldest first, each with its name and how many sources it shows (sources in the Trash are not counted).\n\nAction `reading.list.list`."
+        return self._run("reading.list.list", params, kwargs)
+
+    def list_get(self, params: Optional[ReadingListGetParams] = None, /, **kwargs: Any) -> Any:
+        "Read a reading list\n\nOne reading list with its sources in the list's order: title, creators, year, reading status, pages seen, page count, progress (pages seen over page count, 0 to 1), citations and date added. Sources in the Trash are left out; a merged source shows as the one it was merged into.\n\nAction `reading.list.get`.\n\nParameters:\n    id (string, required): The reading list's id"
+        return self._run("reading.list.get", params, kwargs)
+
+    def list_create(self, params: Optional[ReadingListCreateParams] = None, /, **kwargs: Any) -> Any:
+        "Create a reading list\n\nCreates a reading list with a name and, optionally, sources in order. One undoable step.\n\nAction `reading.list.create` (writes).\n\nParameters:\n    items (array): Source ids (or ids merged into them)\n    name (string, required): The list's name"
+        return self._run("reading.list.create", params, kwargs)
+
+    def list_rename(self, params: Optional[ReadingListRenameParams] = None, /, **kwargs: Any) -> Any:
+        "Rename a reading list\n\nRenames a reading list. One undoable step.\n\nAction `reading.list.rename` (writes).\n\nParameters:\n    id (string, required): The reading list's id\n    name (string, required): The list's name"
+        return self._run("reading.list.rename", params, kwargs)
+
+    def list_add(self, params: Optional[ReadingListAddParams] = None, /, **kwargs: Any) -> Any:
+        "Add sources to a reading list\n\nAdds sources at the end of a reading list; sources already on it keep their place. One undoable step. Answers how many were added and the list.\n\nAction `reading.list.add` (writes).\n\nParameters:\n    id (string, required): The reading list's id\n    items (array, required): Source ids (or ids merged into them)"
+        return self._run("reading.list.add", params, kwargs)
+
+    def list_remove(self, params: Optional[ReadingListRemoveParams] = None, /, **kwargs: Any) -> Any:
+        "Remove sources from a reading list\n\nTakes sources off a reading list (the sources stay in the library). One undoable step.\n\nAction `reading.list.remove` (writes).\n\nParameters:\n    id (string, required): The reading list's id\n    items (array, required): Source ids (or ids merged into them)"
+        return self._run("reading.list.remove", params, kwargs)
+
+    def list_reorder(self, params: Optional[ReadingListReorderParams] = None, /, **kwargs: Any) -> Any:
+        "Reorder a reading list\n\nPuts a reading list in a new order: items gives the sources in the order wanted (any left out keep their order after them), or preset sorts it once by date added, year, citations or metadata (first author, year, title). Presets sort newest or most cited first, metadata A to Z; descending turns that around. One undoable step.\n\nAction `reading.list.reorder` (writes).\n\nParameters:\n    descending (boolean or null)\n    id (string, required): The reading list's id\n    items (array): Source ids (or ids merged into them)\n    preset (one of \"added\", \"year\", \"citations\", \"metadata\")"
+        return self._run("reading.list.reorder", params, kwargs)
+
+    def list_delete(self, params: Optional[ReadingListDeleteParams] = None, /, **kwargs: Any) -> Any:
+        "Delete a reading list\n\nDeletes a reading list (its sources stay in the library). One undoable step: Undo brings the list back.\n\nAction `reading.list.delete` (writes).\n\nParameters:\n    id (string, required): The reading list's id"
+        return self._run("reading.list.delete", params, kwargs)
 
 
 class ReviewActions(Namespace):
@@ -3122,7 +3610,7 @@ class ReviewActions(Namespace):
         return self._run("review.output.render", params, kwargs)
 
     def output_insert(self, params: Optional[ReviewOutputInsertParams] = None, /, **kwargs: Any) -> Any:
-        "Insert an output\n\nRender an output for a document and record where it was placed, so refresh can replace it.\n\nAction `review.output.insert` (writes).\n\nParameters:\n    anchor (string or null)\n    output (object, required)\n    path (string or null): For the file target: the .tex or Markdown file. Insert finds the output's marked block there and replaces it, or adds it at the end, and writes a figure beside it.\n    reviewId (string, required)\n    target (string or null): docx, note, latex, googleDocs, generic, file (a .tex or Markdown file, with path) or wordDesktop"
+        "Insert an output\n\nRender an output for a document and record where it was placed, so refresh can replace it.\n\nAction `review.output.insert` (writes).\n\nParameters:\n    anchor (string or null)\n    output (object, required)\n    path (string or null): For the file target: the .tex or Markdown file. Insert finds the output's marked block there and replaces it, or adds it at the end, and writes a figure beside it.\n    reviewId (string, required)\n    target (string or null): docx, note, latex, googleDocs, generic, file (a .tex or Markdown file, with path), wordDesktop or libreOffice (Key Cite takes it from review.output.outbox)"
         return self._run("review.output.insert", params, kwargs)
 
     def output_refresh(self, params: Optional[ReviewOutputRefreshParams] = None, /, **kwargs: Any) -> Any:
@@ -3132,6 +3620,10 @@ class ReviewActions(Namespace):
     def output_snippet(self, params: Optional[ReviewOutputSnippetParams] = None, /, **kwargs: Any) -> Any:
         "Methods or results snippet\n\nA commonly worded methods or results paragraph filled from the review.\n\nAction `review.output.snippet`.\n\nParameters:\n    reviewId (string, required)\n    section (string, required)"
         return self._run("review.output.snippet", params, kwargs)
+
+    def output_outbox(self, params: Optional[ReviewOutputOutboxParams] = None, /, **kwargs: Any) -> Any:
+        "Outputs waiting for an add-in\n\nWhat was inserted for Key Cite in Word (wordDesktop) or LibreOffice (libreOffice) since a time, newest first, rendered again from the saved options, for the add-in to place.\n\nAction `review.output.outbox`.\n\nParameters:\n    after (integer or null): Only outputs inserted after this time (ms since 1970); the last day when left out\n    reviewId (string or null): One review; every review when left out\n    target (string, required): wordDesktop or libreOffice"
+        return self._run("review.output.outbox", params, kwargs)
 
     def summaries(self, params: Optional[ReviewSummariesParams] = None, /, **kwargs: Any) -> Any:
         "List reviews with counts\n\nList the workspace's reviews with their record and screening counts.\n\nAction `review.summaries`."
@@ -3730,6 +4222,46 @@ class ReviewActions(Namespace):
         return self._run("review.outbox.status", params, kwargs)
 
 
+class RulesActions(Namespace):
+    """The `rules.*` actions."""
+
+    def list(self, params: Optional[RulesListParams] = None, /, **kwargs: Any) -> Any:
+        "List metadata rules\n\nThe workspace's metadata rules in the order they run, enabled or not.\n\nAction `rules.list`."
+        return self._run("rules.list", params, kwargs)
+
+    def save(self, params: Optional[RulesSaveParams] = None, /, **kwargs: Any) -> Any:
+        "Save a metadata rule\n\nAdd a metadata rule (no id) or replace one. Enabled rules fix every source added to the library from then on: imports, the clipper, feeds, merges and metadata updates. Use rules.apply for the sources already there. Undoable.\n\nAction `rules.save` (writes).\n\nParameters:\n    rule (object, required): A metadata rule: where every filter in match matches, op set writes value, replace turns a field whose whole value is from (ignoring case) into to, regex replaces every match of pattern with replacement ($1 names a group)."
+        return self._run("rules.save", params, kwargs)
+
+    def delete(self, params: Optional[RulesDeleteParams] = None, /, **kwargs: Any) -> Any:
+        "Delete a metadata rule\n\nDelete a metadata rule by id; values it already wrote stay. Undoable.\n\nAction `rules.delete` (writes).\n\nParameters:\n    id (string, required)"
+        return self._run("rules.delete", params, kwargs)
+
+    def preview(self, params: Optional[RulesPreviewParams] = None, /, **kwargs: Any) -> Any:
+        "Preview a metadata rule\n\nWhat a rule (saved or not) would change in the library now: how many sources, and the first ones (limit, default 20) with their value before and after.\n\nAction `rules.preview`.\n\nParameters:\n    limit (integer or null)\n    rule (object, required): A metadata rule: where every filter in match matches, op set writes value, replace turns a field whose whole value is from (ignoring case) into to, regex replaces every match of pattern with replacement ($1 names a group)."
+        return self._run("rules.preview", params, kwargs)
+
+    def apply(self, params: Optional[RulesApplyParams] = None, /, **kwargs: Any) -> Any:
+        "Apply metadata rules\n\nRun the enabled rules (or only those ids) over the sources in the library as one undoable operation, after a pinned history checkpoint.\n\nAction `rules.apply` (writes).\n\nParameters:\n    ids (array or null)"
+        return self._run("rules.apply", params, kwargs)
+
+    def abbreviations_list(self, params: Optional[RulesAbbreviationsListParams] = None, /, **kwargs: Any) -> Any:
+        "List abbreviations\n\nThe workspace's journal and series abbreviations: the person's own (learned false) and those learned from the library.\n\nAction `rules.abbreviations.list`."
+        return self._run("rules.abbreviations.list", params, kwargs)
+
+    def abbreviations_save(self, params: Optional[RulesAbbreviationsSaveParams] = None, /, **kwargs: Any) -> Any:
+        "Save an abbreviation\n\nAdd or replace the short form of a journal or series name (case and punctuation ignored). It wins over a learned one, fills the short journal name of sources added later and is used when citations are formatted. Undoable.\n\nAction `rules.abbreviations.save` (writes).\n\nParameters:\n    full (string, required)\n    kind (one of \"journal\", \"series\", required)\n    short (string, required)"
+        return self._run("rules.abbreviations.save", params, kwargs)
+
+    def abbreviations_delete(self, params: Optional[RulesAbbreviationsDeleteParams] = None, /, **kwargs: Any) -> Any:
+        "Delete an abbreviation\n\nDelete an abbreviation by id. Undoable.\n\nAction `rules.abbreviations.delete` (writes).\n\nParameters:\n    id (string, required)"
+        return self._run("rules.abbreviations.delete", params, kwargs)
+
+    def abbreviations_learn(self, params: Optional[RulesAbbreviationsLearnParams] = None, /, **kwargs: Any) -> Any:
+        "Learn abbreviations\n\nLearn abbreviations from the library: each journal's most used short name, and each series' tex.shortseries line in Extra. The person's own entries stay. Answers the entries added or changed.\n\nAction `rules.abbreviations.learn` (writes)."
+        return self._run("rules.abbreviations.learn", params, kwargs)
+
+
 class SchedulerActions(Namespace):
     """The `scheduler.*` actions."""
 
@@ -3802,6 +4334,50 @@ class SearchActions(Namespace):
         return self._run("search.index.run", params, kwargs)
 
 
+class TabsActions(Namespace):
+    """The `tabs.*` actions."""
+
+    def bookmark_list(self, params: Optional[TabsBookmarkListParams] = None, /, **kwargs: Any) -> Any:
+        "List tab bookmarks\n\nThe workspace's tab bookmarks in their order. Each has its id, title, the tab it reopens (a TabRef) and when it was made.\n\nAction `tabs.bookmark.list`."
+        return self._run("tabs.bookmark.list", params, kwargs)
+
+    def bookmark_add(self, params: Optional[TabsBookmarkAddParams] = None, /, **kwargs: Any) -> Any:
+        "Bookmark a tab\n\nAdd a bookmark for a tab at the end of the list: a title (1 to 200 characters) and the tab's TabRef. A workspace keeps at most 500 bookmarks.\n\nAction `tabs.bookmark.add` (writes).\n\nParameters:\n    ref (object, required): A TabRef: enough to open the view again\n    title (string, required)"
+        return self._run("tabs.bookmark.add", params, kwargs)
+
+    def bookmark_rename(self, params: Optional[TabsBookmarkRenameParams] = None, /, **kwargs: Any) -> Any:
+        "Rename a tab bookmark\n\nGive a bookmark another title (1 to 200 characters). Answers the bookmark.\n\nAction `tabs.bookmark.rename` (writes).\n\nParameters:\n    id (string, required)\n    title (string, required)"
+        return self._run("tabs.bookmark.rename", params, kwargs)
+
+    def bookmark_remove(self, params: Optional[TabsBookmarkRemoveParams] = None, /, **kwargs: Any) -> Any:
+        "Remove a tab bookmark\n\nRemove a bookmark by id. Answers whether there was one to remove.\n\nAction `tabs.bookmark.remove` (writes).\n\nParameters:\n    id (string, required)"
+        return self._run("tabs.bookmark.remove", params, kwargs)
+
+    def bookmark_reorder(self, params: Optional[TabsBookmarkReorderParams] = None, /, **kwargs: Any) -> Any:
+        "Reorder tab bookmarks\n\nPut the bookmarks the id list names first, in that order; the others keep their order after them. Answers the bookmarks in the new order.\n\nAction `tabs.bookmark.reorder` (writes).\n\nParameters:\n    ids (array, required)"
+        return self._run("tabs.bookmark.reorder", params, kwargs)
+
+    def set_list(self, params: Optional[TabsSetListParams] = None, /, **kwargs: Any) -> Any:
+        "List saved tab sets\n\nThe workspace's saved tab sets, newest change first: each one's id, name, how many tabs it holds and when it was saved and changed, without the tabs themselves.\n\nAction `tabs.set.list`."
+        return self._run("tabs.set.list", params, kwargs)
+
+    def set_get(self, params: Optional[TabsSetGetParams] = None, /, **kwargs: Any) -> Any:
+        "Get a saved tab set\n\nOne saved tab set by id, with its tabs as the shell saved them.\n\nAction `tabs.set.get`.\n\nParameters:\n    id (string, required)"
+        return self._run("tabs.set.get", params, kwargs)
+
+    def set_save(self, params: Optional[TabsSetSaveParams] = None, /, **kwargs: Any) -> Any:
+        "Save a tab set\n\nSave the open tabs as a named set (a name of 1 to 200 characters). With an id, replace that set's name and tabs and keep when it was first saved. A workspace keeps at most 100 sets.\n\nAction `tabs.set.save` (writes).\n\nParameters:\n    id (string or null)\n    name (string, required)\n    tabs (object, required): The shell's saved tabs: its groups (at most six), the active group and tag groups"
+        return self._run("tabs.set.save", params, kwargs)
+
+    def set_rename(self, params: Optional[TabsSetRenameParams] = None, /, **kwargs: Any) -> Any:
+        "Rename a saved tab set\n\nGive a saved tab set another name (1 to 200 characters). Answers the set.\n\nAction `tabs.set.rename` (writes).\n\nParameters:\n    id (string, required)\n    name (string, required)"
+        return self._run("tabs.set.rename", params, kwargs)
+
+    def set_remove(self, params: Optional[TabsSetRemoveParams] = None, /, **kwargs: Any) -> Any:
+        "Remove a saved tab set\n\nRemove a saved tab set by id. Answers whether there was one to remove.\n\nAction `tabs.set.remove` (writes).\n\nParameters:\n    id (string, required)"
+        return self._run("tabs.set.remove", params, kwargs)
+
+
 class UiActions(Namespace):
     """The `ui.*` actions."""
 
@@ -3809,9 +4385,17 @@ class UiActions(Namespace):
         "Inspect UI context\n\nLists all live workspace windows, groups, tabs and panes. With windowId, also reads that shell's real DOM focus and registered view selections. Omitting windowId never infers the focused window.\n\nAction `ui.context`.\n\nParameters:\n    windowId (integer)"
         return self._run("ui.context", params, kwargs)
 
+    def menubar_get(self, params: Optional[UiMenubarGetParams] = None, /, **kwargs: Any) -> Any:
+        "Read the menu bar\n\nThe app's menu bar as it is now (for the focused window and the tab in front): each menu's entries in order with their labels, command ids, shortcuts and enabled and checked states, and nested menus. Plugins' menus (Library, Source, Annotate, Cite, Tools) are present while their plugin is on and has entries; Insert, Format and Table follow the editor in front.\n\nAction `ui.menubar.get`."
+        return self._run("ui.menubar.get", params, kwargs)
+
     def tab_open(self, params: Optional[UiTabOpenParams] = None, /, **kwargs: Any) -> Any:
         "Open a tab\n\nOpens a target in the named window, as the shell's own links do: library sections, a note (at a passage), canvas, record (by id or as a row, at a passage), file, terminal, web page, source page (read: its PDF reader with the page as its panel), entity or review. Content already open is focused where it is; otherwise it opens as a tab in groupId, in the focused group, or beside (split) or in place of (here) placement.fromViewId. groupId and placement exclude each other; a target in a named group cannot read. workspaceId may be omitted only for sources, meaning the window's own workspace. Returns the window, and with groupId the opened tab and view.\n\nAction `ui.tab.open` (writes).\n\nParameters:\n    windowId (integer, required)\n    target (any, required)\n    groupId (string)\n    placement (object)"
         return self._run("ui.tab.open", params, kwargs)
+
+    def tab_open_ref(self, params: Optional[UiTabOpenRefParams] = None, /, **kwargs: Any) -> Any:
+        "Open a tab recipe in its workspace\n\nOpens a TabRef (a tab's reopen recipe: a note, source, PDF, page, canvas, entity or plugin view) in the window that shows its workspace, bringing that window forward, or in a new window for the workspace when none shows it. A recipe of the named window's own workspace, or of none, opens in the named window. Content already open is focused where it is. Returns the named window.\n\nAction `ui.tab.openRef` (writes).\n\nParameters:\n    windowId (integer, required)\n    ref (any, required)"
+        return self._run("ui.tab.openRef", params, kwargs)
 
     def tab_activate(self, params: Optional[UiTabActivateParams] = None, /, **kwargs: Any) -> Any:
         "Activate a tab\n\nActivates a tab belonging to the named window. Never falls back to the focused tab.\n\nAction `ui.tab.activate` (writes).\n\nParameters:\n    windowId (integer, required)\n    tabId (string, required)"
@@ -3848,6 +4432,54 @@ class UiActions(Namespace):
     def group_equalize(self, params: Optional[UiGroupEqualizeParams] = None, /, **kwargs: Any) -> Any:
         "Equalize editor groups\n\nGives every group of the named window an equal share through the existing shell layout and persistence path.\n\nAction `ui.group.equalize` (writes).\n\nParameters:\n    windowId (integer, required)"
         return self._run("ui.group.equalize", params, kwargs)
+
+    def tab_group(self, params: Optional[UiTabGroupParams] = None, /, **kwargs: Any) -> Any:
+        "Group tabs\n\nS7: puts tabs of the named window in a tab group, a named, coloured set in the strip. With groupTag, into that group; with groupTag null, out of their group; without it, into a new group (name and color optional: the first unused colour). Pinned tabs stay out of tab groups. A group's tabs sit together in their editor group.\n\nAction `ui.tab.group` (writes).\n\nParameters:\n    windowId (integer, required)\n    tabIds (array, required)\n    groupTag (any)\n    name (string)\n    color (one of \"grey\", \"blue\", \"teal\", \"green\", \"yellow\", \"orange\", \"red\", \"pink\", \"purple\")"
+        return self._run("ui.tab.group", params, kwargs)
+
+    def tab_group_update(self, params: Optional[UiTabGroupUpdateParams] = None, /, **kwargs: Any) -> Any:
+        "Change a tab group\n\nS7: renames, recolours, folds (collapsed: only its name shows, and the active tab) or unfolds a tab group of the named window.\n\nAction `ui.tabGroup.update` (writes).\n\nParameters:\n    windowId (integer, required)\n    groupTag (string, required)\n    name (string)\n    color (one of \"grey\", \"blue\", \"teal\", \"green\", \"yellow\", \"orange\", \"red\", \"pink\", \"purple\")\n    collapsed (one of true, false)"
+        return self._run("ui.tabGroup.update", params, kwargs)
+
+    def tab_group_remove(self, params: Optional[UiTabGroupRemoveParams] = None, /, **kwargs: Any) -> Any:
+        "Ungroup or close a tab group\n\nS7: the tab group goes. Its tabs stay out of any group, or with closeTabs they close through their save and unsaved-change checks (stopping at the first the person keeps).\n\nAction `ui.tabGroup.remove` (writes).\n\nParameters:\n    windowId (integer, required)\n    groupTag (string, required)\n    closeTabs (one of true, false)"
+        return self._run("ui.tabGroup.remove", params, kwargs)
+
+    def tab_ref(self, params: Optional[UiTabRefParams] = None, /, **kwargs: Any) -> Any:
+        "Read a tab's recipe\n\nS7: the named tab's reopen recipe (TabRef: enough to open its view again, never its live content or drafts) and title, for bookmarks. Null when the tab cannot be reopened (Home).\n\nAction `ui.tab.ref`.\n\nParameters:\n    windowId (integer, required)\n    tabId (string, required)"
+        return self._run("ui.tab.ref", params, kwargs)
+
+    def tabs_saved(self, params: Optional[UiTabsSavedParams] = None, /, **kwargs: Any) -> Any:
+        "Read a window's tabs\n\nS7: the named window's tabs as it saves them (editor groups of TabRefs, pins, tab groups), for tab sets.\n\nAction `ui.tabs.saved`.\n\nParameters:\n    windowId (integer, required)"
+        return self._run("ui.tabs.saved", params, kwargs)
+
+    def tabs_restore(self, params: Optional[UiTabsRestoreParams] = None, /, **kwargs: Any) -> Any:
+        "Open a set of tabs\n\nS7: opens saved tabs (a tab set) in the named window after its own, skipping what can no longer be opened; tab groups come back under new ids.\n\nAction `ui.tabs.restore` (writes).\n\nParameters:\n    windowId (integer, required)\n    saved (object, required)"
+        return self._run("ui.tabs.restore", params, kwargs)
+
+    def pane_history_get(self, params: Optional[UiPaneHistoryGetParams] = None, /, **kwargs: Any) -> Any:
+        "Read pane history\n\nWhat Back and Forward would show in the named pane, nearest first: each place's title and kind (a library section, note, record, source, PDF, document, web page or plugin view). A browser tab lists its own pages first. Hidden panes may be read.\n\nAction `ui.pane.history.get`.\n\nParameters:\n    windowId (integer, required)\n    viewId (string, required)"
+        return self._run("ui.pane.history.get", params, kwargs)
+
+    def layout_get(self, params: Optional[UiLayoutGetParams] = None, /, **kwargs: Any) -> Any:
+        "Read the bars' layout\n\nWhat the named window's sidebar and bottom bar show, in order: each section or item (`<pluginId>/<id>`) and each pin (`pin:<target>`), with its title, whether it is hidden, and whether it is available now (a plugin turned off keeps its place). `own` says whether the window's workspace has its own layout rather than the one for all workspaces.\n\nAction `ui.layout.get`.\n\nParameters:\n    windowId (integer, required)"
+        return self._run("ui.layout.get", params, kwargs)
+
+    def layout_set(self, params: Optional[UiLayoutSetParams] = None, /, **kwargs: Any) -> Any:
+        "Arrange a bar\n\nSets the order and hidden entries of the sidebar or the bottom bar, as Customise Sidebar… and Customise Bottom Bar… do. scope app (the default while the workspace has no layout of its own) changes it for all workspaces; workspace gives the window's workspace its own; followApp drops the workspace's own so it follows all workspaces again. Entries left out of order keep their places after the listed ones.\n\nAction `ui.layout.set` (writes).\n\nParameters:\n    windowId (integer, required)\n    bar (one of \"sidebar\", \"bottomBar\", required)\n    order (array)\n    hidden (array)\n    scope (one of \"app\", \"workspace\", \"followApp\")"
+        return self._run("ui.layout.set", params, kwargs)
+
+    def quick_actions_list(self, params: Optional[UiQuickActionsListParams] = None, /, **kwargs: Any) -> Any:
+        "List what can be pinned\n\nEvery quick action a running plugin offers (target `<pluginId>/<id>`) and every command in the palette (target `command:<id>`), with its title and icon: what ui.pin.add pins to the sidebar or the bottom bar.\n\nAction `ui.quickActions.list`.\n\nParameters:\n    windowId (integer, required)"
+        return self._run("ui.quickActions.list", params, kwargs)
+
+    def pin_add(self, params: Optional[UiPinAddParams] = None, /, **kwargs: Any) -> Any:
+        "Pin to a bar\n\nPins a quick action or a palette command (a target from ui.quickActions.list) to the end of the sidebar or the bottom bar, where the window's workspace keeps its layout. A pin runs through the command registry, so the command's conditions and its plugin's permissions apply. At most 32 pins per bar.\n\nAction `ui.pin.add` (writes).\n\nParameters:\n    windowId (integer, required)\n    bar (one of \"sidebar\", \"bottomBar\", required)\n    target (string, required)"
+        return self._run("ui.pin.add", params, kwargs)
+
+    def pin_remove(self, params: Optional[UiPinRemoveParams] = None, /, **kwargs: Any) -> Any:
+        "Unpin from a bar\n\nRemoves a pin from the sidebar or the bottom bar, with its place and hidden mark.\n\nAction `ui.pin.remove` (writes).\n\nParameters:\n    windowId (integer, required)\n    bar (one of \"sidebar\", \"bottomBar\", required)\n    target (string, required)"
+        return self._run("ui.pin.remove", params, kwargs)
 
     def pane_navigate(self, params: Optional[UiPaneNavigateParams] = None, /, **kwargs: Any) -> Any:
         "Navigate pane history\n\nSteps back (-1) or forward (1) in a named visible pane. Retains the shell's dirty/no-entry guards and native web history. An entry already open elsewhere is focused there, as in the existing Back/Forward controls. Web navigation is requested, not awaited.\n\nAction `ui.pane.navigate` (writes).\n\nParameters:\n    windowId (integer, required)\n    viewId (string, required)\n    step (one of -1, 1, required)"
@@ -3928,6 +4560,10 @@ class UiActions(Namespace):
     def pane_saved(self, params: Optional[UiPaneSavedParams] = None, /, **kwargs: Any) -> Any:
         "Report a saved record\n\nA record pane reports that its record was saved: its tab reads the saved record and becomes clean.\n\nAction `ui.pane.saved` (writes).\n\nParameters:\n    windowId (integer, required)\n    viewId (string, required)\n    recordId (string, required)"
         return self._run("ui.pane.saved", params, kwargs)
+
+    def search_open(self, params: Optional[UiSearchOpenParams] = None, /, **kwargs: Any) -> Any:
+        "Search everything\n\nOpens the named window's search (Search Everything…), with `text` already typed in it when given: a selection looked up.\n\nAction `ui.search.open` (writes).\n\nParameters:\n    windowId (integer, required)\n    text (string, required)"
+        return self._run("ui.search.open", params, kwargs)
 
     def search_preview(self, params: Optional[UiSearchPreviewParams] = None, /, **kwargs: Any) -> Any:
         "Preview a search result\n\nOpens a search hit (and its neighbours from results, for stepping) in the preview beside the named search view.\n\nAction `ui.search.preview` (writes).\n\nParameters:\n    windowId (integer, required)\n    sourceViewId (string, required)\n    hit (any, required)\n    results (array)\n    query (string)\n    beside (one of true, false)\n    source (any)"
@@ -4152,6 +4788,12 @@ ACTIONS: Dict[str, bool] = {
     "history.redo": True,
     "history.list": True,
     "history.undoEntry": True,
+    "history.revert": True,
+    "history.rollback": True,
+    "history.pin": True,
+    "history.settings.get": True,
+    "history.settings.set": True,
+    "history.stats": True,
     "history.undoActor": True,
     "library.source.provenance": True,
     "workspace.uiState.get": True,
@@ -4176,7 +4818,6 @@ ACTIONS: Dict[str, bool] = {
     "fill.property.context": True,
     "fill.property.recipe.get": True,
     "fill.property.recipe.save": True,
-    "annotation.highlight.list": True,
     "library.document.list": True,
     "library.document.setProcessing": True,
     "library.document.delete": True,
@@ -4212,6 +4853,7 @@ ACTIONS: Dict[str, bool] = {
     "scheduler.resident.set": True,
     "scheduler.job.run": True,
     "plugin.uninstall": True,
+    "plugin.install": True,
     "plugin.data.declare": True,
     "plugin.data.field.get": True,
     "plugin.data.field.list": True,
@@ -4237,6 +4879,20 @@ ACTIONS: Dict[str, bool] = {
     "access.institution.list": True,
     "access.route.list": True,
     "access.platform.list": True,
+    "annotation.highlight.list": True,
+    "annotation.query": True,
+    "annotation.export": True,
+    "annotation.palette.list": True,
+    "annotation.palette.set": True,
+    "annotation.palette.remove": True,
+    "annotation.palette.reorder": True,
+    "annotation.recolor": True,
+    "annotation.reanchor": True,
+    "annotation.merge": True,
+    "annotation.move": True,
+    "automations.list": True,
+    "automations.save": True,
+    "automations.delete": True,
     "library.autoExport.targets": True,
     "library.autoExport.save": True,
     "library.autoExport.remove": True,
@@ -4302,6 +4958,20 @@ ACTIONS: Dict[str, bool] = {
     "database.removeAutoAdd": True,
     "database.sweep": True,
     "database.autoAdd.run": True,
+    "database.container.save": True,
+    "database.container.get": True,
+    "database.container.addTable": True,
+    "database.tasks.list": True,
+    "database.type.list": True,
+    "database.type.save": True,
+    "database.type.delete": True,
+    "database.typeView.save": True,
+    "database.typeView.window": True,
+    "database.typeView.setCell": True,
+    "database.template.list": True,
+    "database.template.save": True,
+    "database.template.delete": True,
+    "library.source.network": True,
     "library.endnote.libraries": True,
     "library.endnote.preview": True,
     "library.endnote.import": True,
@@ -4309,6 +4979,19 @@ ACTIONS: Dict[str, bool] = {
     "library.endnote.status": True,
     "library.endnote.progress": True,
     "library.endnote.sync": True,
+    "epub.book": True,
+    "epub.anchor": True,
+    "epub.resolve": True,
+    "epub.reflow.document": True,
+    "epub.reflow.locate": True,
+    "epub.reflow.project": True,
+    "epub.reflow.resource": True,
+    "epub.extract": True,
+    "epub.sweep": True,
+    "ereader.koreader.import": True,
+    "ereader.device.folder": True,
+    "ereader.device.setFolder": True,
+    "ereader.device.send": True,
     "feeds.subscription.list": True,
     "feeds.subscription.find": True,
     "feeds.subscribe": True,
@@ -4379,8 +5062,15 @@ ACTIONS: Dict[str, bool] = {
     "fill.cell.useAnswer": True,
     "fill.cell.keep": True,
     "fill.againIds": True,
+    "ideas.promote": True,
+    "ideas.attach": True,
+    "ideas.list": True,
+    "ideas.promoted": True,
     "library.source.get": True,
+    "library.source.openAt": True,
     "library.summary.get": True,
+    "library.itemType.list": True,
+    "library.itemType.fields.set": True,
     "library.source.selection": True,
     "library.source.trash": True,
     "library.source.delete": True,
@@ -4477,6 +5167,8 @@ ACTIONS: Dict[str, bool] = {
     "library.entries.save": True,
     "library.source.details": True,
     "library.property.setValue": True,
+    "library.outline.get": True,
+    "library.outline.set": True,
     "literature.options.set": True,
     "literature.connector.list": True,
     "literature.connector.status": True,
@@ -4530,14 +5222,33 @@ ACTIONS: Dict[str, bool] = {
     "metadata.lookups.run": True,
     "metadata.retraction.recheck": True,
     "metadata.icons.sweep": True,
+    "library.source.split": True,
     "note.list": True,
     "note.get": True,
     "note.save": True,
     "note.metadata": True,
     "note.delete": True,
+    "pdf.ocr": True,
+    "pdf.ocr.text": True,
+    "pdf.ocr.cancel": True,
+    "pdf.ocr.engines": True,
+    "pdf.ocr.sweep": True,
+    "pdf.readAloud.start": True,
+    "pdf.readAloud.control": True,
+    "pdf.readAloud.status": True,
+    "pdf.readAloud.voices": True,
+    "pdf.export.annotated": True,
     "library.reading.get": True,
     "library.reading.event": True,
     "library.reading.set": True,
+    "reading.list.list": True,
+    "reading.list.get": True,
+    "reading.list.create": True,
+    "reading.list.rename": True,
+    "reading.list.add": True,
+    "reading.list.remove": True,
+    "reading.list.reorder": True,
+    "reading.list.delete": True,
     "review.list": True,
     "review.create": True,
     "review.get": True,
@@ -4575,6 +5286,7 @@ ACTIONS: Dict[str, bool] = {
     "review.output.insert": True,
     "review.output.refresh": True,
     "review.output.snippet": True,
+    "review.output.outbox": True,
     "review.summaries": True,
     "review.import": True,
     "review.lookup": True,
@@ -4716,6 +5428,15 @@ ACTIONS: Dict[str, bool] = {
     "review.rob.plots": True,
     "review.grade.preview": True,
     "review.duplicates.unfold": True,
+    "rules.list": True,
+    "rules.save": True,
+    "rules.delete": True,
+    "rules.preview": True,
+    "rules.apply": True,
+    "rules.abbreviations.list": True,
+    "rules.abbreviations.save": True,
+    "rules.abbreviations.delete": True,
+    "rules.abbreviations.learn": True,
     "library.find": True,
     "search.index.status": True,
     "search.index.control": True,
@@ -4725,6 +5446,19 @@ ACTIONS: Dict[str, bool] = {
     "search.analysis.markdown": True,
     "search.analysis.rerun": True,
     "search.index.run": True,
+    "tabs.bookmark.list": True,
+    "tabs.bookmark.add": True,
+    "tabs.bookmark.rename": True,
+    "tabs.bookmark.remove": True,
+    "tabs.bookmark.reorder": True,
+    "tabs.set.list": True,
+    "tabs.set.get": True,
+    "tabs.set.save": True,
+    "tabs.set.rename": True,
+    "tabs.set.remove": True,
+    "media.transcribe": True,
+    "media.transcribe.models": True,
+    "media.transcribe.cancel": True,
     "library.zotero.preview": True,
     "library.zotero.items": True,
     "library.zotero.import": True,
@@ -4773,6 +5507,7 @@ ACTIONS: Dict[str, bool] = {
     "office.citation.data.get": False,
     "office.citation.data.set": False,
     "office.bibliography.insert": False,
+    "office.citation.zoteroField": False,
     "office.citation.scanText": False,
     "office.engine.commands": False,
     "office.engine.command": False,
@@ -4781,8 +5516,13 @@ ACTIONS: Dict[str, bool] = {
     "office.citation.refresh": True,
     "office.citation.cite": True,
     "office.citation.scan": True,
+    "office.addin.status": False,
+    "office.addin.install": False,
+    "office.addin.setup": False,
     "ui.context": False,
+    "ui.menubar.get": False,
     "ui.tab.open": True,
+    "ui.tab.openRef": False,
     "ui.tab.activate": False,
     "ui.tab.close": False,
     "ui.tab.move": False,
@@ -4792,6 +5532,18 @@ ACTIONS: Dict[str, bool] = {
     "ui.group.focus": False,
     "ui.group.resize": False,
     "ui.group.equalize": False,
+    "ui.tab.group": False,
+    "ui.tabGroup.update": False,
+    "ui.tabGroup.remove": False,
+    "ui.tab.ref": False,
+    "ui.tabs.saved": False,
+    "ui.tabs.restore": False,
+    "ui.pane.history.get": False,
+    "ui.layout.get": False,
+    "ui.layout.set": False,
+    "ui.quickActions.list": False,
+    "ui.pin.add": False,
+    "ui.pin.remove": False,
     "ui.pane.navigate": False,
     "ui.pane.focus": False,
     "ui.selection.set": False,
@@ -4812,6 +5564,7 @@ ACTIONS: Dict[str, bool] = {
     "ui.note.takeAppends": False,
     "ui.pane.state": False,
     "ui.pane.saved": False,
+    "ui.search.open": False,
     "ui.search.preview": False,
     "ui.reader.focus": True,
     "ui.command.run": False,
@@ -4914,6 +5667,8 @@ ACTIONS: Dict[str, bool] = {
     "api.clients.revoke": True,
     "api.clients.activity": True,
     "api.sessions.stop": True,
+    "automations.run": True,
+    "automations.tick": True,
     "library.bibFile.syncAll": False,
     "browserBridge.status": False,
     "browserBridge.pair": False,
@@ -4939,6 +5694,7 @@ ACTIONS: Dict[str, bool] = {
     "review.fulltext.findCancel": True,
     "review.outbox.put": True,
     "review.outbox.status": True,
+    "library.find.all": False,
     "web.providers": True,
     "web.search": True,
     "web.searchCancel": True,
@@ -4964,24 +5720,33 @@ NAMESPACES = {
     "ai": AiActions,
     "annotation": AnnotationActions,
     "api": ApiActions,
+    "automations": AutomationsActions,
     "browser_bridge": BrowserBridgeActions,
     "cli": CliActions,
     "database": DatabaseActions,
+    "epub": EpubActions,
+    "ereader": EreaderActions,
     "feeds": FeedsActions,
     "fill": FillActions,
     "history": HistoryActions,
+    "ideas": IdeasActions,
     "library": LibraryActions,
     "link": LinkActions,
     "literature": LiteratureActions,
+    "media": MediaActions,
     "metadata": MetadataActions,
     "models": ModelsActions,
     "note": NoteActions,
     "office": OfficeActions,
     "os": OsActions,
+    "pdf": PdfActions,
     "plugin": PluginActions,
+    "reading": ReadingActions,
     "review": ReviewActions,
+    "rules": RulesActions,
     "scheduler": SchedulerActions,
     "search": SearchActions,
+    "tabs": TabsActions,
     "ui": UiActions,
     "web": WebActions,
     "workspace": WorkspaceActions,

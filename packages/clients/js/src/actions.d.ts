@@ -6,10 +6,22 @@ export type HistoryUndoParams = Omit<{ workspaceId: string }, "workspaceId"> & {
 export type HistoryUndoResult = { entry: Record<string, unknown> | null; state: Record<string, unknown>; [key: string]: unknown };
 export type HistoryRedoParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type HistoryRedoResult = { entry: Record<string, unknown> | null; state: Record<string, unknown>; [key: string]: unknown };
-export type HistoryListParams = Omit<{ actor?: string | null; limit?: number | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type HistoryListParams = Omit<{ actor?: string | null; before?: number | null; limit?: number | null; sourceId?: string | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type HistoryListResult = Record<string, unknown>;
 export type HistoryUndoEntryParams = Omit<{ seq: number; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type HistoryUndoEntryResult = { entry: Record<string, unknown> | null; state: Record<string, unknown>; [key: string]: unknown };
+export type HistoryRevertParams = Omit<{ fields?: Array<string> | null; force?: boolean | null; seq: number; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type HistoryRevertResult = { conflicts: Array<unknown>; entry: Record<string, unknown> | null; state: Record<string, unknown>; [key: string]: unknown };
+export type HistoryRollbackParams = Omit<{ force?: boolean | null; seq: number; sourceId?: string | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type HistoryRollbackResult = { conflicts: Array<unknown>; entry: Record<string, unknown> | null; outside: Array<unknown>; state: Record<string, unknown>; undone: Array<unknown>; [key: string]: unknown };
+export type HistoryPinParams = Omit<{ pinned: boolean; seq: number; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type HistoryPinResult = boolean;
+export type HistorySettingsGetParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type HistorySettingsGetResult = { compactAfterDays: number; keepDays: number | null; maxBytes: number | null; [key: string]: unknown };
+export type HistorySettingsSetParams = Omit<{ compactAfterDays: number; keepDays: number | null; maxBytes: number | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type HistorySettingsSetResult = { compactAfterDays: number; keepDays: number | null; maxBytes: number | null; [key: string]: unknown };
+export type HistoryStatsParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type HistoryStatsResult = { bytes: number; entries: number; oldest: number | null; pinned: number; [key: string]: unknown };
 export type HistoryUndoActorParams = Omit<{ actor: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type HistoryUndoActorResult = { skipped: Array<unknown>; state: Record<string, unknown>; undone: Array<unknown>; [key: string]: unknown };
 export type LibrarySourceProvenanceParams = Omit<{ id: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
@@ -46,7 +58,7 @@ export type LibraryRecordSaveParams = Omit<{ body: string; expectedRevision?: nu
 export type LibraryRecordSaveResult = { body: string; documentHash: string | null; id: string; kind: string; properties: Record<string, unknown>; revision: number; title: string; updatedAt: number; [key: string]: unknown };
 export type WorkspaceSettingsGetParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type WorkspaceSettingsGetResult = { app: Record<string, unknown>; effective: Record<string, unknown>; own: Record<string, unknown>; [key: string]: unknown };
-export type WorkspaceSettingsUpdateParams = Omit<{ patch: { addFromSource?: unknown; battery?: unknown; citationLocale?: unknown; citationStyle?: unknown; findPdfOnAdd?: unknown; lookups?: unknown }; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type WorkspaceSettingsUpdateParams = Omit<{ patch: { addFromSource?: unknown; battery?: unknown; citationLocale?: unknown; citationStyle?: unknown; defaultCollectionId?: unknown; findPdfOnAdd?: unknown; lookups?: unknown }; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type WorkspaceSettingsUpdateResult = { app: Record<string, unknown>; effective: Record<string, unknown>; own: Record<string, unknown>; [key: string]: unknown };
 export type FillPropertyApplyParams = Omit<{ expectedValue: unknown; hash: string; name: string; provenance: unknown; value: string | number | boolean; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type FillPropertyApplyResult = null;
@@ -58,8 +70,6 @@ export type FillPropertyRecipeGetParams = Omit<{ name: string; workspaceId: stri
 export type FillPropertyRecipeGetResult = Record<string, unknown> | null;
 export type FillPropertyRecipeSaveParams = Omit<{ config: unknown; name: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type FillPropertyRecipeSaveResult = null;
-export type AnnotationHighlightListParams = Omit<{ hash: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
-export type AnnotationHighlightListResult = Array<Record<string, unknown>>;
 export type LibraryDocumentListParams = Omit<{ documentHashes?: Array<string> | null; filter?: Record<string, unknown> | null; limit?: number | null; offset?: number | null; projectId?: string | null; removed?: boolean | null; sort?: string | null; statuses?: Array<string> | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type LibraryDocumentListResult = { counts: Record<string, unknown>; documents: Array<unknown>; nextOffset: number | null; total: number; [key: string]: unknown };
 export type LibraryDocumentSetProcessingParams = Omit<{ action: string; hash: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
@@ -88,7 +98,7 @@ export type LibraryProjectFoldersLinkParams = Omit<{ path: string; projectId: st
 export type LibraryProjectFoldersLinkResult = Record<string, unknown>;
 export type LibraryProjectFoldersListParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type LibraryProjectFoldersListResult = Array<unknown>;
-export type LibraryProjectFoldersScanParams = Omit<{ id: string; maxEntries?: number | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type LibraryProjectFoldersScanParams = Omit<{ id: string; maxEntries?: number | null; mirrorFolders?: boolean | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type LibraryProjectFoldersScanResult = Record<string, unknown>;
 export type LibraryWorkspaceRegisterFileParams = Omit<{ editor: string; path: string; title: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type LibraryWorkspaceRegisterFileResult = Record<string, unknown>;
@@ -106,7 +116,7 @@ export type LibraryWebMetadataParams = Omit<{ html?: string | null; htmlPath?: s
 export type LibraryWebMetadataResult = Record<string, unknown>;
 export type LibraryWebApplyMetadataParams = Omit<{ fresh?: boolean | null; html?: string | null; htmlPath?: string | null; id: string; url: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type LibraryWebApplyMetadataResult = Record<string, unknown>;
-export type LibraryImportFilesParams = Omit<{ collectionId?: string | null; paths: Array<string>; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type LibraryImportFilesParams = Omit<{ collectionId?: string | null; mirrorFolders?: boolean | null; paths: Array<string>; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type LibraryImportFilesResult = Array<Record<string, unknown>>;
 export type LibrarySourceAttachFileParams = Omit<{ carryFrom?: string | null; id: string; keepPrevious?: boolean | null; path: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type LibrarySourceAttachFileResult = Record<string, unknown>;
@@ -130,6 +140,8 @@ export type SchedulerJobRunParams = Omit<{ job: string; workspaceId: string }, "
 export type SchedulerJobRunResult = { queued: boolean; [key: string]: unknown };
 export type PluginUninstallParams = Omit<{ data: "keep" | "exportThenDelete" | "delete"; plugin: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type PluginUninstallResult = { data: { action?: string; params?: Record<string, unknown>; [key: string]: unknown }; name: string; plugin: string; turnedOff: Array<string>; workspaces?: Array<{ error?: string; ok?: boolean; workspaceId?: string; [key: string]: unknown }>; [key: string]: unknown };
+export type PluginInstallParams = Omit<{ dryRun?: boolean | null; path: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type PluginInstallResult = { bytes?: number; consumes?: Array<string>; description?: string; files?: number; installed: boolean; name: string; permissions: Array<Record<string, unknown>>; plugin: string; provides?: Array<string>; publisher?: string; root?: string; runtime?: string; version: string; [key: string]: unknown };
 export type PluginDataDeclareParams = Omit<{ data: Record<string, unknown>; plugin?: string | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type PluginDataDeclareResult = { bytes: number; cacheRecords: number; fields: number; overQuota: boolean; plugin: string; quotaBytes?: number | null; records: number; state: "active" | "dormant" | "deleted"; version: number; [key: string]: unknown };
 export type PluginDataFieldGetParams = Omit<{ field: string; item: { id: string; kind: "source" | "note" | "canvas" | "file" | "row" }; plugin?: string | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
@@ -180,6 +192,34 @@ export type AccessRouteListParams = Omit<{ institution?: { domain?: string | nul
 export type AccessRouteListResult = { pace: { max: number; min: number; [key: string]: unknown }; pdf?: string | null; platform?: Record<string, unknown> | null; routes: Array<{ kind: "proxy" | "saml" | "direct"; label: string; url: string; [key: string]: unknown }>; target?: string | null; [key: string]: unknown };
 export type AccessPlatformListParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type AccessPlatformListResult = { pace: Record<string, unknown>; platforms: Array<{ id: string; name: string; [key: string]: unknown }>; signInEndpoints?: Array<unknown>; signInHosts?: Array<string>; [key: string]: unknown };
+export type AnnotationHighlightListParams = Omit<{ hash: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type AnnotationHighlightListResult = Array<Record<string, unknown>>;
+export type AnnotationQueryParams = Omit<{ colors?: Array<string>; ids?: Array<string>; kinds?: Array<"highlight" | "underline" | "strike" | "ink" | "region" | "bookmark">; limit?: number | null; offset?: number | null; sort?: "updated" | "source" | null; sources?: Array<string>; tags?: Array<string>; text?: string | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type AnnotationQueryResult = { items: Array<{ annotation: Record<string, unknown>; page?: number | null; sourceId: string; sourceTitle: string; [key: string]: unknown }>; total: number; [key: string]: unknown };
+export type AnnotationExportParams = Omit<{ colors?: Array<string>; ids?: Array<string>; kinds?: Array<"highlight" | "underline" | "strike" | "ink" | "region" | "bookmark">; locale?: string | null; sources?: Array<string>; style?: string | null; tags?: Array<string>; text?: string | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type AnnotationExportResult = { cited: boolean; count: number; html: string; markdown: string; text: string; [key: string]: unknown };
+export type AnnotationPaletteListParams = Omit<{ includeDeleted?: boolean | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type AnnotationPaletteListResult = Array<{ deleted?: boolean; hex?: string | null; id: string; meaning?: string | null; name: string; order: number; shortcut?: string | null; token?: string | null; [key: string]: unknown }>;
+export type AnnotationPaletteSetParams = Omit<{ entries: Array<{ hex?: string | null; id?: string | null; meaning?: string | null; name?: string; order?: number | null; shortcut?: string | null; token?: string | null }>; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type AnnotationPaletteSetResult = Array<{ deleted?: boolean; hex?: string | null; id: string; meaning?: string | null; name: string; order: number; shortcut?: string | null; token?: string | null; [key: string]: unknown }>;
+export type AnnotationPaletteRemoveParams = Omit<{ ids: Array<string>; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type AnnotationPaletteRemoveResult = Array<{ deleted?: boolean; hex?: string | null; id: string; meaning?: string | null; name: string; order: number; shortcut?: string | null; token?: string | null; [key: string]: unknown }>;
+export type AnnotationPaletteReorderParams = Omit<{ ids: Array<string>; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type AnnotationPaletteReorderResult = Array<{ deleted?: boolean; hex?: string | null; id: string; meaning?: string | null; name: string; order: number; shortcut?: string | null; token?: string | null; [key: string]: unknown }>;
+export type AnnotationRecolorParams = Omit<{ from?: string | null; ids?: Array<string>; sourceIds?: Array<string>; to: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type AnnotationRecolorResult = { changed: number; [key: string]: unknown };
+export type AnnotationReanchorParams = Omit<{ ids?: Array<string>; sourceId: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type AnnotationReanchorResult = { anchored: number; approximate: number; notFound: Array<string>; [key: string]: unknown };
+export type AnnotationMergeParams = Omit<{ ids: Array<string>; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type AnnotationMergeResult = { annotation: Record<string, unknown>; [key: string]: unknown };
+export type AnnotationMoveParams = Omit<{ copy?: boolean | null; ids: Array<string>; toSource: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type AnnotationMoveResult = { approximate: number; ids: Array<string>; notFound: Array<string>; [key: string]: unknown };
+export type AutomationsListParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type AutomationsListResult = Array<{ conditions?: Array<{ any?: Array<unknown>; field: string; key?: string | null; negate?: boolean; op?: string | null; value: string; valueType?: string | null; [key: string]: unknown }>; enabled?: boolean; id?: string; lastError?: string | null; lastRunAt?: number | null; name: string; nextAt?: number | null; runs?: number; steps: Array<{ action: string; params?: unknown; [key: string]: unknown }>; trigger: { columns?: Array<string>; cron?: string; database?: string; event?: string; everyMinutes?: number; fields?: Array<string>; kind: "event" | "row" | "schedule" | "cron"; kinds?: Array<string>; on?: Array<"created" | "updated" | "deleted">; [key: string]: unknown }; [key: string]: unknown }>;
+export type AutomationsSaveParams = Omit<{ automation: { conditions?: Array<{ any?: Array<unknown>; field: string; key?: string | null; negate?: boolean; op?: string | null; value: string; valueType?: string | null; [key: string]: unknown }>; enabled?: boolean; id?: string; lastError?: string | null; lastRunAt?: number | null; name: string; nextAt?: number | null; runs?: number; steps: Array<{ action: string; params?: unknown; [key: string]: unknown }>; trigger: { columns?: Array<string>; cron?: string; database?: string; event?: string; everyMinutes?: number; fields?: Array<string>; kind: "event" | "row" | "schedule" | "cron"; kinds?: Array<string>; on?: Array<"created" | "updated" | "deleted">; [key: string]: unknown }; [key: string]: unknown }; offsetMinutes?: number | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type AutomationsSaveResult = { conditions?: Array<{ any?: Array<unknown>; field: string; key?: string | null; negate?: boolean; op?: string | null; value: string; valueType?: string | null; [key: string]: unknown }>; enabled?: boolean; id?: string; lastError?: string | null; lastRunAt?: number | null; name: string; nextAt?: number | null; runs?: number; steps: Array<{ action: string; params?: unknown; [key: string]: unknown }>; trigger: { columns?: Array<string>; cron?: string; database?: string; event?: string; everyMinutes?: number; fields?: Array<string>; kind: "event" | "row" | "schedule" | "cron"; kinds?: Array<string>; on?: Array<"created" | "updated" | "deleted">; [key: string]: unknown }; [key: string]: unknown };
+export type AutomationsDeleteParams = Omit<{ id: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type AutomationsDeleteResult = { deleted: boolean; [key: string]: unknown };
 export type LibraryAutoExportTargetsParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type LibraryAutoExportTargetsResult = Array<Record<string, unknown>>;
 export type LibraryAutoExportSaveParams = Omit<{ target: Record<string, unknown>; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
@@ -294,7 +334,7 @@ export type DatabaseFormulaPreviewRowsParams = Omit<{ databaseId: string; formul
 export type DatabaseFormulaPreviewRowsResult = { rows: Array<unknown>; [key: string]: unknown };
 export type DatabaseRollupFieldsParams = Omit<{ databaseId: string; relation: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type DatabaseRollupFieldsResult = { fields: Array<unknown>; [key: string]: unknown };
-export type DatabaseApplyParams = Omit<{ baseRevision: number; databaseId: string; ops: Array<{ columnId: string; rowId: string; type: "setCell"; value: unknown } | { body?: string | null; cells?: Record<string, unknown> | null; parentId?: string | null; rank: string; rowId?: string | null; subject?: unknown | unknown; type: "addRow" } | { after?: string | null; parentId?: string | null; rowId: string; type: "setParent" } | { rowId: string; type: "indent" } | { rowId: string; type: "outdent" } | { rowId: string; type: "deleteRow" } | { rank: string; rowId: string; type: "moveRow" } | { columnId?: string | null; type: "setDoneColumn" } | { body: string; rowId: string; type: "setBody" } | { column: { config?: unknown; id: unknown; name: unknown; type: unknown; [key: string]: unknown }; index?: number | null; type: "addColumn" } | { column: { config?: unknown; id: unknown; name: unknown; type: unknown; [key: string]: unknown }; type: "updateColumn" } | { columnId: string; type: "deleteColumn" } | { columnIds: Array<unknown>; type: "reorderColumns" } | { type: "addView"; view: Record<string, unknown> } | { type: "updateView"; view: Record<string, unknown> } | { type: "deleteView"; viewId: string } | { columnId: string; refs: Array<unknown>; rowId: string; type: "setCellLinks" } | { columnId: string; refs: Array<unknown>; rowId: string; type: "addCellRefs" }>; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type DatabaseApplyParams = Omit<{ baseRevision: number; databaseId: string; ops: Array<{ columnId: string; rowId: string; type: "setCell"; value: unknown } | { body?: string | null; cells?: Record<string, unknown> | null; parentId?: string | null; rank: string; rowId?: string | null; subject?: unknown | unknown; type: "addRow" } | { after?: string | null; parentId?: string | null; rowId: string; type: "setParent" } | { rowId: string; type: "indent" } | { rowId: string; type: "outdent" } | { rowId: string; type: "deleteRow" } | { rank: string; rowId: string; type: "moveRow" } | { columnId?: string | null; type: "setDoneColumn" } | { columnId?: string | null; role: "done" | "due" | "assignee" | "status"; type: "setRole" } | { fields?: Record<string, unknown>; type: "adoptType"; typeId?: string | null } | { templateId?: string | null; type: "setAddTemplate" } | { body: string; rowId: string; type: "setBody" } | { column: { config?: unknown; id: unknown; name: unknown; type: unknown; [key: string]: unknown }; index?: number | null; type: "addColumn" } | { column: { config?: unknown; id: unknown; name: unknown; type: unknown; [key: string]: unknown }; type: "updateColumn" } | { columnId: string; type: "deleteColumn" } | { columnIds: Array<unknown>; type: "reorderColumns" } | { type: "addView"; view: Record<string, unknown> } | { type: "updateView"; view: Record<string, unknown> } | { type: "deleteView"; viewId: string } | { columnId: string; refs: Array<unknown>; rowId: string; type: "setCellLinks" } | { columnId: string; refs: Array<unknown>; rowId: string; type: "addCellRefs" }>; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type DatabaseApplyResult = { deletedRowIds: Array<string>; entry: Record<string, unknown> | null; revision: number; rows: Array<unknown>; [key: string]: unknown };
 export type LibraryItemViewParams = Omit<{ item: { anchor?: string | null; id: string; kind: string }; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type LibraryItemViewResult = { backlinks: Array<unknown>; facts: Array<Record<string, unknown>>; item: Record<string, unknown> | null; outgoing: Array<unknown>; resolvedRefs: Array<unknown>; [key: string]: unknown };
@@ -308,8 +348,36 @@ export type DatabaseRemoveAutoAddParams = Omit<{ databaseId: string; ruleId: str
 export type DatabaseRemoveAutoAddResult = boolean;
 export type DatabaseSweepParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type DatabaseSweepResult = null;
-export type DatabaseAutoAddRunParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type DatabaseAutoAddRunParams = Omit<{ databaseId?: string; ruleId?: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type DatabaseAutoAddRunResult = Array<string>;
+export type DatabaseContainerSaveParams = Omit<{ databases: Array<string>; expectedRevision?: number; id?: string; title: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type DatabaseContainerSaveResult = Record<string, unknown>;
+export type DatabaseContainerGetParams = Omit<{ id: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type DatabaseContainerGetResult = { container?: Record<string, unknown>; databases?: Array<Record<string, unknown>>; [key: string]: unknown };
+export type DatabaseContainerAddTableParams = Omit<{ id: string; title: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type DatabaseContainerAddTableResult = { container?: Record<string, unknown>; database?: Record<string, unknown>; [key: string]: unknown };
+export type DatabaseTasksListParams = Omit<{ assignee?: string; databaseId?: string; dueBy?: string; includeDone?: boolean; limit?: number; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type DatabaseTasksListResult = { databases?: Array<Record<string, unknown>>; tasks?: Array<Record<string, unknown>>; [key: string]: unknown };
+export type DatabaseTypeListParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type DatabaseTypeListResult = Array<Record<string, unknown>>;
+export type DatabaseTypeSaveParams = Omit<{ expectedRevision?: number; type: { fields: Array<{ config?: unknown; key: string; name: string; type: string }>; id?: string; name: string; revision?: number }; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type DatabaseTypeSaveResult = Record<string, unknown>;
+export type DatabaseTypeDeleteParams = Omit<{ id: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type DatabaseTypeDeleteResult = boolean;
+export type DatabaseTypeViewSaveParams = Omit<{ expectedRevision?: number; id?: string; title: string; typeId: string; view?: { collapsedRows?: Array<string> | null; filter?: Record<string, unknown> | null; group?: string | null; hiddenColumns?: Array<string> | null; nested?: boolean | null; search?: string | null; sorts?: Array<Record<string, unknown>> | null; utcOffsetMinutes?: number | null }; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type DatabaseTypeViewSaveResult = Record<string, unknown>;
+export type DatabaseTypeViewWindowParams = Omit<{ id: string; limit: number; offset: number; view?: { collapsedRows?: Array<string> | null; filter?: Record<string, unknown> | null; group?: string | null; hiddenColumns?: Array<string> | null; nested?: boolean | null; search?: string | null; sorts?: Array<Record<string, unknown>> | null; utcOffsetMinutes?: number | null }; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type DatabaseTypeViewWindowResult = { databaseTitles?: Record<string, unknown>; databases?: Record<string, unknown>; type?: Record<string, unknown>; view?: Record<string, unknown>; window?: Record<string, unknown>; [key: string]: unknown };
+export type DatabaseTypeViewSetCellParams = Omit<{ field: string; rowId: string; value: unknown; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type DatabaseTypeViewSetCellResult = Record<string, unknown>;
+export type DatabaseTemplateListParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type DatabaseTemplateListResult = Array<Record<string, unknown>>;
+export type DatabaseTemplateSaveParams = Omit<{ expectedRevision?: number; template: { database: string; id?: string; name: string; relation?: string; revision?: number; rows: Array<{ cells?: Record<string, unknown> }> }; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type DatabaseTemplateSaveResult = Record<string, unknown>;
+export type DatabaseTemplateDeleteParams = Omit<{ id: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type DatabaseTemplateDeleteResult = boolean;
+export type LibrarySourceNetworkParams = Omit<{ depth?: number | null; direction?: "backward" | "forward" | "both" | null; limit?: number | null; seeds: Array<string>; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type LibrarySourceNetworkResult = { dropped: number; edges: Array<{ from: string; to: string; [key: string]: unknown }>; nodes: Array<Record<string, unknown>>; unresolved: Array<string>; [key: string]: unknown };
 export type LibraryEndnoteLibrariesParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type LibraryEndnoteLibrariesResult = Record<string, unknown>;
 export type LibraryEndnotePreviewParams = Omit<{ path: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
@@ -324,11 +392,37 @@ export type LibraryEndnoteProgressParams = Omit<{ workspaceId: string }, "worksp
 export type LibraryEndnoteProgressResult = Record<string, unknown> | null;
 export type LibraryEndnoteSyncParams = Omit<{ force?: boolean | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type LibraryEndnoteSyncResult = Record<string, unknown>;
+export type EpubBookParams = Omit<{ id: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type EpubBookResult = Record<string, unknown>;
+export type EpubAnchorParams = Omit<{ end: number; id: string; start: number; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type EpubAnchorResult = Record<string, unknown>;
+export type EpubResolveParams = Omit<{ anchor?: Record<string, unknown> | null; cfi?: string | null; id: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type EpubResolveResult = Record<string, unknown>;
+export type EpubReflowDocumentParams = Omit<{ id: string; offset?: number | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type EpubReflowDocumentResult = Record<string, unknown>;
+export type EpubReflowLocateParams = Omit<{ end: number; id: string; item: number; part?: string | null; start: number; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type EpubReflowLocateResult = Record<string, unknown>;
+export type EpubReflowProjectParams = Omit<{ id: string; ranges: Array<Record<string, unknown>>; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type EpubReflowProjectResult = Record<string, unknown>;
+export type EpubReflowResourceParams = Omit<{ id: string; resource: number; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type EpubReflowResourceResult = Record<string, unknown>;
+export type EpubExtractParams = Omit<{ id: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type EpubExtractResult = Record<string, unknown>;
+export type EpubSweepParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type EpubSweepResult = Record<string, unknown>;
+export type EreaderKoreaderImportParams = Omit<{ path: string; sourceId?: string | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type EreaderKoreaderImportResult = Record<string, unknown>;
+export type EreaderDeviceFolderParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type EreaderDeviceFolderResult = Record<string, unknown>;
+export type EreaderDeviceSetFolderParams = Omit<{ folder: string | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type EreaderDeviceSetFolderResult = Record<string, unknown>;
+export type EreaderDeviceSendParams = Omit<{ sources: Array<string>; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type EreaderDeviceSendResult = Record<string, unknown>;
 export type FeedsSubscriptionListParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type FeedsSubscriptionListResult = Array<Record<string, unknown>>;
-export type FeedsSubscriptionFindParams = Omit<{ config?: Record<string, unknown> | null; kind: "rss" | "openalex" | "author" | "venue" | "topic" | "citing" | "pubmed"; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type FeedsSubscriptionFindParams = Omit<{ config?: Record<string, unknown> | null; kind: "rss" | "openalex" | "author" | "venue" | "topic" | "citing" | "related" | "pubmed"; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type FeedsSubscriptionFindResult = Record<string, unknown> | null;
-export type FeedsSubscribeParams = Omit<{ config?: Record<string, unknown> | null; intervalMinutes?: number | null; kind: "rss" | "openalex" | "author" | "venue" | "topic" | "citing" | "pubmed"; paused?: boolean | null; title?: string | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type FeedsSubscribeParams = Omit<{ config?: Record<string, unknown> | null; intervalMinutes?: number | null; kind: "rss" | "openalex" | "author" | "venue" | "topic" | "citing" | "related" | "pubmed"; paused?: boolean | null; title?: string | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type FeedsSubscribeResult = Record<string, unknown>;
 export type FeedsSubscriptionUpdateParams = Omit<{ config?: Record<string, unknown> | null; id: string; intervalMinutes?: number | null; paused?: boolean | null; title?: string | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type FeedsSubscriptionUpdateResult = Record<string, unknown>;
@@ -340,7 +434,7 @@ export type FeedsSuggestParams = Omit<{ query: string; workspaceId: string }, "w
 export type FeedsSuggestResult = Record<string, unknown>;
 export type FeedsFromLibraryParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type FeedsFromLibraryResult = Array<Record<string, unknown>>;
-export type FeedsPreviewParams = Omit<{ config?: Record<string, unknown> | null; kind: "rss" | "openalex" | "author" | "venue" | "topic" | "citing" | "pubmed"; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type FeedsPreviewParams = Omit<{ config?: Record<string, unknown> | null; kind: "rss" | "openalex" | "author" | "venue" | "topic" | "citing" | "related" | "pubmed"; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type FeedsPreviewResult = Record<string, unknown>;
 export type FeedsArxivCategoriesParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type FeedsArxivCategoriesResult = Array<Record<string, unknown>>;
@@ -464,10 +558,24 @@ export type FillCellKeepParams = Omit<{ id: string; property: string; workspaceI
 export type FillCellKeepResult = Record<string, unknown>;
 export type FillAgainIdsParams = Omit<{ ids?: Array<string> | null; includeEdited?: boolean | null; recipeId: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type FillAgainIdsResult = Array<string>;
+export type IdeasPromoteParams = Omit<{ annotationIds: Array<string>; title?: string | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type IdeasPromoteResult = { added: number; id: string; title: string; [key: string]: unknown };
+export type IdeasAttachParams = Omit<{ annotationIds: Array<string>; ideaId: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type IdeasAttachResult = { added: number; id: string; title: string; [key: string]: unknown };
+export type IdeasListParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type IdeasListResult = Array<{ highlights: number; id: string; sources: number; title: string; updatedAt: number; [key: string]: unknown }>;
+export type IdeasPromotedParams = Omit<{ sourceId: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type IdeasPromotedResult = Array<{ highlightId: string; ideaId: string; ideaTitle: string; [key: string]: unknown }>;
 export type LibrarySourceGetParams = Omit<{ id: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type LibrarySourceGetResult = { id: string; kind: string; [key: string]: unknown } | null;
+export type LibrarySourceOpenAtParams = Omit<{ locator?: { label?: string; value: string } | null; sourceId: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type LibrarySourceOpenAtResult = { found: boolean; heading?: string; note?: string; page?: number; top?: number; [key: string]: unknown };
 export type LibrarySummaryGetParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type LibrarySummaryGetResult = { notes: number; sources: number; [key: string]: unknown };
+export type LibraryItemTypeListParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type LibraryItemTypeListResult = { defaultFields: Array<{ key: string; kind?: "url" | "doi" | "number" | "long"; label: string; [key: string]: unknown }>; moreFields: Array<{ key: string; kind?: "url" | "doi" | "number" | "long"; label: string; [key: string]: unknown }>; types: Array<{ academic?: boolean; bibtex?: Array<string>; csl: string; endnote?: { read: Array<unknown>; write?: string; [key: string]: unknown }; fields: Array<{ key: unknown; kind?: unknown; label: unknown; [key: string]: unknown }>; id: string; kind: string; label: string; listed: boolean; ordered?: boolean; ris?: { read: Array<unknown>; write?: string; [key: string]: unknown }; zotero?: Array<string>; [key: string]: unknown }>; [key: string]: unknown };
+export type LibraryItemTypeFieldsSetParams = Omit<{ fields: Array<string> | null; itemType: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type LibraryItemTypeFieldsSetResult = { fields: Array<{ key: string; kind?: "url" | "doi" | "number" | "long"; label: string; [key: string]: unknown }>; [key: string]: unknown };
 export type LibrarySourceSelectionParams = Omit<{ ids: Array<string>; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type LibrarySourceSelectionResult = Record<string, unknown>;
 export type LibrarySourceTrashParams = Omit<{ ids: Array<string>; trashed?: boolean | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
@@ -660,6 +768,10 @@ export type LibrarySourceDetailsParams = Omit<{ hash: string; workspaceId: strin
 export type LibrarySourceDetailsResult = { collections: Array<string>; properties: Record<string, unknown>; tags: Array<string>; [key: string]: unknown };
 export type LibraryPropertySetValueParams = Omit<{ hash: string; name: string; value: unknown; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type LibraryPropertySetValueResult = null;
+export type LibraryOutlineGetParams = Omit<{ id: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type LibraryOutlineGetResult = Array<{ depth?: number | null; destinationY?: number | null; page: number; title: string }> | null;
+export type LibraryOutlineSetParams = Omit<{ entries: Array<{ depth?: number | null; destinationY?: number | null; page: number; title: string }> | null; id: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type LibraryOutlineSetResult = Array<{ depth?: number | null; destinationY?: number | null; page: number; title: string }> | null;
 export type LiteratureOptionsSetParams = Omit<{ connectorsDir?: string | null; keys?: Record<string, unknown> | null; mailto?: string | null; updateUrl?: string | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type LiteratureOptionsSetResult = boolean;
 export type LiteratureConnectorListParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
@@ -766,6 +878,8 @@ export type MetadataRetractionRecheckParams = Omit<{ workspaceId: string }, "wor
 export type MetadataRetractionRecheckResult = { nextRunInMs: number; [key: string]: unknown };
 export type MetadataIconsSweepParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type MetadataIconsSweepResult = { forgotten?: number; freedBytes?: number; nextRunInMs: number; removedFiles?: number; [key: string]: unknown };
+export type LibrarySourceSplitParams = Omit<{ chapters?: Array<{ creators?: Array<{ family?: unknown; given?: unknown; literal?: unknown; role?: unknown; [key: string]: unknown }>; doi?: string; pages?: string; pdfPages?: Array<number>; title: string }>; from?: "auto" | "pdf" | "crossref"; id: string; preview?: boolean; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type LibrarySourceSplitResult = { affected?: number; chapters: Array<{ creators?: Array<{ family?: unknown; given?: unknown; literal?: unknown; role?: unknown; [key: string]: unknown }>; doi?: string; pages?: string; pdfPages?: Array<number>; title: string }>; entry?: unknown; from: "pdf" | "crossref" | "given"; ids: Array<string>; skipped?: Array<string>; [key: string]: unknown };
 export type NoteListParams = Omit<{ sourceId?: string | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type NoteListResult = Array<{ body: string; createdAt: number; id: string; sourceId: string | null; title: string; updatedAt: number; [key: string]: unknown }>;
 export type NoteGetParams = Omit<{ id: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
@@ -776,12 +890,48 @@ export type NoteMetadataParams = Omit<{ id: string; patch: Record<string, unknow
 export type NoteMetadataResult = { body: string; createdAt: number; id: string; sourceId: string | null; title: string; updatedAt: number; [key: string]: unknown };
 export type NoteDeleteParams = Omit<{ id: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type NoteDeleteResult = null;
+export type PdfOcrParams = Omit<{ engine?: "vision" | "tesseract" | null; languages?: Array<string> | null; pages?: Array<number> | null; source: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type PdfOcrResult = Record<string, unknown>;
+export type PdfOcrTextParams = Omit<{ hash?: string | null; source?: string | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type PdfOcrTextResult = Record<string, unknown>;
+export type PdfOcrCancelParams = Omit<{ source: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type PdfOcrCancelResult = Record<string, unknown>;
+export type PdfOcrEnginesParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type PdfOcrEnginesResult = Record<string, unknown>;
+export type PdfOcrSweepParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type PdfOcrSweepResult = Record<string, unknown>;
+export type PdfReadAloudStartParams = Omit<{ command?: string | null; from?: { item: number; offset?: number; [key: string]: unknown } | null; items: Array<{ citations?: Array<Array<unknown>>; id: number; kind: string; text: string; [key: string]: unknown }>; rate?: number | null; reader: string; skip?: { citations?: boolean; footnotes?: boolean; headings?: boolean; lineNumbers?: boolean }; voice?: string | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type PdfReadAloudStartResult = { count: number; current: { end?: number; item?: number; start?: number; text?: string; [key: string]: unknown } | null; error: string | null; index: number; rate: number; reader: string | null; state: "stopped" | "playing" | "paused"; [key: string]: unknown };
+export type PdfReadAloudControlParams = Omit<{ action: "playPause" | "next" | "previous" | "stop" | "rate"; rate?: number | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type PdfReadAloudControlResult = { count: number; current: { end?: number; item?: number; start?: number; text?: string; [key: string]: unknown } | null; error: string | null; index: number; rate: number; reader: string | null; state: "stopped" | "playing" | "paused"; [key: string]: unknown };
+export type PdfReadAloudStatusParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type PdfReadAloudStatusResult = { count: number; current: { end?: number; item?: number; start?: number; text?: string; [key: string]: unknown } | null; error: string | null; index: number; rate: number; reader: string | null; state: "stopped" | "playing" | "paused"; [key: string]: unknown };
+export type PdfReadAloudVoicesParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type PdfReadAloudVoicesResult = { voices: Array<{ id: string; lang: string; name: string; [key: string]: unknown }>; [key: string]: unknown };
+export type PdfExportAnnotatedParams = Omit<{ annotations?: Array<string> | null; ids?: Array<string>; path?: string | null; sourceId?: string | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type PdfExportAnnotatedResult = { files: Array<{ path: string; skipped: number; sourceId: string; written: number; [key: string]: unknown }>; [key: string]: unknown };
 export type LibraryReadingGetParams = Omit<{ id: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type LibraryReadingGetResult = { finishedAt: number | null; manual: boolean; maxPage: number | null; openedAt: number | null; page: number | null; pageCount: number | null; pagesRead: number; readAt: number | null; status: "unread" | "reading" | "read"; [key: string]: unknown };
 export type LibraryReadingEventParams = Omit<{ id: string; kind?: string | null; page?: number | null; pageCount?: number | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type LibraryReadingEventResult = { finishedAt: number | null; manual: boolean; maxPage: number | null; openedAt: number | null; page: number | null; pageCount: number | null; pagesRead: number; readAt: number | null; status: "unread" | "reading" | "read"; [key: string]: unknown };
 export type LibraryReadingSetParams = Omit<{ ids: Array<string>; status?: "unread" | "reading" | "read" | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type LibraryReadingSetResult = { affected: number; entry: Record<string, unknown> | null; [key: string]: unknown };
+export type ReadingListListParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type ReadingListListResult = { lists: Array<{ count: number; id: string; name: string; [key: string]: unknown }>; [key: string]: unknown };
+export type ReadingListGetParams = Omit<{ id: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type ReadingListGetResult = { id: string; items: Array<{ addedAt: number; citations: number | null; creators: Array<unknown>; id: string; pageCount: number | null; pagesRead: number; progress: number | null; status: "unread" | "reading" | "read"; title: string; year: number | null; [key: string]: unknown }>; name: string; [key: string]: unknown };
+export type ReadingListCreateParams = Omit<{ items?: Array<string>; name: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type ReadingListCreateResult = { id: string; items: Array<{ addedAt: number; citations: number | null; creators: Array<unknown>; id: string; pageCount: number | null; pagesRead: number; progress: number | null; status: "unread" | "reading" | "read"; title: string; year: number | null; [key: string]: unknown }>; name: string; [key: string]: unknown };
+export type ReadingListRenameParams = Omit<{ id: string; name: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type ReadingListRenameResult = { id: string; items: Array<{ addedAt: number; citations: number | null; creators: Array<unknown>; id: string; pageCount: number | null; pagesRead: number; progress: number | null; status: "unread" | "reading" | "read"; title: string; year: number | null; [key: string]: unknown }>; name: string; [key: string]: unknown };
+export type ReadingListAddParams = Omit<{ id: string; items: Array<string>; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type ReadingListAddResult = { added: number; list: { id: string; items: Array<{ addedAt: number; citations: number | null; creators: Array<unknown>; id: string; pageCount: number | null; pagesRead: number; progress: number | null; status: "unread" | "reading" | "read"; title: string; year: number | null; [key: string]: unknown }>; name: string; [key: string]: unknown }; [key: string]: unknown };
+export type ReadingListRemoveParams = Omit<{ id: string; items: Array<string>; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type ReadingListRemoveResult = { list: { id: string; items: Array<{ addedAt: number; citations: number | null; creators: Array<unknown>; id: string; pageCount: number | null; pagesRead: number; progress: number | null; status: "unread" | "reading" | "read"; title: string; year: number | null; [key: string]: unknown }>; name: string; [key: string]: unknown }; removed: number; [key: string]: unknown };
+export type ReadingListReorderParams = Omit<{ descending?: boolean | null; id: string; items?: Array<string>; preset?: "added" | "year" | "citations" | "metadata"; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type ReadingListReorderResult = { id: string; items: Array<{ addedAt: number; citations: number | null; creators: Array<unknown>; id: string; pageCount: number | null; pagesRead: number; progress: number | null; status: "unread" | "reading" | "read"; title: string; year: number | null; [key: string]: unknown }>; name: string; [key: string]: unknown };
+export type ReadingListDeleteParams = Omit<{ id: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type ReadingListDeleteResult = { deleted: boolean; [key: string]: unknown };
 export type ReviewListParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type ReviewListResult = unknown;
 export type ReviewCreateParams = Omit<{ ownerName?: string | null; protocol?: Record<string, unknown> | null; team?: Array<unknown> | null; title: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
@@ -856,6 +1006,8 @@ export type ReviewOutputRefreshParams = Omit<{ document: string; reviewId: strin
 export type ReviewOutputRefreshResult = unknown;
 export type ReviewOutputSnippetParams = Omit<{ reviewId: string; section: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type ReviewOutputSnippetResult = unknown;
+export type ReviewOutputOutboxParams = Omit<{ after?: number | null; reviewId?: string | null; target: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type ReviewOutputOutboxResult = unknown;
 export type ReviewSummariesParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type ReviewSummariesResult = unknown;
 export type ReviewImportParams = Omit<{ path?: string; text?: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
@@ -1138,6 +1290,24 @@ export type ReviewGradePreviewParams = Omit<{ rating: unknown; reviewId: string;
 export type ReviewGradePreviewResult = unknown;
 export type ReviewDuplicatesUnfoldParams = Omit<{ person?: string; reviewId: string; rowId: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type ReviewDuplicatesUnfoldResult = unknown;
+export type RulesListParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type RulesListResult = Array<{ field: string; id: string; op: string; [key: string]: unknown }>;
+export type RulesSaveParams = Omit<{ rule: { enabled?: boolean; field: string; from?: string; id?: string; match?: Array<{ any?: Array<unknown>; field: string; key?: string | null; negate?: boolean; op?: string | null; value: string; valueType?: string | null; [key: string]: unknown }>; name?: string; op: "set" | "replace" | "regex"; order?: number; pattern?: string; replacement?: string; to?: string; value?: string; [key: string]: unknown }; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type RulesSaveResult = { field: string; id: string; op: string; [key: string]: unknown };
+export type RulesDeleteParams = Omit<{ id: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type RulesDeleteResult = boolean;
+export type RulesPreviewParams = Omit<{ limit?: number | null; rule: { enabled?: boolean; field: string; from?: string; id?: string; match?: Array<{ any?: Array<unknown>; field: string; key?: string | null; negate?: boolean; op?: string | null; value: string; valueType?: string | null; [key: string]: unknown }>; name?: string; op: "set" | "replace" | "regex"; order?: number; pattern?: string; replacement?: string; to?: string; value?: string; [key: string]: unknown }; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type RulesPreviewResult = { changes: Array<unknown>; count: number; [key: string]: unknown };
+export type RulesApplyParams = Omit<{ ids?: Array<string> | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type RulesApplyResult = { checkpoint: Record<string, unknown>; operation: Record<string, unknown>; [key: string]: unknown };
+export type RulesAbbreviationsListParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type RulesAbbreviationsListResult = Array<{ full: string; id: string; kind: "journal" | "series"; learned: boolean; short: string; [key: string]: unknown }>;
+export type RulesAbbreviationsSaveParams = Omit<{ full: string; kind: "journal" | "series"; short: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type RulesAbbreviationsSaveResult = { full: string; id: string; kind: "journal" | "series"; learned: boolean; short: string; [key: string]: unknown };
+export type RulesAbbreviationsDeleteParams = Omit<{ id: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type RulesAbbreviationsDeleteResult = boolean;
+export type RulesAbbreviationsLearnParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type RulesAbbreviationsLearnResult = Array<{ full: string; id: string; kind: "journal" | "series"; learned: boolean; short: string; [key: string]: unknown }>;
 export type LibraryFindParams = Omit<{ counted?: boolean | null; filters?: Array<Record<string, unknown>> | null; item?: Record<string, unknown> | null; kinds?: Array<string> | null; limit?: number | null; phase?: string | null; show?: Array<string> | null; text?: string | null; titlesOnly?: boolean | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type LibraryFindResult = { all?: number; counts?: Record<string, unknown>; meaning: Array<Record<string, unknown>>; pending: boolean; semantic: boolean; text: Array<Record<string, unknown>>; titles: Array<Record<string, unknown>>; [key: string]: unknown };
 export type SearchIndexStatusParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
@@ -1156,6 +1326,32 @@ export type SearchAnalysisRerunParams = Omit<{ id: string; workspaceId: string }
 export type SearchAnalysisRerunResult = boolean;
 export type SearchIndexRunParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type SearchIndexRunResult = null;
+export type TabsBookmarkListParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type TabsBookmarkListResult = Array<{ created: number; id: string; ref: Record<string, unknown>; title: string; [key: string]: unknown }>;
+export type TabsBookmarkAddParams = Omit<{ ref: { type: string; [key: string]: unknown }; title: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type TabsBookmarkAddResult = { created: number; id: string; ref: Record<string, unknown>; title: string; [key: string]: unknown };
+export type TabsBookmarkRenameParams = Omit<{ id: string; title: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type TabsBookmarkRenameResult = { created: number; id: string; ref: Record<string, unknown>; title: string; [key: string]: unknown };
+export type TabsBookmarkRemoveParams = Omit<{ id: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type TabsBookmarkRemoveResult = { removed: boolean; [key: string]: unknown };
+export type TabsBookmarkReorderParams = Omit<{ ids: Array<string>; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type TabsBookmarkReorderResult = Array<{ created: number; id: string; ref: Record<string, unknown>; title: string; [key: string]: unknown }>;
+export type TabsSetListParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type TabsSetListResult = Array<{ created: number; id: string; name: string; tabCount: number; updated: number; [key: string]: unknown }>;
+export type TabsSetGetParams = Omit<{ id: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type TabsSetGetResult = { created: number; id: string; name: string; tabs: Record<string, unknown>; updated: number; [key: string]: unknown };
+export type TabsSetSaveParams = Omit<{ id?: string | null; name: string; tabs: { active?: number; groups: Array<unknown>; tagGroups?: Array<unknown>; [key: string]: unknown }; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type TabsSetSaveResult = { created: number; id: string; name: string; tabs: Record<string, unknown>; updated: number; [key: string]: unknown };
+export type TabsSetRenameParams = Omit<{ id: string; name: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type TabsSetRenameResult = { created: number; id: string; name: string; tabs: Record<string, unknown>; updated: number; [key: string]: unknown };
+export type TabsSetRemoveParams = Omit<{ id: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type TabsSetRemoveResult = { removed: boolean; [key: string]: unknown };
+export type MediaTranscribeParams = Omit<{ language?: string | null; model?: string | null; source: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type MediaTranscribeResult = Record<string, unknown>;
+export type MediaTranscribeModelsParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type MediaTranscribeModelsResult = Record<string, unknown>;
+export type MediaTranscribeCancelParams = Omit<{ source: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type MediaTranscribeCancelResult = Record<string, unknown>;
 export type LibraryZoteroPreviewParams = Omit<{ annotations?: boolean | null; attachments?: boolean | null; collectionKeys?: Array<string> | null; collections?: Array<string> | null; dataDir?: string | null; itemKeys?: Array<string> | null; mirrorCollections?: boolean | null; notes?: boolean | null; unlinkOutsideScope?: boolean | null; workspaceId: string; writeBack?: boolean | null; writeBackAll?: boolean | null }, "workspaceId"> & { workspaceId?: string };
 export type LibraryZoteroPreviewResult = Record<string, unknown>;
 export type LibraryZoteroItemsParams = Omit<{ annotations?: boolean | null; attachments?: boolean | null; collectionKeys?: Array<string> | null; collections?: Array<string> | null; dataDir?: string | null; itemKeys?: Array<string> | null; mirrorCollections?: boolean | null; notes?: boolean | null; unlinkOutsideScope?: boolean | null; workspaceId: string; writeBack?: boolean | null; writeBackAll?: boolean | null }, "workspaceId"> & { workspaceId?: string };
@@ -1252,6 +1448,8 @@ export type OfficeCitationDataSetParams = { data: Record<string, unknown>; doc: 
 export type OfficeCitationDataSetResult = Record<string, unknown>;
 export type OfficeBibliographyInsertParams = { anchor?: string; doc: number; entries: Array<{ html?: string; id?: string; text: string }>; hangingIndent?: boolean; position?: "start" | "end"; slide?: number | string; title?: string };
 export type OfficeBibliographyInsertResult = { inserted: boolean };
+export type OfficeCitationZoteroFieldParams = { csl: Array<unknown>; items: Array<{ authorOnly?: boolean; id: string; label?: string; locator?: string; narrative?: boolean; prefix?: string; suffix?: string; suppressAuthor?: boolean }>; noteIndex?: number; text: string };
+export type OfficeCitationZoteroFieldResult = { code: string; mark: string };
 export type OfficeCitationScanTextParams = { doc: number; library?: Array<unknown> };
 export type OfficeCitationScanTextResult = { found: Array<{ anchor?: string; cites?: Array<{ authors?: unknown; entry?: unknown; etAl?: unknown; locator?: unknown; matches?: unknown; number?: unknown; year?: unknown; [key: string]: unknown }>; context?: string; narrative?: boolean; occurrence?: number; paragraph?: number; status?: string; style?: string; text?: string; [key: string]: unknown }>; names: Array<string>; references: Array<{ number?: number; text?: string; [key: string]: unknown }> };
 export type OfficeEngineCommandsParams = { doc?: number; filter?: string; kind?: "docx" | "pptx" };
@@ -1268,98 +1466,134 @@ export type OfficeCitationCiteParams = Omit<{ doc: number; workspaceId: string; 
 export type OfficeCitationCiteResult = { id?: string; href?: string; text?: string; updated?: number; bibliography?: string; [key: string]: unknown };
 export type OfficeCitationScanParams = Omit<{ doc: number; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type OfficeCitationScanResult = { found?: Array<Record<string, unknown>>; references?: Array<Record<string, unknown>>; works?: Record<string, unknown>; [key: string]: unknown };
+export type OfficeAddinStatusParams = { app: "word" | "libreoffice" };
+export type OfficeAddinStatusResult = { app: string; state: "no-app" | "not-installed" | "outdated" | "pending" | "installed" | "disabled" | "incompatible"; running?: boolean; installedVersion?: string | null; bundledVersion?: string | null; localApi?: { enabled?: boolean; port?: number; [key: string]: unknown }; [key: string]: unknown };
+export type OfficeAddinInstallParams = { app: "word" | "libreoffice" };
+export type OfficeAddinInstallResult = { app: string; state: "no-app" | "not-installed" | "outdated" | "pending" | "installed" | "disabled" | "incompatible"; running?: boolean; installedVersion?: string | null; bundledVersion?: string | null; localApi?: { enabled?: boolean; port?: number; [key: string]: unknown }; [key: string]: unknown };
+export type OfficeAddinSetupParams = { app: "word" | "libreoffice" };
+export type OfficeAddinSetupResult = { app: string; state: "no-app" | "not-installed" | "outdated" | "pending" | "installed" | "disabled" | "incompatible"; running?: boolean; installedVersion?: string | null; bundledVersion?: string | null; localApi?: { enabled?: boolean; port?: number; [key: string]: unknown }; [key: string]: unknown };
 export type UiContextParams = { windowId?: number };
-export type UiContextResult = { windows: Array<{ windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: unknown; tabIds: unknown; activeTabId: unknown; size?: unknown }>; tabs: Array<{ tabId: unknown; groupId: unknown; title: unknown; pinned?: unknown; views: unknown }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null }>; renderer?: { focus: { viewId: string | null; role: string | null; label: string | null }; views: Array<{ viewId: string; workspaceId: string; visible: true | false; selection: unknown | unknown; capabilities: Array<unknown> }> } };
+export type UiContextResult = { windows: Array<{ windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: unknown; tabIds: unknown; activeTabId: unknown; size?: unknown }>; tabs: Array<{ tabId: unknown; groupId: unknown; title: unknown; pinned?: unknown; groupTag?: unknown; views: unknown }>; tagGroups?: Array<{ id: unknown; name: unknown; color: unknown; collapsed?: unknown }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null }>; renderer?: { focus: { viewId: string | null; role: string | null; label: string | null }; views: Array<{ viewId: string; workspaceId: string; visible: true | false; selection: unknown | unknown; capabilities: Array<unknown> }> } };
+export type UiMenubarGetParams = Record<string, unknown>;
+export type UiMenubarGetResult = { menus: Array<{ label: string; id?: string; command?: string; role?: string; accelerator?: string; enabled: true | false; checked?: true | false; submenu?: Array<Record<string, unknown>> }> };
 export type UiTabOpenParams = Omit<{ windowId: number; workspaceId?: string; target: { section: "sources" | "records" | "highlights" | "search" | "inbox" | "databases"; projectId?: string | null } | { section: "note"; noteId: string; title?: string; reveal?: string } | { section: "canvas"; canvasId: string; title?: string } | { section: "record"; record: unknown; projectId?: string | null; reveal?: string } | { section: "file"; fileId: string; title?: string } | { section: "terminal"; folderId: string; dir?: string; title?: string } | { section: "webpage"; sourceId: string; title?: string } | { section: "source"; sourceId: string; title?: string; read?: true | false; pdf?: unknown } | { section: "person" | "venue" | "topic" | "tag"; entityId: string; title?: string } | { section: "review"; entityId: string; title?: string; recordId?: string; stage?: string; page?: number; quote?: string; markId?: string } | { section: "record"; recordId: string } | { section: "view"; view: string; key?: string; title?: string }; groupId?: string; placement?: { mode: "split" | "here"; fromViewId: string } }, "workspaceId"> & { workspaceId?: string };
-export type UiTabOpenResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null; opened?: { tabId: string; viewId: string } };
+export type UiTabOpenResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null; opened?: { tabId: string; viewId: string } };
+export type UiTabOpenRefParams = { windowId: number; ref: { type: "home" } | { type: "content"; section: "sources" | "records" | "record" | "note" | "source" | "webpage" | "canvas" | "search" | "inbox" | "databases" | "file" | "person" | "venue" | "topic" | "tag" | "review"; workspaceId?: string; projectId?: string; noteId?: string; canvasId?: string; fileId?: string; entityId?: string; sourceId?: string; recordId?: string; title: string } | { type: "pdf"; workspaceId: string; hash: string; title: string; viewState?: unknown } | { type: "office"; kind: string; path: string; workspaceId?: string } | { type: "web"; url: string; title: string; link?: { workspaceId: string; recordId: string } } | { type: "web-pdf"; url: string; hash: string; title: string } | { type: "view"; view: string; key?: string; title: string; workspaceId?: string } };
+export type UiTabOpenRefResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiTabActivateParams = { windowId: number; tabId: string };
-export type UiTabActivateResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiTabActivateResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiTabCloseParams = { windowId: number; tabId: string };
 export type UiTabCloseResult = { closed: true | false };
 export type UiTabMoveParams = { windowId: number; tabId: string; groupId: string; index?: number };
-export type UiTabMoveResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiTabMoveResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiTabSplitParams = { windowId: number; tabId?: string; groupId?: string; direction: "left" | "right" };
-export type UiTabSplitResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiTabSplitResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiTabReorderParams = { windowId: number; tabId: string; index: number };
-export type UiTabReorderResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiTabReorderResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiTabPinParams = { windowId: number; tabId: string; pinned: true | false };
-export type UiTabPinResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiTabPinResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiGroupFocusParams = { windowId: number; groupId: string; keyboard?: true | false };
-export type UiGroupFocusResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiGroupFocusResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiGroupResizeParams = { windowId: number; groupIds: Array<string>; sizes: Array<number>; done: true | false };
-export type UiGroupResizeResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiGroupResizeResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiGroupEqualizeParams = { windowId: number };
-export type UiGroupEqualizeResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiGroupEqualizeResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiTabGroupParams = { windowId: number; tabIds: Array<string>; groupTag?: string | null; name?: string; color?: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple" };
+export type UiTabGroupResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null; groupTag?: string | null };
+export type UiTabGroupUpdateParams = { windowId: number; groupTag: string; name?: string; color?: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false };
+export type UiTabGroupUpdateResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiTabGroupRemoveParams = { windowId: number; groupTag: string; closeTabs?: true | false };
+export type UiTabGroupRemoveResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiTabRefParams = { windowId: number; tabId: string };
+export type UiTabRefResult = { ref: { type: "home" } | { type: "content"; section: "sources" | "records" | "record" | "note" | "source" | "webpage" | "canvas" | "search" | "inbox" | "databases" | "file" | "person" | "venue" | "topic" | "tag" | "review"; workspaceId?: string; projectId?: string; noteId?: string; canvasId?: string; fileId?: string; entityId?: string; sourceId?: string; recordId?: string; title: string } | { type: "pdf"; workspaceId: string; hash: string; title: string; viewState?: unknown } | { type: "office"; kind: string; path: string; workspaceId?: string } | { type: "web"; url: string; title: string; link?: { workspaceId: unknown; recordId: unknown } } | { type: "web-pdf"; url: string; hash: string; title: string } | { type: "view"; view: string; key?: string; title: string; workspaceId?: string } | null; title: string };
+export type UiTabsSavedParams = { windowId: number };
+export type UiTabsSavedResult = { saved: { groups: Array<Record<string, unknown>>; active: number; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; [key: string]: unknown } };
+export type UiTabsRestoreParams = { windowId: number; saved: { groups: Array<Record<string, unknown>>; active: number; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; [key: string]: unknown } };
+export type UiTabsRestoreResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiPaneHistoryGetParams = { windowId: number; viewId: string };
+export type UiPaneHistoryGetResult = { back: Array<{ title: string; kind: string }>; forward: Array<{ title: string; kind: string }> };
+export type UiLayoutGetParams = { windowId: number };
+export type UiLayoutGetResult = { workspaceId: string | null; own: true | false; sidebar: { order: Array<string>; hidden: Array<string>; pins: Array<string>; entries: Array<{ id: string; title: string; kind: "entry" | "pin"; hidden: true | false; available: true | false }> }; bottomBar: { order: Array<string>; hidden: Array<string>; pins: Array<string>; entries: Array<{ id: string; title: string; kind: "entry" | "pin"; hidden: true | false; available: true | false }> } };
+export type UiLayoutSetParams = { windowId: number; bar: "sidebar" | "bottomBar"; order?: Array<string>; hidden?: Array<string>; scope?: "app" | "workspace" | "followApp" };
+export type UiLayoutSetResult = { workspaceId: string | null; own: true | false; sidebar: { order: Array<string>; hidden: Array<string>; pins: Array<string>; entries: Array<{ id: string; title: string; kind: "entry" | "pin"; hidden: true | false; available: true | false }> }; bottomBar: { order: Array<string>; hidden: Array<string>; pins: Array<string>; entries: Array<{ id: string; title: string; kind: "entry" | "pin"; hidden: true | false; available: true | false }> } };
+export type UiQuickActionsListParams = { windowId: number };
+export type UiQuickActionsListResult = { actions: Array<{ target: string; title: string; icon: string; command: string; plugin: string | null; kind: "quickAction" | "command" }> };
+export type UiPinAddParams = { windowId: number; bar: "sidebar" | "bottomBar"; target: string };
+export type UiPinAddResult = { workspaceId: string | null; own: true | false; sidebar: { order: Array<string>; hidden: Array<string>; pins: Array<string>; entries: Array<{ id: string; title: string; kind: "entry" | "pin"; hidden: true | false; available: true | false }> }; bottomBar: { order: Array<string>; hidden: Array<string>; pins: Array<string>; entries: Array<{ id: string; title: string; kind: "entry" | "pin"; hidden: true | false; available: true | false }> } };
+export type UiPinRemoveParams = { windowId: number; bar: "sidebar" | "bottomBar"; target: string };
+export type UiPinRemoveResult = { workspaceId: string | null; own: true | false; sidebar: { order: Array<string>; hidden: Array<string>; pins: Array<string>; entries: Array<{ id: string; title: string; kind: "entry" | "pin"; hidden: true | false; available: true | false }> }; bottomBar: { order: Array<string>; hidden: Array<string>; pins: Array<string>; entries: Array<{ id: string; title: string; kind: "entry" | "pin"; hidden: true | false; available: true | false }> } };
 export type UiPaneNavigateParams = { windowId: number; viewId: string; step: -1 | 1 };
-export type UiPaneNavigateResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiPaneNavigateResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiPaneFocusParams = { windowId: number; viewId: string };
-export type UiPaneFocusResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiPaneFocusResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiSelectionSetParams = { windowId: number; viewId: string; ids: Array<string> };
 export type UiSelectionSetResult = { kind: string; ids: Array<string> };
 export type UiRevealParams = { windowId: number; viewId: string; anchor: { kind: "pdf"; page: number; top?: number; annotationId?: string; text?: string } | { kind: "text"; text: string } | { kind: "heading"; anchor: string } };
 export type UiRevealResult = { queued: true } | { found: true | false };
 export type UiPaneSetTitleParams = { windowId: number; viewId: string; title: string; icon?: string; key?: string };
-export type UiPaneSetTitleResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiPaneSetTitleResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiSidebarSetWidthParams = { windowId: number; width: number | null };
-export type UiSidebarSetWidthResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiSidebarSetWidthResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiInspectorSetWidthParams = { windowId: number; width: number };
-export type UiInspectorSetWidthResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiInspectorSetWidthResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiContentSetFrameParams = { windowId: number; x: number; y: number; width: number; height: number; strip: number; inset: number; radius: number; titleBar?: number };
-export type UiContentSetFrameResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiContentSetFrameResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiOverlayOpenParams = { windowId: number; overlayId: string };
 export type UiOverlayOpenResult = { frames: Array<unknown> };
 export type UiOverlayCloseParams = { windowId: number; overlayId: string };
-export type UiOverlayCloseResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiOverlayCloseResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiWindowFocusParams = { windowId: number; target: "shell" | "content" };
-export type UiWindowFocusResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiWindowFocusResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiPaneShowParams = { windowId: number; viewId: string };
-export type UiPaneShowResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiPaneShowResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiWorkspaceSwitchParams = Omit<{ windowId: number; workspaceId: string; newWindow?: true | false }, "workspaceId"> & { workspaceId?: string };
-export type UiWorkspaceSwitchResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiWorkspaceSwitchResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiCaptureOpenParams = { windowId: number };
-export type UiCaptureOpenResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiCaptureOpenResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiTabSwitcherParams = { windowId: number; op: "open" | "pick" | "select" | "close-tab" | "cancel"; tabId?: string; index?: number };
-export type UiTabSwitcherResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiTabSwitcherResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiHomeOpenParams = { windowId: number };
-export type UiHomeOpenResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiHomeOpenResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiRecordOpenFileParams = Omit<{ windowId: number; workspaceId?: string; recordId: string }, "workspaceId"> & { workspaceId?: string };
-export type UiRecordOpenFileResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiRecordOpenFileResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiNoteTakeAppendsParams = { windowId: number; sourceId: string };
 export type UiNoteTakeAppendsResult = { appends: Array<{ text: string; page: number; color?: string }> };
 export type UiPaneStateParams = { windowId: number; viewId: string; dirty?: true | false; title?: string; docId?: number | null; recordId?: string | null };
-export type UiPaneStateResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiPaneStateResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiPaneSavedParams = { windowId: number; viewId: string; recordId: string };
-export type UiPaneSavedResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiPaneSavedResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiSearchOpenParams = { windowId: number; text: string };
+export type UiSearchOpenResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiSearchPreviewParams = { windowId: number; sourceViewId: string; hit: unknown; results?: Array<unknown>; query?: string; beside?: true | false; source?: unknown };
-export type UiSearchPreviewResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiSearchPreviewResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiReaderFocusParams = Omit<{ windowId: number; workspaceId: string; documentHash: string; page?: number; top?: number; annotationId?: string; text?: string }, "workspaceId"> & { workspaceId?: string };
-export type UiReaderFocusResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiReaderFocusResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiCommandRunParams = { windowId: number; viewId: string; commandId: string };
-export type UiCommandRunResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiCommandRunResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiZoteroPluginParams = { windowId: number; op?: "wake" | "status" | "install" | "restart" | "open" };
 export type UiZoteroPluginResult = { plugin: { file: string | null; install?: unknown; error?: string } | null };
 export type UiPanelTabParams = { windowId: number; viewId: string; tab: string };
-export type UiPanelTabResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiPanelTabResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiPanelPopOutParams = { windowId: number; viewId: string };
-export type UiPanelPopOutResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiPanelPopOutResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiPanelCloseParams = { windowId: number; viewId: string };
-export type UiPanelCloseResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiPanelCloseResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiPanelResizeParams = { windowId: number; viewId: string; ratio: number; done?: true | false };
-export type UiPanelResizeResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiPanelResizeResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiWebPanelParams = { windowId: number; viewId: string; tab: string };
 export type UiWebPanelResult = { panel: string | false };
 export type UiWebPageParams = { windowId: number; viewId: string; op: string; url?: string };
-export type UiWebPageResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiWebPageResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiWebFindPdfParams = { windowId: number; viewId: string; op: string; url?: string; x?: number; y?: number };
-export type UiWebFindPdfResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiWebFindPdfResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiPaneSplitParams = { windowId: number; viewId: string; edge?: "left" | "right" };
-export type UiPaneSplitResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiPaneSplitResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiPaneCloseParams = { windowId: number; viewId: string };
-export type UiPaneCloseResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiPaneCloseResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiDocumentOpenParams = Omit<{ windowId: number; workspaceId?: string; path?: string; template?: string; title?: string; recovered?: string; hostDoc?: number; format?: "pptx"; anchor?: string; text?: string; placement?: { mode: "split" | "here"; fromViewId: string } }, "workspaceId"> & { workspaceId?: string };
-export type UiDocumentOpenResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiDocumentOpenResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiDocumentChooseParams = { windowId: number };
-export type UiDocumentChooseResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiDocumentChooseResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiDocumentSaveParams = { windowId: number; viewId: string; saveAs?: true | false };
 export type UiDocumentSaveResult = { saved: true | false; path?: unknown };
 export type UiDocumentAutosaveParams = { windowId: number; viewId: string; force?: true | false };
@@ -1369,17 +1603,17 @@ export type UiDocumentRecoveryResult = { copies: Array<unknown>; restored?: true
 export type UiDocumentPrintParams = { windowId: number; viewId: string; pages?: string; range?: string; layout?: "slides" | "notes" | "handouts"; perPage?: number };
 export type UiDocumentPrintResult = { printed: true | false };
 export type UiDocumentExportParams = { windowId: number; viewId: string; format?: string; x?: number; y?: number };
-export type UiDocumentExportResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiDocumentExportResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiSlideShowStartParams = { windowId: number; viewId: string; from?: number; rehearse?: true | false; presenter?: true | false };
-export type UiSlideShowStartResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiSlideShowStartResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiProjectLinkFolderParams = Omit<{ windowId: number; workspaceId: string; projectId: string }, "workspaceId"> & { workspaceId?: string };
-export type UiProjectLinkFolderResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiProjectLinkFolderResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiWorkspaceAddFilesParams = Omit<{ windowId: number; workspaceId?: string; paths: Array<string>; folderId?: string; dir?: string; tracked?: "ask" | "copy" | "keep"; open?: true | false }, "workspaceId"> & { workspaceId?: string };
 export type UiWorkspaceAddFilesResult = { ask?: Array<unknown>; added?: Array<unknown>; unsupported?: Array<string>; failed?: Array<unknown>; folder?: unknown };
 export type UiClipboardReadFilesParams = { windowId: number };
 export type UiClipboardReadFilesResult = { files: Array<string>; text: string };
 export type UiClipboardWriteFilesParams = { windowId: number; paths?: Array<string>; files?: Array<{ workspaceId: string; itemId: string; file?: string }> };
-export type UiClipboardWriteFilesResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type UiClipboardWriteFilesResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type UiFileRenameParams = Omit<{ windowId: number; workspaceId?: string; path: string; name: string }, "workspaceId"> & { workspaceId?: string };
 export type UiFileRenameResult = { path: string };
 export type UiFileDuplicateParams = Omit<{ windowId: number; workspaceId?: string; paths: Array<string> }, "workspaceId"> & { workspaceId?: string };
@@ -1401,21 +1635,21 @@ export type OsDialogOpenResult = { paths: Array<string> };
 export type OsDialogSaveParams = { windowId: number; title?: string; defaultPath?: string; kinds?: Array<{ name?: string; extensions: Array<string> }> };
 export type OsDialogSaveResult = { path: string | null };
 export type OsFileOpenParams = { windowId: number; path?: string; file?: { workspaceId: string; itemId: string; file?: string } };
-export type OsFileOpenResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type OsFileOpenResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type OsFileRevealParams = { windowId: number; path?: string; file?: { workspaceId: string; itemId: string; file?: string } };
-export type OsFileRevealResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type OsFileRevealResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type OsFileOpenWithParams = { windowId: number; path?: string; file?: { workspaceId: string; itemId: string; file?: string }; app?: string };
 export type OsFileOpenWithResult = { menu: { apps: Array<{ id: unknown; title: unknown }>; preferred: string } | null };
 export type OsUrlOpenParams = { windowId: number; url: string; external?: true | false; background?: true | false; link?: { workspaceId: string; recordId: string; title?: string }; placement?: { mode: "split" | "here"; fromViewId: string } };
-export type OsUrlOpenResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type OsUrlOpenResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type OsShareShowParams = { windowId: number; document?: { viewId: string; format?: string }; textFile?: { text: string; name?: string; extension?: string }; paths?: Array<string>; files?: Array<{ workspaceId: string; itemId: string; file?: string }>; urls?: Array<string>; texts?: Array<string>; x?: number; y?: number };
 export type OsShareShowResult = { shared: true | false; filePaths: Array<string> };
 export type OsDragStartParams = { windowId: number; paths: Array<string> };
-export type OsDragStartResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type OsDragStartResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type OsNotificationPostParams = { windowId: number; title: string; subtitle?: string; body?: string; silent?: true | false };
 export type OsNotificationPostResult = { id: string };
 export type OsNotificationWithdrawParams = { windowId: number; id: string };
-export type OsNotificationWithdrawResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
+export type OsNotificationWithdrawResult = { windowId: number; workspaceId: string; focused: true | false; groups: Array<{ groupId: string; tabIds: Array<string>; activeTabId: string | null; size?: number }>; tabs: Array<{ tabId: string; groupId: string; title: string; pinned?: true | false; groupTag?: string; views: Array<{ viewId: unknown; kind: unknown; title: unknown; workspaceId: unknown; item?: unknown }> }>; tagGroups?: Array<{ id: string; name: string; color: "grey" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"; collapsed?: true | false }>; activeGroupId?: string; activeTabId: string | null; activeViewId: string | null };
 export type OsMailComposeParams = { windowId: number; to?: Array<string>; subject?: string; body?: string; attachments?: Array<string>; files?: Array<{ workspaceId: string; itemId: string; file?: string }> };
 export type OsMailComposeResult = { composed: true | false };
 export type OsServicesInvokeParams = { windowId: number; service: string; text: string };
@@ -1534,6 +1768,10 @@ export type ApiClientsActivityParams = Omit<{ workspaceId: string; clientId: str
 export type ApiClientsActivityResult = Array<unknown>;
 export type ApiSessionsStopParams = Omit<{ workspaceId: string; id: string }, "workspaceId"> & { workspaceId?: string };
 export type ApiSessionsStopResult = null;
+export type AutomationsRunParams = Omit<{ workspaceId: string; id: string; context?: Record<string, unknown> | null }, "workspaceId"> & { workspaceId?: string };
+export type AutomationsRunResult = { results: Array<Record<string, unknown>>; [key: string]: unknown };
+export type AutomationsTickParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type AutomationsTickResult = { results: Array<Record<string, unknown>>; [key: string]: unknown };
 export type LibraryBibFileSyncAllParams = Record<string, unknown>;
 export type LibraryBibFileSyncAllResult = { synced: number; [key: string]: unknown };
 export type BrowserBridgeStatusParams = Record<string, unknown>;
@@ -1584,6 +1822,8 @@ export type ReviewOutboxPutParams = Omit<{ workspaceId: string; block: Record<st
 export type ReviewOutboxPutResult = unknown;
 export type ReviewOutboxStatusParams = Omit<{ workspaceId: string; id: string }, "workspaceId"> & { workspaceId?: string };
 export type ReviewOutboxStatusResult = unknown;
+export type LibraryFindAllParams = { counted?: boolean | null; filters?: Array<Record<string, unknown>> | null; kinds?: Array<string> | null; limit?: number | null; phase?: string | null; show?: Array<string> | null; text?: string | null; titlesOnly?: boolean | null; first?: string | null };
+export type LibraryFindAllResult = { all?: number; counts?: Record<string, unknown>; meaning: Array<Record<string, unknown>>; pending: boolean; semantic: boolean; text: Array<Record<string, unknown>>; titles: Array<Record<string, unknown>>; workspaces: Array<Record<string, unknown>>; [key: string]: unknown };
 export type WebProvidersParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type WebProvidersResult = Array<unknown>;
 export type WebSearchParams = Omit<{ workspaceId: string; provider: string; query: string; limit?: number; cursor?: string; requestId?: string; filters?: Record<string, unknown>; engine?: string }, "workspaceId"> & { workspaceId?: string };
@@ -1725,8 +1965,28 @@ export interface KeyActions {
     suggestTagMerges(params: AiSuggestTagMergesParams): Promise<AiSuggestTagMergesResult>;
   };
   annotation: {
-    /** List a source's highlights: List the highlights and notes on the source an explicit source id or file content hash names, in their stored order. A hash no source has falls back to the existing legacy-library annotations. (`annotation.highlight.list`) */
+    /** List a source's highlights: List the highlights and notes on the source an explicit source id or file content hash names, in their stored order, as annotation model v2 payloads (older ones upgraded as read). A hash no source has falls back to the existing legacy-library annotations. (`annotation.highlight.list`) */
     highlightList(params: AnnotationHighlightListParams): Promise<AnnotationHighlightListResult>;
+    /** Find annotations: Annotations across the workspace's sources matching every filter given: palette colours, words in the quote or comment, tags (on the annotation or linked to it), kinds and explicit source ids. sort is updated (newest first, the default) or source (by source title, then place in it); limit (default 200, at most 2000) and offset page through them. Each item has its source's id and title, its page and the annotation (model v2); total counts them all. (`annotation.query`) */
+    query(params?: AnnotationQueryParams): Promise<AnnotationQueryResult>;
+    /** Export annotations: The annotations matching every filter given (as annotation.query, or ids for chosen ones), grouped by source in reading order, as Markdown, HTML and plain text: each quote with its in-text citation and page and its comment, then the references, in the workspace's citation style through the cite.processor seam. While no citation processor is on, each quote names its source's title and page and there is no reference list (cited is false). Bookmarks and annotations with neither words nor a comment are left out; at most 10000. (`annotation.export`) */
+    export(params?: AnnotationExportParams): Promise<AnnotationExportResult>;
+    /** List the highlight palette: The workspace's annotation palette in its order: each entry's id, name, meaning, theme token or picked hex colour and shortcut. A new workspace starts with Key's entries. With includeDeleted, removed entries are listed too (annotations of a removed entry keep its last colour). (`annotation.palette.list`) */
+    paletteList(params?: AnnotationPaletteListParams): Promise<AnnotationPaletteListResult>;
+    /** Add or change palette entries: Add palette entries (no id) or change existing ones by id: name, meaning, a theme token or an exact hex colour (#rrggbb or #rrggbbaa, kept as picked) and a shortcut. Answers the whole palette. (`annotation.palette.set`, writes) */
+    paletteSet(params: AnnotationPaletteSetParams): Promise<AnnotationPaletteSetResult>;
+    /** Remove palette entries: Remove explicit palette entries by id. Annotations in a removed entry keep its last colour. Answers the palette. (`annotation.palette.remove`, writes) */
+    paletteRemove(params: AnnotationPaletteRemoveParams): Promise<AnnotationPaletteRemoveResult>;
+    /** Reorder the palette: Put the palette entries an explicit id list names first, in that order; the others keep their order after them. Answers the palette. (`annotation.palette.reorder`, writes) */
+    paletteReorder(params: AnnotationPaletteReorderParams): Promise<AnnotationPaletteReorderResult>;
+    /** Recolour annotations: Give annotations another palette entry in bulk: those an explicit id list names, those on explicit sources, those of one palette entry (from), or the ones matching all of these given. Answers how many changed. (`annotation.recolor`, writes) */
+    recolor(params: AnnotationRecolorParams): Promise<AnnotationRecolorResult>;
+    /** Anchor annotations again: Find the quoted text of an explicit source's PDF annotations (all, or explicit ids) in its current PDF, by the quote and the text before and after it, and anchor them there again. Answers how many were anchored, how many only approximately, and the ids whose text is no longer in the PDF (left as they were). (`annotation.reanchor`, writes) */
+    reanchor(params: AnnotationReanchorParams): Promise<AnnotationReanchorResult>;
+    /** Merge highlights: Merge two or more text highlights of one source's PDF into the first in reading order: their rectangles together, texts joined, comments as paragraphs, tags together and mergedFrom naming the others. Links and quotes in notes that pointed at the others point at the merged one. Undoable in one step. (`annotation.merge`, writes) */
+    merge(params: AnnotationMergeParams): Promise<AnnotationMergeResult>;
+    /** Move annotations to another source: Move annotations (or, with copy, copies of them) to another source, such as another attachment of the same work. Text highlights in a PDF are found again by their quote in the other source's PDF; those whose text is not there stay where they were and are listed. A move takes its links along. Undoable in one step. (`annotation.move`, writes) */
+    move(params: AnnotationMoveParams): Promise<AnnotationMoveResult>;
   };
   api: {
     /** Local API status: Settings › Local API: whether the server listens, its port, the clients, their live use and the agent sessions. (`api.status`) */
@@ -1743,6 +2003,18 @@ export interface KeyActions {
     clientsActivity(params: ApiClientsActivityParams): Promise<ApiClientsActivityResult>;
     /** Stop an agent session: Settings › Local API: revoke an agent session's caller and stop its thread. (`api.sessions.stop`, writes) */
     sessionsStop(params: ApiSessionsStopParams): Promise<ApiSessionsStopResult>;
+  };
+  automations: {
+    /** List automations: Every automation in the workspace, enabled or not: its trigger, conditions and steps, when a timed one runs next, how often it ran and its last error. (`automations.list`) */
+    list(params?: AutomationsListParams): Promise<AutomationsListResult>;
+    /** Save an automation: Add an automation (no id) or replace one. trigger.kind is event (a fact such as item.created, item.updated, tag.changed or a family like item.*, optionally only for item kinds or changed fields), row (a database's rows created, updated or deleted, optionally only when some columns changed), schedule (every everyMinutes) or cron (minute hour day month weekday, on the wall clock; offsetMinutes is the clock's offset from UTC). conditions are library filters the event's item must match. Each step is a catalogue action with parameters; a string "{{path}}" takes the value at path in the run (event.*, item.*, row.id, automation.id, now) and {{path}} inside text takes its text. Each step runs through the kernel as the Automations plugin. An automation runs at most 20 times a minute. Undoable. (`automations.save`, writes) */
+    save(params: AutomationsSaveParams): Promise<AutomationsSaveResult>;
+    /** Delete an automation: Delete an automation. Undoable. (`automations.delete`, writes) */
+    delete(params: AutomationsDeleteParams): Promise<AutomationsDeleteResult>;
+    /** Run an automation now: Run an automation's steps now, with an optional context for its templates (such as {"event": {"itemId": "…"}}). Each step runs through the kernel as the Automations plugin; answers each step's outcome. (`automations.run`, writes) */
+    run(params: AutomationsRunParams): Promise<AutomationsRunResult>;
+    /** Run due automations: Run the schedule and cron automations that are due (the plugin's job, every minute). (`automations.tick`, writes) */
+    tick(params?: AutomationsTickParams): Promise<AutomationsTickResult>;
   };
   browserBridge: {
     /** Browser bridge status: Whether Key listens for the extension, the paired browsers (connected, their extension's version, whether they download PDFs themselves) and the browsers on this Mac that could be paired. (`browserBridge.status`) */
@@ -1811,8 +2083,34 @@ export interface KeyActions {
     removeAutoAdd(params: DatabaseRemoveAutoAddParams): Promise<DatabaseRemoveAutoAddResult>;
     /** Sweep databases: Remove the tables of databases whose page no longer exists in the workspace (it was deleted, not trashed). Runs at idle priority; the scheduler's daily job. (`database.sweep`, writes) */
     sweep(params?: DatabaseSweepParams): Promise<DatabaseSweepResult>;
-    /** Run auto-add rules: Add the library items that match each database's auto-add rules. Runs at idle priority; the scheduler's autoAdd job, asked for after each change in the workspace. Answers the databases that changed. (`database.autoAdd.run`, writes) */
+    /** Run auto-add rules: Add the library items that match auto-add rules: one rule (databaseId and ruleId; each rule's automation runs this after a library change) or every database's (the daily autoAdd job). Runs at idle priority. Answers the databases that changed. (`database.autoAdd.run`, writes) */
     autoAddRun(params?: DatabaseAutoAddRunParams): Promise<DatabaseAutoAddRunResult>;
+    /** Save a database container: Create or update a container: one record that keeps several table databases together (their order is the table switcher's). Each member must be a table database. Give the record's revision to update one. (`database.container.save`, writes) */
+    containerSave(params: DatabaseContainerSaveParams): Promise<DatabaseContainerSaveResult>;
+    /** Get a database container: A container's record and its member databases' records, in order (members since deleted are left out). (`database.container.get`) */
+    containerGet(params: DatabaseContainerGetParams): Promise<DatabaseContainerGetResult>;
+    /** New table in a container: Create a table database at the end of a container: its record, its schema (pointing at the container) and the container's list. (`database.container.addTable`, writes) */
+    containerAddTable(params: DatabaseContainerAddTableParams): Promise<DatabaseContainerAddTableResult>;
+    /** List tasks: Tasks across every database that has a done role: open ones by due date (undated last), then done ones when asked. Filter by assignee, a due date to be due by, or one database. (`database.tasks.list`) */
+    tasksList(params?: DatabaseTasksListParams): Promise<DatabaseTasksListResult>;
+    /** List shared types: The shared types databases can adopt (each a set of fields), by name. (`database.type.list`) */
+    typeList(params?: DatabaseTypeListParams): Promise<DatabaseTypeListResult>;
+    /** Save a shared type: Create a type (no id) or update one (give expectedRevision). Every type has the title; field keys are unique. Databases that adopt it stop mapping fields that went or changed type. (`database.type.save`, writes) */
+    typeSave(params: DatabaseTypeSaveParams): Promise<DatabaseTypeSaveResult>;
+    /** Delete a shared type: Delete a type no database adopts. (`database.type.delete`, writes) */
+    typeDelete(params: DatabaseTypeDeleteParams): Promise<DatabaseTypeDeleteResult>;
+    /** Save a view of a type: Create or update a workspace record of kind view that shows the rows of every database adopting a type, with a stored view (filter, sorts, hidden fields). (`database.typeView.save`, writes) */
+    typeViewSave(params: DatabaseTypeViewSaveParams): Promise<DatabaseTypeViewSaveResult>;
+    /** Read a view of a type: A window of a view of a type: the rows of every adopting database (cells keyed by field, the title as title), filtered and sorted like a database's view; each shown row's database. (`database.typeView.window`) */
+    typeViewWindow(params: DatabaseTypeViewWindowParams): Promise<DatabaseTypeViewWindowResult>;
+    /** Edit a cell in a view of a type: Write one field of a row shown in a view of a type; it goes to the row's own database, as database.apply. (`database.typeView.setCell`, writes) */
+    typeViewSetCell(params: DatabaseTypeViewSetCellParams): Promise<DatabaseTypeViewSetCellResult>;
+    /** List templates: The templates a database can make for each new row, by name. (`database.template.list`) */
+    templateList(params?: DatabaseTemplateListParams): Promise<DatabaseTemplateListResult>;
+    /** Save a template: Create a template (no id) or update one (give expectedRevision): rows to make in a database, with placeholders filled from the new row and today's date. A database runs it for each new row after a setAddTemplate op. (`database.template.save`, writes) */
+    templateSave(params: DatabaseTemplateSaveParams): Promise<DatabaseTemplateSaveResult>;
+    /** Delete a template: Delete a template no database makes for its new rows. (`database.template.delete`, writes) */
+    templateDelete(params: DatabaseTemplateDeleteParams): Promise<DatabaseTemplateDeleteResult>;
     /** Formula reference: Read the formula language reference and this workspace's typed fields and properties. (`database.formula.catalog`) */
     formulaCatalog(params?: DatabaseFormulaCatalogParams): Promise<DatabaseFormulaCatalogResult>;
     /** Formula update status: Read whether stored formula values are being updated in this workspace. (`database.formula.status`) */
@@ -1830,12 +2128,42 @@ export interface KeyActions {
     /** Check drafted formula: Read and validate an explicit model answer with the existing formula parser and workspace checks. Does not contact a model or edit sources. (`database.formula.parseAnswer`) */
     formulaParseAnswer(params: DatabaseFormulaParseAnswerParams): Promise<DatabaseFormulaParseAnswerResult>;
   };
+  epub: {
+    /** An EPUB book's pages: An EPUB book of the library made safe to read: its chapters as one page of HTML (no scripts, styles or remote loads; the book's pictures inlined), its table of contents and chapters with their places in the page's text, and that text's length and checksum. (`epub.book`) */
+    book(params: EpubBookParams): Promise<EpubBookResult>;
+    /** Anchor a passage of an EPUB book: The anchor a highlight of a passage keeps: its EPUB CFI, and the quote with its context (also as text selectors). Offsets are UTF-16 units into the text of the book's page. (`epub.anchor`) */
+    anchor(params: EpubAnchorParams): Promise<EpubAnchorResult>;
+    /** Find a place in an EPUB book: Where an EPUB CFI, or a stored epub-cfi anchor (its CFI, else its quote), is in the text of the book's page: start and end offsets, or null when it is not in the book. (`epub.resolve`) */
+    resolve(params: EpubResolveParams): Promise<EpubResolveResult>;
+    /** An EPUB book in reading mode: The book's page as reading mode's reflowed document, with its highlights placed in it. (`epub.reflow.document`) */
+    reflowDocument(params: EpubReflowDocumentParams): Promise<EpubReflowDocumentResult>;
+    /** Place a reading-mode selection in an EPUB book: A selection in reading mode, placed in the text of the book's page: certain when its ends and its text are the page's. (`epub.reflow.locate`) */
+    reflowLocate(params: EpubReflowLocateParams): Promise<EpubReflowLocateResult>;
+    /** Show page places in reading mode: Ranges of the book's page text as reading mode's stretches (item, part, start, end). (`epub.reflow.project`) */
+    reflowProject(params: EpubReflowProjectParams): Promise<EpubReflowProjectResult>;
+    /** A picture of an EPUB book in reading mode: A picture reading mode shows, as its inlined data: URL. (`epub.reflow.resource`) */
+    reflowResource(params: EpubReflowResourceParams): Promise<EpubReflowResourceResult>;
+    /** Read an EPUB book's text for search: Reads the book's chapters again and keeps their text by section for search (the book is indexed again); the book's title, authors, publisher, year, language, ISBN and description fill in the source's where it has none. (`epub.extract`, writes) */
+    extract(params: EpubExtractParams): Promise<EpubExtractResult>;
+    /** Read new EPUB books: Reads the text of the newest books whose text is not kept for search yet, a few at a time. Run by the background job. (`epub.sweep`, writes) */
+    sweep(params?: EpubSweepParams): Promise<EpubSweepResult>;
+  };
+  ereader: {
+    /** Import KOReader highlights: Reads the highlights and notes KOReader kept for books (a book's .sdr folder, its metadata .lua file, a folder holding .sdr folders, or KOReader's highlights export .json; the Lua is read as data, never run) and adds them to the matching library sources as annotations: matched by KOReader's checksum of the file, else the file name, else the title and author. On a PDF each highlight is found again in the page text by its quote; elsewhere it keeps a quote anchor. Importing again adds only new highlights. Books with no matching source are listed with the closest titles; give sourceId to import one book into a source chosen by the person. (`ereader.koreader.import`, writes) */
+    koreaderImport(params: EreaderKoreaderImportParams): Promise<EreaderKoreaderImportResult>;
+    /** Device folder: The folder books are sent to for an e-reader (a Boox or Kindle sync folder), or null when none is chosen. (`ereader.device.folder`) */
+    deviceFolder(params?: EreaderDeviceFolderParams): Promise<EreaderDeviceFolderResult>;
+    /** Choose the device folder: Sets the folder Send to device copies books into (an absolute path to an existing folder, such as a Dropbox, OneDrive or Send to Kindle folder an e-reader syncs); null forgets it. (`ereader.device.setFolder`, writes) */
+    deviceSetFolder(params: EreaderDeviceSetFolderParams): Promise<EreaderDeviceSetFolderResult>;
+    /** Send to device: Copies the sources' PDF or EPUB files into the device folder, named Author - Year - Title. A file sent before is replaced; a different book of the same name is kept and this one numbered. Never writes outside the chosen folder. Sources with no PDF or EPUB are listed as skipped. (`ereader.device.send`, writes) */
+    deviceSend(params: EreaderDeviceSendParams): Promise<EreaderDeviceSendResult>;
+  };
   feeds: {
     /** List followed feeds and alerts: Every subscription with its schedule, counts and, after failures, a problem code (limited, unreachable, gone, blocked, not-a-feed, nothing-to-follow, other). (`feeds.subscription.list`) */
     subscriptionList(params?: FeedsSubscriptionListParams): Promise<FeedsSubscriptionListResult>;
     /** Find a subscription: The subscription that already follows this kind and config, or null. (`feeds.subscription.find`) */
     subscriptionFind(params: FeedsSubscriptionFindParams): Promise<FeedsSubscriptionFindResult>;
-    /** Follow a feed or alert: Follow an RSS/Atom feed (found from a page address when needed), an OpenAlex search, author, journal or topic, new citations of a collection or source, or a PubMed search. Checked at once. Returns the subscription, how many items came in and whether it existed. (`feeds.subscribe`, writes) */
+    /** Follow a feed or alert: Follow an RSS/Atom feed (found from a page address when needed), an OpenAlex search, author, journal or topic, new citations of a collection, a source or a discovery map's works (config openalexIds), the works OpenAlex lists as related to a map's works (related), or a PubMed search; config readingListId also adds what comes to that reading list. Checked at once. Returns the subscription, how many items came in and whether it existed. (`feeds.subscribe`, writes) */
     subscribe(params: FeedsSubscribeParams): Promise<FeedsSubscribeResult>;
     /** Change a subscription: Rename, re-configure, re-schedule, pause or resume an explicit subscription. (`feeds.subscription.update`, writes) */
     subscriptionUpdate(params: FeedsSubscriptionUpdateParams): Promise<FeedsSubscriptionUpdateResult>;
@@ -1955,12 +2283,34 @@ export interface KeyActions {
     undo(params?: HistoryUndoParams): Promise<HistoryUndoResult>;
     /** Redo library edit: Redo the latest undone workspace library edit through the existing journal and linked-review synchronization. (`history.redo`, writes) */
     redo(params?: HistoryRedoParams): Promise<HistoryRedoResult>;
-    /** Library edit history: Read the existing workspace journal; limit defaults to 20 (at most 200; with actor, 1000: an agent thread's entries are kept 30 days or the latest 1000). With actor ("agent:<threadId>"), only the entries that agent thread made. Each entry says its actor (null: the person). (`history.list`) */
+    /** Library edit history: Read the existing workspace journal, newest first; limit defaults to 20 (at most 200 a page; with actor, 1000: an agent thread's entries are kept 30 days or the latest 1000). With actor ("agent:<threadId>"), only the entries that agent thread made; with sourceId, only the entries that changed that source; with before, only entries older than that seq. next is the before of the following page (null at the end). Each entry says its actor (null: the person), its stable id, clock (hlc), device, whether it is pinned, and changes: the values it changed ({sourceId or table, field, label, before, after, truncated when shortened}; at most 30, moreChanges counts the rest). (`history.list`) */
     list(params?: HistoryListParams): Promise<HistoryListResult>;
     /** Undo one library edit: Undo one journal entry out of order (by seq); later edits keep theirs. (`history.undoEntry`, writes) */
     undoEntry(params: HistoryUndoEntryParams): Promise<HistoryUndoEntryResult>;
+    /** Revert a library edit: Write the reverse of one journal entry (by seq) as a new entry: a live entry's earlier values come back, an undone entry is re-applied. With fields, only those fields. Values changed since the entry come back as conflicts and nothing is written, unless force is true. (`history.revert`, writes) */
+    revert(params: HistoryRevertParams): Promise<HistoryRevertResult>;
+    /** Roll back library edits: Roll back to one journal entry (by seq): every later entry still in effect is undone as a whole, newest first, in one step that one Undo reverses; with sourceId, only the later entries that changed that source (with all their changes). Values changed since those entries come back as conflicts and nothing is written, unless force is true. undone lists the entries rolled back; outside, those whose changes outside the library stay. (`history.rollback`, writes) */
+    rollback(params: HistoryRollbackParams): Promise<HistoryRollbackResult>;
+    /** Pin a library edit: Pin one journal entry (by seq) so retention and compaction keep it however old it gets, or unpin it. Returns whether the entry exists. (`history.pin`, writes) */
+    pin(params: HistoryPinParams): Promise<HistoryPinResult>;
+    /** History settings: How long the workspace's journal is kept: keepDays (null: forever), maxBytes (null: no limit) and compactAfterDays (one actor's plain edits of a day are combined after that many days). Pinned entries and checkpoints are always kept. (`history.settings.get`) */
+    settingsGet(params?: HistorySettingsGetParams): Promise<HistorySettingsGetResult>;
+    /** Change history settings: Set how long the workspace's journal is kept and apply it at once: entries older than keepDays (null: forever), or past maxBytes (null: no limit), are removed for good; after compactAfterDays one actor's plain edits of a day become one entry. Pinned entries and checkpoints are always kept. Returns the settings. (`history.settings.set`, writes) */
+    settingsSet(params: HistorySettingsSetParams): Promise<HistorySettingsSetResult>;
+    /** History size: The workspace journal's size: its entries, how many are pinned, the bytes they take and when the oldest was made (milliseconds, null when empty). (`history.stats`) */
+    stats(params?: HistoryStatsParams): Promise<HistoryStatsResult>;
     /** Undo an agent's library edits: Undo every journal entry an actor ("agent:<threadId>") made that is not undone, newest first. Entries with changes outside the library are skipped and listed. (`history.undoActor`, writes) */
     undoActor(params: HistoryUndoActorParams): Promise<HistoryUndoActorResult>;
+  };
+  ideas: {
+    /** Promote highlights to an idea: A new idea (a note of kind idea) quoting the highlights given, in that order, each linked to its highlight (source#highlight:<id>). The title is the one given, or the start of the first quote. Highlights with neither words nor a comment are left out; at most 500. (`ideas.promote`, writes) */
+    promote(params: IdeasPromoteParams): Promise<IdeasPromoteResult>;
+    /** Add highlights to an idea: Quotes the highlights given at the end of an existing idea, each linked to its highlight; highlights it quotes already are not added again (added counts the new ones). (`ideas.attach`, writes) */
+    attach(params: IdeasAttachParams): Promise<IdeasAttachResult>;
+    /** List ideas: The workspace's ideas, most recently edited first, each with how many highlights it quotes and from how many sources. (`ideas.list`) */
+    list(params?: IdeasListParams): Promise<IdeasListResult>;
+    /** Read a source's promoted highlights: Which of a source's highlights are quoted in ideas, and in which: the reader's promoted marks. (`ideas.promoted`) */
+    promoted(params: IdeasPromotedParams): Promise<IdeasPromotedResult>;
   };
   library: {
     /** Agent provenance of a source: Which of a source's tags and fields an agent thread set and the person has not touched since: fields and tags map to {actor, seq, at}; changes lists each actor's live journal entries on the source (seqs newest first, for history.undoEntry). (`library.source.provenance`) */
@@ -2005,7 +2355,7 @@ export interface KeyActions {
     projectFoldersLink(params: LibraryProjectFoldersLinkParams): Promise<LibraryProjectFoldersLinkResult>;
     /** List project folders: List the folders linked to the workspace's projects. (`library.projectFolders.list`) */
     projectFoldersList(params?: LibraryProjectFoldersListParams): Promise<LibraryProjectFoldersListResult>;
-    /** Scan a project folder: Scan an explicit project folder (at most maxEntries, default 10000) and import its PDFs in the background. (`library.projectFolders.scan`, writes) */
+    /** Scan a project folder: Scan an explicit project folder (at most maxEntries, default 10000) and import its PDFs in the background. With mirrorFolders, its folders become nested collections holding their PDFs. (`library.projectFolders.scan`, writes) */
     projectFoldersScan(params: LibraryProjectFoldersScanParams): Promise<LibraryProjectFoldersScanResult>;
     /** Register a workspace file: Register an explicit file the workspace's editor made, with its editor and title. (`library.workspace.registerFile`, writes) */
     workspaceRegisterFile(params: LibraryWorkspaceRegisterFileParams): Promise<LibraryWorkspaceRegisterFileResult>;
@@ -2023,7 +2373,7 @@ export interface KeyActions {
     webMetadata(params: LibraryWebMetadataParams): Promise<LibraryWebMetadataResult>;
     /** Apply a page's metadata: Take the citation details a web page's HTML holds into an explicit source: reconciled with what it has, or as its fresh details when fresh. (`library.web.applyMetadata`, writes) */
     webApplyMetadata(params: LibraryWebApplyMetadataParams): Promise<LibraryWebApplyMetadataResult>;
-    /** Add files: Add explicit files (PDFs, documents, media) to the library, into an optional collection, and index them. (`library.import.files`, writes) */
+    /** Add files: Add explicit files (PDFs, documents, media) to the library, into an optional collection, and index them. With mirrorFolders, a folder among the paths becomes nested collections, one per folder. (`library.import.files`, writes) */
     importFiles(params: LibraryImportFilesParams): Promise<LibraryImportFilesResult>;
     /** Attach a file to a source: Make an explicit file an explicit source's file, keeping the previous one as another full text when keepPrevious. (`library.source.attachFile`, writes) */
     sourceAttachFile(params: LibrarySourceAttachFileParams): Promise<LibrarySourceAttachFileResult>;
@@ -2093,7 +2443,7 @@ export interface KeyActions {
     bibliographyExport(params: LibraryBibliographyExportParams): Promise<LibraryBibliographyExportResult>;
     /** Export a bibliography as text: Export a selection, a collection or the library (scope) in any export format (bibtex, biblatex, ris, csl-json …) with options, as text only. Nothing is written, so read-only clients can use it. (`library.bibliography.exportText`) */
     bibliographyExportText(params: LibraryBibliographyExportTextParams): Promise<LibraryBibliographyExportTextResult>;
-    /** Copy references: Explicit library sources (ids), or works outside the library in a source's shape (sources), as text in a quick-copy format (sources wins when both are given): bibtex, biblatex, ris, csl-json, pandoc, latex or keys. (`library.bibliography.copy`) */
+    /** Copy references: Explicit library sources (ids), or works outside the library in a source's shape (sources), as text in a quick-copy format (sources wins when both are given): bibtex, biblatex, ris, csl-json, pandoc, latex or keys; for library sources also key-cite or key-cite-in-text, the citation Key pastes as a live citation ({v, items: [{sourceId}], mode} as JSON text). (`library.bibliography.copy`) */
     bibliographyCopy(params: LibraryBibliographyCopyParams): Promise<LibraryBibliographyCopyResult>;
     /** Update a .bib file's entries: The text of an explicit existing .bib file with the entries of another explicit .bib file added or replaced, everything else kept. Nothing is written. (`library.bibliography.upsert`) */
     bibliographyUpsert(params: LibraryBibliographyUpsertParams): Promise<LibraryBibliographyUpsertResult>;
@@ -2115,6 +2465,8 @@ export interface KeyActions {
     citationKeyPreview(params: LibraryCitationKeyPreviewParams): Promise<LibraryCitationKeyPreviewResult>;
     /** Read an item's view: Read an explicit item (any kind, or a database row as record with a row: anchor) for the item view: its resolved title, key facts with the items they name resolved, and its own links and backlinks. (`library.item.view`) */
     itemView(params: LibraryItemViewParams): Promise<LibraryItemViewResult>;
+    /** Show the citation network: The citation network around library sources (seeds): the works they cite (backward: the references Key matched, else OpenAlex's list) and the works citing them (forward, from OpenAlex), stepping out depth times (1 or 2), kept to limit works (default 100, at most 500) ranked by how many of the others they link to. Nodes have the OpenAlex id, title, year, authors, DOI, venue, citation count, whether they are a seed, their depth, their links and the library source they are, if any; edges say which work cites which. unresolved lists seeds OpenAlex does not know and that have no matched references; dropped counts works left out by limit. (`library.source.network`) */
+    sourceNetwork(params: LibrarySourceNetworkParams): Promise<LibrarySourceNetworkResult>;
     /** Find EndNote libraries: The EndNote libraries found on this computer. (`library.endnote.libraries`) */
     endnoteLibraries(params?: LibraryEndnoteLibrariesParams): Promise<LibraryEndnoteLibrariesResult>;
     /** Preview an EndNote library: What an explicit EndNote library holds. Nothing is stored; the library is only read. (`library.endnote.preview`) */
@@ -2177,8 +2529,14 @@ export interface KeyActions {
     terminalClose(params: LibraryTerminalCloseParams): Promise<LibraryTerminalCloseResult>;
     /** Get source: Read a source by id, following merge aliases; null when absent. (`library.source.get`) */
     sourceGet(params: LibrarySourceGetParams): Promise<LibrarySourceGetResult>;
+    /** Find a cited place: Where a citation's locator (page, chapter, section, part, figure, table, paragraph) is in a source's file: a page through the PDF's page labels, a chapter or section through the outline or the headings found, a figure or table through its caption, a paragraph through the analysed paragraphs. What isn't found gives the start of the file and a note. (`library.source.openAt`) */
+    sourceOpenAt(params: LibrarySourceOpenAtParams): Promise<LibrarySourceOpenAtResult>;
     /** Library summary: Read the existing source and note counts for one workspace. (`library.summary.get`) */
     summaryGet(params?: LibrarySummaryGetParams): Promise<LibrarySummaryGetResult>;
+    /** Item types: Read the item types Key knows: id, label, whether the pickers offer it, CSL type, source kind, Zotero, BibTeX, RIS and EndNote names, and the fields the source page shows for each, in the workspace's order (`ordered` marks a type someone reordered). (`library.itemType.list`) */
+    itemTypeList(params?: LibraryItemTypeListParams): Promise<LibraryItemTypeListResult>;
+    /** Order an item type's fields: Set the order of the fields the source page shows for one item type in this workspace. Keys listed come first, in that order, and a field from "more fields" listed here joins them; the type's other fields follow. null or an empty list restores Key's order. (`library.itemType.fields.set`, writes) */
+    itemTypeFieldsSet(params: LibraryItemTypeFieldsSetParams): Promise<LibraryItemTypeFieldsSetResult>;
     /** Describe source selection: Read counts, shared values and duplicates for explicit source ids. (`library.source.selection`) */
     sourceSelection(params: LibrarySourceSelectionParams): Promise<LibrarySourceSelectionResult>;
     /** Trash or restore sources: Trash explicit sources; trashed defaults to true, false restores them. (`library.source.trash`, writes) */
@@ -2353,6 +2711,10 @@ export interface KeyActions {
     sourceDetails(params: LibrarySourceDetailsParams): Promise<LibrarySourceDetailsResult>;
     /** Set a document property: Set one named workspace property value on the source or document an explicit source id or hash names. A key-store source saves it as a source edit; other values go to the semantic library. (`library.property.setValue`, writes) */
     propertySetValue(params: LibraryPropertySetValueParams): Promise<LibraryPropertySetValueResult>;
+    /** Read a document's edited outline: The outline the person edited for the source an explicit id or content hash names: each heading's title, page (0-based), depth and place down the page. Null when it was never edited (readers then show the outline in the file). (`library.outline.get`) */
+    outlineGet(params: LibraryOutlineGetParams): Promise<LibraryOutlineGetResult>;
+    /** Edit a document's outline: Keep an edited outline for the source an explicit id or content hash names, shown over the outline in its file; null goes back to the file's. Titles are tidied and must not be empty, and no heading is more than one level below the one before it. Answers the outline as kept. (`library.outline.set`, writes) */
+    outlineSet(params: LibraryOutlineSetParams): Promise<LibraryOutlineSetResult>;
     /** Read a media source: Read an explicit image or video source with its media state (size, captions, playback) and annotations. (`library.media.get`) */
     mediaGet(params: LibraryMediaGetParams): Promise<LibraryMediaGetResult>;
     /** Save a media source's state: Replace an explicit media source's state (its size, captions and playback). (`library.media.save`, writes) */
@@ -2369,6 +2731,8 @@ export interface KeyActions {
     mediaLink(params: LibraryMediaLinkParams): Promise<LibraryMediaLinkResult>;
     /** Add a media file: Add an explicit local image or video file as a source, with an optional title, into an optional collection. (`library.media.importFile`, writes) */
     mediaImportFile(params: LibraryMediaImportFileParams): Promise<LibraryMediaImportFileResult>;
+    /** Split into chapters: Break a book into chapter references: each chapter becomes a source of its own, paired with the book as a part, with the book's container, publisher, ISBN and editors and the book PDF's pages it covers. Without chapters, they are found in the book PDF's contents, else Crossref's book-chapter works with its ISBN; preview returns them without adding. One undo removes the chapters again. (`library.source.split`, writes) */
+    sourceSplit(params: LibrarySourceSplitParams): Promise<LibrarySourceSplitResult>;
     /** Read source reading state: Read the existing reading state for an explicit source id or reader content hash. (`library.reading.get`) */
     readingGet(params: LibraryReadingGetParams): Promise<LibraryReadingGetResult>;
     /** Report source reading: Report an explicit reader event through existing automatic/manual status rules. kind defaults to page; open records opening. Pages are zero-based; negative pages are ignored by the store. (`library.reading.event`, writes) */
@@ -2413,6 +2777,8 @@ export interface KeyActions {
     bibFileSyncAll(params?: LibraryBibFileSyncAllParams): Promise<LibraryBibFileSyncAllResult>;
     /** Sync every workspace with its EndNote library: Ask each workspace that imported from EndNote to sync (each answers at once unless sync is on and the library's file changed). Run by the plugin's scheduled `sync` job every 30 seconds and when a window gets focus. Returns how many workspaces synced. (`library.endnote.syncAll`, writes) */
     endnoteSyncAll(params?: LibraryEndnoteSyncAllParams): Promise<LibraryEndnoteSyncAllResult>;
+    /** Search all workspaces: library.find in every workspace at once: the same sections (titles and details, in the text, related by meaning) with each hit tagged with its workspaceId and workspaceName. Each workspace keeps its own order; the sections interleave them by rank, first's workspace leading, at most limit hits each. A workspace that fails or takes too long is left out and listed in workspaces with why. kind counts and all are summed. (`library.find.all`) */
+    findAll(params?: LibraryFindAllParams): Promise<LibraryFindAllResult>;
     /** Sync every Zotero workspace through Key Sync: Ask each workspace set up to sync with Zotero to sync through the Key Sync plugin; the hosts pace it (steady while Zotero answers, backing off while it is not running). Run by the plugin's scheduled `sync` job and when a window gets focus. Returns how many workspaces synced and, as nextRunInMs, when to ask again. (`library.zotero.pluginSyncAll`, writes) */
     zoteroPluginSyncAll(params?: LibraryZoteroPluginSyncAllParams): Promise<LibraryZoteroPluginSyncAllResult>;
     /** Sync every workspace with Zotero's database: While Zotero sync is on, ask each workspace that follows Zotero's database to sync (each reads zotero.sqlite again only when the file changed). Run by the plugin's scheduled `database` job every 30 seconds. Returns how many workspaces synced. (`library.zotero.databaseSyncAll`, writes) */
@@ -2487,6 +2853,14 @@ export interface KeyActions {
     problemCreate(params: LiteratureProblemCreateParams): Promise<LiteratureProblemCreateResult>;
     /** Check search recall: Which known works (by DOI or title) a run found, overall and per database. (`literature.recall.check`) */
     recallCheck(params: LiteratureRecallCheckParams): Promise<LiteratureRecallCheckResult>;
+  };
+  media: {
+    /** Transcribe a video or audio source: Recognises the speech in a video or audio source's file on this computer (NeMo-Speech.cpp; the engine and the model download on first use) and keeps it as the source's transcript, replacing any before. Takes minutes for long recordings. (`media.transcribe`, writes) */
+    transcribe(params: MediaTranscribeParams): Promise<MediaTranscribeResult>;
+    /** Transcription models: The speech engine and the models Transcribe can use, with the languages each covers, its licence and whether it is downloaded. (`media.transcribe.models`) */
+    transcribeModels(params?: MediaTranscribeModelsParams): Promise<MediaTranscribeModelsResult>;
+    /** Stop a transcription: Stops the transcription running for a source; its transcript stays as it was. (`media.transcribe.cancel`, writes) */
+    transcribeCancel(params: MediaTranscribeCancelParams): Promise<MediaTranscribeCancelResult>;
   };
   metadata: {
     /** Look up source metadata: Request OpenAlex enrichment for ordered explicit source ids and wake the existing worker; the result counts queued source updates, including repeated ids. (`metadata.enrich`, writes) */
@@ -2611,6 +2985,8 @@ export interface KeyActions {
     citationDataSet(params: OfficeCitationDataSetParams): Promise<OfficeCitationDataSetResult>;
     /** Bibliography: Puts the bibliography's entries in the document: rewrites the one there, else inserts one (DOCX: at `anchor`, default the end; PPTX: on `slide`, default a new slide at the end titled `title`). (`office.bibliography.insert`, writes) */
     bibliographyInsert(params: OfficeBibliographyInsertParams): Promise<OfficeBibliographyInsertResult>;
+    /** Zotero field for a citation: What a citation of library works is in Zotero's own form, for an app Key does not edit: `code`, Word's field code (` ADDIN ZOTERO_ITEM CSL_CITATION {…} `), and `mark`, the name of a LibreOffice reference mark (`ZOTERO_ITEM CSL_CITATION {…} RND…`). Key's Word and LibreOffice add-ins insert them, so Zotero and Key (round-trip mode) both read the citation. `csl` carries the works as CSL-JSON; `text` is the citation as key-cite formatted it. (`office.citation.zoteroField`) */
+    citationZoteroField(params: OfficeCitationZoteroFieldParams): Promise<OfficeCitationZoteroFieldResult>;
     /** Find plain-text citations: Finds citations typed as plain text in a Word document — author-year "(Doe & Roe, 2020; Poe et al., 2019a, p. 4)" and "Doe (2020)", numeric "[3, 5–7]" against the document's reference list — and, given library works as CSL-JSON (`library`), the works each can mean. Text that already is a live citation is left out. Each found citation's `text` and `occurrence` are what citations.cite's `replace` takes to turn it into a Key citation. `names` are the authors to look up in the library. (`office.citation.scanText`) */
     citationScanText(params: OfficeCitationScanTextParams): Promise<OfficeCitationScanTextResult>;
     /** Engine commands: The engine's own commands (WordCraft's for Word documents, DeckCraft's for decks): id, label, ribbon place, shortcut, parameters and whether it changes the document. `filter` matches id, label or place. (`office.engine.commands`) */
@@ -2627,6 +3003,12 @@ export interface KeyActions {
     citationCite(params: OfficeCitationCiteParams): Promise<OfficeCitationCiteResult>;
     /** Scan for plain-text citations: Finds citations typed as plain text in a Word document (author-year "(Doe & Roe, 2020)", "Doe (2020)", numeric "[3]" against its reference list) and matches them against the library: each with its status (matched, ambiguous, unmatched) and the works it can mean. citations.cite with `replace` turns one into a live Key citation. (`office.citation.scan`) */
     citationScan(params: OfficeCitationScanParams): Promise<OfficeCitationScanResult>;
+    /** Key Cite add-in status: Whether Key Cite, the add-in Key installs into Word or LibreOffice, is there: no-app, not-installed, outdated, pending (goes in when the app restarts), installed, disabled or incompatible; whether the app runs, the installed and bundled versions, and whether the local API it talks to is on. (`office.addin.status`) */
+    addinStatus(params: OfficeAddinStatusParams): Promise<OfficeAddinStatusResult>;
+    /** Install Key Cite: Installs (or updates) Key Cite in Word (its manifest in Word's add-in folder, pointing at the local API) or LibreOffice (LibreOffice's own unopkg, once LibreOffice has closed). Key Cite inserts citations as Zotero writes them, which Key builds (citations.zoteroField). The app picks it up when it next starts. (`office.addin.install`, writes) */
+    addinInstall(params: OfficeAddinInstallParams): Promise<OfficeAddinInstallResult>;
+    /** Set up Key Cite: Offers Key Cite for Word or LibreOffice in Key's sheets: what it does, Install or Update, then Restart the app (a normal quit, so it can ask to save) when it is open. Answers the status once the person is done. (`office.addin.setup`, writes) */
+    addinSetup(params: OfficeAddinSetupParams): Promise<OfficeAddinSetupResult>;
   };
   os: {
     /** Choose files or folders: The system's open panel as a sheet over the named window: files (kinds filter them, with All files after), files and folders (folders true) or folders only (folders "only", which may create one); several when multiple. Returns the chosen paths, none when cancelled. (`os.dialog.open`, writes) */
@@ -2654,9 +3036,33 @@ export interface KeyActions {
     /** Run a Services menu service: Runs a macOS service (the Services menu) on text, by its menu title. Returns the text it gave back, or null. (`os.services.invoke`, writes) */
     servicesInvoke(params: OsServicesInvokeParams): Promise<OsServicesInvokeResult>;
   };
+  pdf: {
+    /** Recognize the text of a PDF: Reads the text in a PDF source's page images on this computer (macOS Vision first, Tesseract where Vision is not there) and keeps it as the text of the pages that have none, so they can be selected, searched and highlighted; the source is indexed again. Takes a few seconds a page. (`pdf.ocr`, writes) */
+    ocr(params: PdfOcrParams): Promise<PdfOcrResult>;
+    /** Recognized text of a PDF: The text recognised in a PDF's pages, page by page with each character's box (fractions of the page), as the reader reads page text. (`pdf.ocr.text`) */
+    ocrText(params?: PdfOcrTextParams): Promise<PdfOcrTextResult>;
+    /** Stop recognizing text: Stops the text recognition running for a source; what it kept before stays. (`pdf.ocr.cancel`, writes) */
+    ocrCancel(params: PdfOcrCancelParams): Promise<PdfOcrCancelResult>;
+    /** Text recognition engines: The text recognition engines on this computer, whether each is ready, and the languages macOS Vision reads. (`pdf.ocr.engines`) */
+    ocrEngines(params?: PdfOcrEnginesParams): Promise<PdfOcrEnginesResult>;
+    /** Recognize the next scanned PDF: Reads the text of the newest PDF in the library whose analysis found none and that has not been tried, with macOS Vision. Run by the idle job. (`pdf.ocr.sweep`, writes) */
+    ocrSweep(params?: PdfOcrSweepParams): Promise<PdfOcrSweepResult>;
+    /** Read aloud: Read a reader's text aloud with the system's speech (or the user's own speech command), sentence by sentence, from an item and UTF-16 offset or from the top. items are reading mode's items (key-reflow); figures, tables, equations and algorithms are never read; skip leaves out headings, footnotes, line numbers, and citations with the reference list. Replaces any reading in progress. (`pdf.readAloud.start`) */
+    readAloudStart(params: PdfReadAloudStartParams): Promise<PdfReadAloudStartResult>;
+    /** Control reading aloud: Pause or carry on (playPause), move a sentence (next, previous), stop, or set the speed (rate, with rate 0.5 to 3, 1 = normal). (`pdf.readAloud.control`) */
+    readAloudControl(params: PdfReadAloudControlParams): Promise<PdfReadAloudControlResult>;
+    /** Read aloud status: The reading's state, the sentence being read (its item and UTF-16 offsets) and the reader it belongs to. (`pdf.readAloud.status`) */
+    readAloudStatus(params?: PdfReadAloudStatusParams): Promise<PdfReadAloudStatusResult>;
+    /** List speech voices: The system's voices Read Aloud can use (macOS say, espeak-ng, Windows speech). (`pdf.readAloud.voices`) */
+    readAloudVoices(params?: PdfReadAloudVoicesParams): Promise<PdfReadAloudVoicesResult>;
+    /** Export PDF with annotations: Save a copy of each source's PDF with its annotations written in as standard PDF annotations that other PDF readers show: text highlights, underlines and strike-throughs on their lines, regions as rectangles and pen drawings as ink, in their palette colours, each with its comment as its note. The source's own PDF is not changed. path names the copy when one source is exported; otherwise copies go to the Downloads folder as "<name> (annotated).pdf". annotations limits it to those annotation ids. skipped counts annotations with nothing to draw. (`pdf.export.annotated`) */
+    exportAnnotated(params?: PdfExportAnnotatedParams): Promise<PdfExportAnnotatedResult>;
+  };
   plugin: {
     /** Uninstall a plugin: Uninstall an explicit installed (third-party) plugin: the kernel turns it off with the plugins that need it, unloads it and forgets its package pin, settings, workspace grants, site grants, permissions and secrets. Its data in every workspace follows data: keep (dormant, still exported and synced, reattached on reinstall), exportThenDelete (a JSON file in the library's Plugin data folder, then deleted, undoably) or delete (undoable from history). Key's own plugins are switched off instead. Returns what was done. (`plugin.uninstall`, writes) */
     uninstall(params: PluginUninstallParams): Promise<PluginUninstallResult>;
+    /** Install a plugin: Install a third-party plugin from the package folder the person chose (its manifest.json and built code): the kernel checks the manifest and the files, copies the package into Key and adds it turned off, so the person turns it on after reading what it asks for. With dryRun the package is only checked and its permissions, with their reasons, are returned. Only the person installs plugins, in Settings › Plugins; other callers are refused. (`plugin.install`, writes) */
+    install(params: PluginInstallParams): Promise<PluginInstallResult>;
     /** Declare plugin data: Record the plugin's data declaration (its manifest's data section: version, item fields, collections, indexes, queryable fields) and build its JSON-path indexes. The kernel calls it when the plugin is enabled; a dormant plugin's data is reattached. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON. (`plugin.data.declare`, writes) */
     dataDeclare(params: PluginDataDeclareParams): Promise<PluginDataDeclareResult>;
     /** Read a plugin field: Read one of the plugin's fields on an item, upgraded to the plugin's current data version; null when unset. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON. (`plugin.data.field.get`) */
@@ -2701,6 +3107,24 @@ export interface KeyActions {
     dataUpgradeStep(params?: PluginDataUpgradeStepParams): Promise<PluginDataUpgradeStepResult>;
     /** Sweep plugin data: Maintenance: purge deleted plugins' data once their deletion can no longer be undone, and item data whose item is gone. Returns how many rows went. (`plugin.data.sweep`, writes) */
     dataSweep(params?: PluginDataSweepParams): Promise<PluginDataSweepResult>;
+  };
+  reading: {
+    /** List reading lists: The workspace's reading lists, oldest first, each with its name and how many sources it shows (sources in the Trash are not counted). (`reading.list.list`) */
+    listList(params?: ReadingListListParams): Promise<ReadingListListResult>;
+    /** Read a reading list: One reading list with its sources in the list's order: title, creators, year, reading status, pages seen, page count, progress (pages seen over page count, 0 to 1), citations and date added. Sources in the Trash are left out; a merged source shows as the one it was merged into. (`reading.list.get`) */
+    listGet(params: ReadingListGetParams): Promise<ReadingListGetResult>;
+    /** Create a reading list: Creates a reading list with a name and, optionally, sources in order. One undoable step. (`reading.list.create`, writes) */
+    listCreate(params: ReadingListCreateParams): Promise<ReadingListCreateResult>;
+    /** Rename a reading list: Renames a reading list. One undoable step. (`reading.list.rename`, writes) */
+    listRename(params: ReadingListRenameParams): Promise<ReadingListRenameResult>;
+    /** Add sources to a reading list: Adds sources at the end of a reading list; sources already on it keep their place. One undoable step. Answers how many were added and the list. (`reading.list.add`, writes) */
+    listAdd(params: ReadingListAddParams): Promise<ReadingListAddResult>;
+    /** Remove sources from a reading list: Takes sources off a reading list (the sources stay in the library). One undoable step. (`reading.list.remove`, writes) */
+    listRemove(params: ReadingListRemoveParams): Promise<ReadingListRemoveResult>;
+    /** Reorder a reading list: Puts a reading list in a new order: items gives the sources in the order wanted (any left out keep their order after them), or preset sorts it once by date added, year, citations or metadata (first author, year, title). Presets sort newest or most cited first, metadata A to Z; descending turns that around. One undoable step. (`reading.list.reorder`, writes) */
+    listReorder(params: ReadingListReorderParams): Promise<ReadingListReorderResult>;
+    /** Delete a reading list: Deletes a reading list (its sources stay in the library). One undoable step: Undo brings the list back. (`reading.list.delete`, writes) */
+    listDelete(params: ReadingListDeleteParams): Promise<ReadingListDeleteResult>;
   };
   review: {
     /** List reviews: List the workspace's reviews with the databases they are made of. (`review.list`) */
@@ -2777,6 +3201,8 @@ export interface KeyActions {
     outputRefresh(params: ReviewOutputRefreshParams): Promise<ReviewOutputRefreshResult>;
     /** Methods or results snippet: A commonly worded methods or results paragraph filled from the review. (`review.output.snippet`) */
     outputSnippet(params: ReviewOutputSnippetParams): Promise<ReviewOutputSnippetResult>;
+    /** Outputs waiting for an add-in: What was inserted for Key Cite in Word (wordDesktop) or LibreOffice (libreOffice) since a time, newest first, rendered again from the saved options, for the add-in to place. (`review.output.outbox`) */
+    outputOutbox(params: ReviewOutputOutboxParams): Promise<ReviewOutputOutboxResult>;
     /** List reviews with counts: List the workspace's reviews with their record and screening counts. (`review.summaries`) */
     summaries(params?: ReviewSummariesParams): Promise<ReviewSummariesResult>;
     /** Open a review file: Create a review from an exported review file's text (or a path to it). (`review.import`, writes) */
@@ -3076,6 +3502,26 @@ export interface KeyActions {
     /** Output delivery: Read whether the browser took an output from the outbox: pending, inserted, failed or expired, with what the extension said. (`review.outbox.status`) */
     outboxStatus(params: ReviewOutboxStatusParams): Promise<ReviewOutboxStatusResult>;
   };
+  rules: {
+    /** List metadata rules: The workspace's metadata rules in the order they run, enabled or not. (`rules.list`) */
+    list(params?: RulesListParams): Promise<RulesListResult>;
+    /** Save a metadata rule: Add a metadata rule (no id) or replace one. Enabled rules fix every source added to the library from then on: imports, the clipper, feeds, merges and metadata updates. Use rules.apply for the sources already there. Undoable. (`rules.save`, writes) */
+    save(params: RulesSaveParams): Promise<RulesSaveResult>;
+    /** Delete a metadata rule: Delete a metadata rule by id; values it already wrote stay. Undoable. (`rules.delete`, writes) */
+    delete(params: RulesDeleteParams): Promise<RulesDeleteResult>;
+    /** Preview a metadata rule: What a rule (saved or not) would change in the library now: how many sources, and the first ones (limit, default 20) with their value before and after. (`rules.preview`) */
+    preview(params: RulesPreviewParams): Promise<RulesPreviewResult>;
+    /** Apply metadata rules: Run the enabled rules (or only those ids) over the sources in the library as one undoable operation, after a pinned history checkpoint. (`rules.apply`, writes) */
+    apply(params?: RulesApplyParams): Promise<RulesApplyResult>;
+    /** List abbreviations: The workspace's journal and series abbreviations: the person's own (learned false) and those learned from the library. (`rules.abbreviations.list`) */
+    abbreviationsList(params?: RulesAbbreviationsListParams): Promise<RulesAbbreviationsListResult>;
+    /** Save an abbreviation: Add or replace the short form of a journal or series name (case and punctuation ignored). It wins over a learned one, fills the short journal name of sources added later and is used when citations are formatted. Undoable. (`rules.abbreviations.save`, writes) */
+    abbreviationsSave(params: RulesAbbreviationsSaveParams): Promise<RulesAbbreviationsSaveResult>;
+    /** Delete an abbreviation: Delete an abbreviation by id. Undoable. (`rules.abbreviations.delete`, writes) */
+    abbreviationsDelete(params: RulesAbbreviationsDeleteParams): Promise<RulesAbbreviationsDeleteResult>;
+    /** Learn abbreviations: Learn abbreviations from the library: each journal's most used short name, and each series' tex.shortseries line in Extra. The person's own entries stay. Answers the entries added or changed. (`rules.abbreviations.learn`, writes) */
+    abbreviationsLearn(params?: RulesAbbreviationsLearnParams): Promise<RulesAbbreviationsLearnResult>;
+  };
   scheduler: {
     /** Set a database's residency: Tell the host's resource scheduler whether an explicit database is shown, warm or put away. Stored data does not change. (`scheduler.residency.set`) */
     residencySet(params: SchedulerResidencySetParams): Promise<SchedulerResidencySetResult>;
@@ -3112,11 +3558,37 @@ export interface KeyActions {
     /** Look for work to index: Wake the workspace's indexing to read anything new or changed: the kernel's index job runs it, and it is safe to run at any time. (`search.index.run`) */
     indexRun(params?: SearchIndexRunParams): Promise<SearchIndexRunResult>;
   };
+  tabs: {
+    /** List tab bookmarks: The workspace's tab bookmarks in their order. Each has its id, title, the tab it reopens (a TabRef) and when it was made. (`tabs.bookmark.list`) */
+    bookmarkList(params?: TabsBookmarkListParams): Promise<TabsBookmarkListResult>;
+    /** Bookmark a tab: Add a bookmark for a tab at the end of the list: a title (1 to 200 characters) and the tab's TabRef. A workspace keeps at most 500 bookmarks. (`tabs.bookmark.add`, writes) */
+    bookmarkAdd(params: TabsBookmarkAddParams): Promise<TabsBookmarkAddResult>;
+    /** Rename a tab bookmark: Give a bookmark another title (1 to 200 characters). Answers the bookmark. (`tabs.bookmark.rename`, writes) */
+    bookmarkRename(params: TabsBookmarkRenameParams): Promise<TabsBookmarkRenameResult>;
+    /** Remove a tab bookmark: Remove a bookmark by id. Answers whether there was one to remove. (`tabs.bookmark.remove`, writes) */
+    bookmarkRemove(params: TabsBookmarkRemoveParams): Promise<TabsBookmarkRemoveResult>;
+    /** Reorder tab bookmarks: Put the bookmarks the id list names first, in that order; the others keep their order after them. Answers the bookmarks in the new order. (`tabs.bookmark.reorder`, writes) */
+    bookmarkReorder(params: TabsBookmarkReorderParams): Promise<TabsBookmarkReorderResult>;
+    /** List saved tab sets: The workspace's saved tab sets, newest change first: each one's id, name, how many tabs it holds and when it was saved and changed, without the tabs themselves. (`tabs.set.list`) */
+    setList(params?: TabsSetListParams): Promise<TabsSetListResult>;
+    /** Get a saved tab set: One saved tab set by id, with its tabs as the shell saved them. (`tabs.set.get`) */
+    setGet(params: TabsSetGetParams): Promise<TabsSetGetResult>;
+    /** Save a tab set: Save the open tabs as a named set (a name of 1 to 200 characters). With an id, replace that set's name and tabs and keep when it was first saved. A workspace keeps at most 100 sets. (`tabs.set.save`, writes) */
+    setSave(params: TabsSetSaveParams): Promise<TabsSetSaveResult>;
+    /** Rename a saved tab set: Give a saved tab set another name (1 to 200 characters). Answers the set. (`tabs.set.rename`, writes) */
+    setRename(params: TabsSetRenameParams): Promise<TabsSetRenameResult>;
+    /** Remove a saved tab set: Remove a saved tab set by id. Answers whether there was one to remove. (`tabs.set.remove`, writes) */
+    setRemove(params: TabsSetRemoveParams): Promise<TabsSetRemoveResult>;
+  };
   ui: {
     /** Inspect UI context: Lists all live workspace windows, groups, tabs and panes. With windowId, also reads that shell's real DOM focus and registered view selections. Omitting windowId never infers the focused window. (`ui.context`) */
     context(params?: UiContextParams): Promise<UiContextResult>;
+    /** Read the menu bar: The app's menu bar as it is now (for the focused window and the tab in front): each menu's entries in order with their labels, command ids, shortcuts and enabled and checked states, and nested menus. Plugins' menus (Library, Source, Annotate, Cite, Tools) are present while their plugin is on and has entries; Insert, Format and Table follow the editor in front. (`ui.menubar.get`) */
+    menubarGet(params?: UiMenubarGetParams): Promise<UiMenubarGetResult>;
     /** Open a tab: Opens a target in the named window, as the shell's own links do: library sections, a note (at a passage), canvas, record (by id or as a row, at a passage), file, terminal, web page, source page (read: its PDF reader with the page as its panel), entity or review. Content already open is focused where it is; otherwise it opens as a tab in groupId, in the focused group, or beside (split) or in place of (here) placement.fromViewId. groupId and placement exclude each other; a target in a named group cannot read. workspaceId may be omitted only for sources, meaning the window's own workspace. Returns the window, and with groupId the opened tab and view. (`ui.tab.open`, writes) */
     tabOpen(params: UiTabOpenParams): Promise<UiTabOpenResult>;
+    /** Open a tab recipe in its workspace: Opens a TabRef (a tab's reopen recipe: a note, source, PDF, page, canvas, entity or plugin view) in the window that shows its workspace, bringing that window forward, or in a new window for the workspace when none shows it. A recipe of the named window's own workspace, or of none, opens in the named window. Content already open is focused where it is. Returns the named window. (`ui.tab.openRef`, writes) */
+    tabOpenRef(params: UiTabOpenRefParams): Promise<UiTabOpenRefResult>;
     /** Activate a tab: Activates a tab belonging to the named window. Never falls back to the focused tab. (`ui.tab.activate`, writes) */
     tabActivate(params: UiTabActivateParams): Promise<UiTabActivateResult>;
     /** Close a tab: Closes the named window's tab through its existing save/unsaved-change checks. Returns whether the user allowed it to close. (`ui.tab.close`, writes) */
@@ -3135,6 +3607,30 @@ export interface KeyActions {
     groupResize(params: UiGroupResizeParams): Promise<UiGroupResizeResult>;
     /** Equalize editor groups: Gives every group of the named window an equal share through the existing shell layout and persistence path. (`ui.group.equalize`, writes) */
     groupEqualize(params: UiGroupEqualizeParams): Promise<UiGroupEqualizeResult>;
+    /** Group tabs: S7: puts tabs of the named window in a tab group, a named, coloured set in the strip. With groupTag, into that group; with groupTag null, out of their group; without it, into a new group (name and color optional: the first unused colour). Pinned tabs stay out of tab groups. A group's tabs sit together in their editor group. (`ui.tab.group`, writes) */
+    tabGroup(params: UiTabGroupParams): Promise<UiTabGroupResult>;
+    /** Change a tab group: S7: renames, recolours, folds (collapsed: only its name shows, and the active tab) or unfolds a tab group of the named window. (`ui.tabGroup.update`, writes) */
+    tabGroupUpdate(params: UiTabGroupUpdateParams): Promise<UiTabGroupUpdateResult>;
+    /** Ungroup or close a tab group: S7: the tab group goes. Its tabs stay out of any group, or with closeTabs they close through their save and unsaved-change checks (stopping at the first the person keeps). (`ui.tabGroup.remove`, writes) */
+    tabGroupRemove(params: UiTabGroupRemoveParams): Promise<UiTabGroupRemoveResult>;
+    /** Read a tab's recipe: S7: the named tab's reopen recipe (TabRef: enough to open its view again, never its live content or drafts) and title, for bookmarks. Null when the tab cannot be reopened (Home). (`ui.tab.ref`) */
+    tabRef(params: UiTabRefParams): Promise<UiTabRefResult>;
+    /** Read a window's tabs: S7: the named window's tabs as it saves them (editor groups of TabRefs, pins, tab groups), for tab sets. (`ui.tabs.saved`) */
+    tabsSaved(params: UiTabsSavedParams): Promise<UiTabsSavedResult>;
+    /** Open a set of tabs: S7: opens saved tabs (a tab set) in the named window after its own, skipping what can no longer be opened; tab groups come back under new ids. (`ui.tabs.restore`, writes) */
+    tabsRestore(params: UiTabsRestoreParams): Promise<UiTabsRestoreResult>;
+    /** Read pane history: What Back and Forward would show in the named pane, nearest first: each place's title and kind (a library section, note, record, source, PDF, document, web page or plugin view). A browser tab lists its own pages first. Hidden panes may be read. (`ui.pane.history.get`) */
+    paneHistoryGet(params: UiPaneHistoryGetParams): Promise<UiPaneHistoryGetResult>;
+    /** Read the bars' layout: What the named window's sidebar and bottom bar show, in order: each section or item (`<pluginId>/<id>`) and each pin (`pin:<target>`), with its title, whether it is hidden, and whether it is available now (a plugin turned off keeps its place). `own` says whether the window's workspace has its own layout rather than the one for all workspaces. (`ui.layout.get`) */
+    layoutGet(params: UiLayoutGetParams): Promise<UiLayoutGetResult>;
+    /** Arrange a bar: Sets the order and hidden entries of the sidebar or the bottom bar, as Customise Sidebar… and Customise Bottom Bar… do. scope app (the default while the workspace has no layout of its own) changes it for all workspaces; workspace gives the window's workspace its own; followApp drops the workspace's own so it follows all workspaces again. Entries left out of order keep their places after the listed ones. (`ui.layout.set`, writes) */
+    layoutSet(params: UiLayoutSetParams): Promise<UiLayoutSetResult>;
+    /** List what can be pinned: Every quick action a running plugin offers (target `<pluginId>/<id>`) and every command in the palette (target `command:<id>`), with its title and icon: what ui.pin.add pins to the sidebar or the bottom bar. (`ui.quickActions.list`) */
+    quickActionsList(params: UiQuickActionsListParams): Promise<UiQuickActionsListResult>;
+    /** Pin to a bar: Pins a quick action or a palette command (a target from ui.quickActions.list) to the end of the sidebar or the bottom bar, where the window's workspace keeps its layout. A pin runs through the command registry, so the command's conditions and its plugin's permissions apply. At most 32 pins per bar. (`ui.pin.add`, writes) */
+    pinAdd(params: UiPinAddParams): Promise<UiPinAddResult>;
+    /** Unpin from a bar: Removes a pin from the sidebar or the bottom bar, with its place and hidden mark. (`ui.pin.remove`, writes) */
+    pinRemove(params: UiPinRemoveParams): Promise<UiPinRemoveResult>;
     /** Navigate pane history: Steps back (-1) or forward (1) in a named visible pane. Retains the shell's dirty/no-entry guards and native web history. An entry already open elsewhere is focused there, as in the existing Back/Forward controls. Web navigation is requested, not awaited. (`ui.pane.navigate`, writes) */
     paneNavigate(params: UiPaneNavigateParams): Promise<UiPaneNavigateResult>;
     /** Focus a pane: Activates and focuses the named tab view or docked panel within the named window. (`ui.pane.focus`, writes) */
@@ -3175,6 +3671,8 @@ export interface KeyActions {
     paneState(params: UiPaneStateParams): Promise<UiPaneStateResult>;
     /** Report a saved record: A record pane reports that its record was saved: its tab reads the saved record and becomes clean. (`ui.pane.saved`, writes) */
     paneSaved(params: UiPaneSavedParams): Promise<UiPaneSavedResult>;
+    /** Search everything: Opens the named window's search (Search Everything…), with `text` already typed in it when given: a selection looked up. (`ui.search.open`, writes) */
+    searchOpen(params: UiSearchOpenParams): Promise<UiSearchOpenResult>;
     /** Preview a search result: Opens a search hit (and its neighbours from results, for stepping) in the preview beside the named search view. (`ui.search.preview`, writes) */
     searchPreview(params: UiSearchPreviewParams): Promise<UiSearchPreviewResult>;
     /** Focus a place in an open PDF: Queues a page, position, highlight or passage in the workspace's open reader of the document (Show in PDF). The reader must already be open. (`ui.reader.focus`, writes) */

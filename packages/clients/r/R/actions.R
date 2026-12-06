@@ -26,16 +26,18 @@ key_history_redo <- function(client, ...) {
 
 #' Library edit history
 #'
-#' Read the existing workspace journal; limit defaults to 20 (at most 200; with actor, 1000: an agent thread's entries are kept 30 days or the latest 1000). With actor ("agent:<threadId>"), only the entries that agent thread made. Each entry says its actor (null: the person). Action `history.list`.
+#' Read the existing workspace journal, newest first; limit defaults to 20 (at most 200 a page; with actor, 1000: an agent thread's entries are kept 30 days or the latest 1000). With actor ("agent:<threadId>"), only the entries that agent thread made; with sourceId, only the entries that changed that source; with before, only entries older than that seq. next is the before of the following page (null at the end). Each entry says its actor (null: the person), its stable id, clock (hlc), device, whether it is pinned, and changes: the values it changed ({sourceId or table, field, label, before, after, truncated when shortened}; at most 30, moreChanges counts the rest). Action `history.list`.
 #'
 #' @param client A client from [key_client()].
 #' @param actor string or null.
+#' @param before integer or null.
 #' @param limit integer or null.
+#' @param sourceId string or null.
 #' @param ... Other parameters, by name.
 #' @return The action's result, parsed from JSON.
 #' @export
-key_history_list <- function(client, actor = NULL, limit = NULL, ...) {
-  key_run(client, "history.list", c(list(actor = actor, limit = limit), list(...)))
+key_history_list <- function(client, actor = NULL, before = NULL, limit = NULL, sourceId = NULL, ...) {
+  key_run(client, "history.list", c(list(actor = actor, before = before, limit = limit, sourceId = sourceId), list(...)))
 }
 
 #' Undo one library edit
@@ -49,6 +51,89 @@ key_history_list <- function(client, actor = NULL, limit = NULL, ...) {
 #' @export
 key_history_undo_entry <- function(client, seq = NULL, ...) {
   key_run(client, "history.undoEntry", c(list(seq = seq), list(...)))
+}
+
+#' Revert a library edit
+#'
+#' Write the reverse of one journal entry (by seq) as a new entry: a live entry's earlier values come back, an undone entry is re-applied. With fields, only those fields. Values changed since the entry come back as conflicts and nothing is written, unless force is true. Action `history.revert` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param fields array or null.
+#' @param force boolean or null.
+#' @param seq integer, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_history_revert <- function(client, fields = NULL, force = NULL, seq = NULL, ...) {
+  key_run(client, "history.revert", c(list(fields = key_array(fields), force = force, seq = seq), list(...)))
+}
+
+#' Roll back library edits
+#'
+#' Roll back to one journal entry (by seq): every later entry still in effect is undone as a whole, newest first, in one step that one Undo reverses; with sourceId, only the later entries that changed that source (with all their changes). Values changed since those entries come back as conflicts and nothing is written, unless force is true. undone lists the entries rolled back; outside, those whose changes outside the library stay. Action `history.rollback` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param force boolean or null.
+#' @param seq integer, required.
+#' @param sourceId string or null.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_history_rollback <- function(client, force = NULL, seq = NULL, sourceId = NULL, ...) {
+  key_run(client, "history.rollback", c(list(force = force, seq = seq, sourceId = sourceId), list(...)))
+}
+
+#' Pin a library edit
+#'
+#' Pin one journal entry (by seq) so retention and compaction keep it however old it gets, or unpin it. Returns whether the entry exists. Action `history.pin` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param pinned boolean, required.
+#' @param seq integer, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_history_pin <- function(client, pinned = NULL, seq = NULL, ...) {
+  key_run(client, "history.pin", c(list(pinned = pinned, seq = seq), list(...)))
+}
+
+#' History settings
+#'
+#' How long the workspace's journal is kept: keepDays (null: forever), maxBytes (null: no limit) and compactAfterDays (one actor's plain edits of a day are combined after that many days). Pinned entries and checkpoints are always kept. Action `history.settings.get`.
+#'
+#' @param client A client from [key_client()].
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_history_settings_get <- function(client, ...) {
+  key_run(client, "history.settings.get", c(list(), list(...)))
+}
+
+#' Change history settings
+#'
+#' Set how long the workspace's journal is kept and apply it at once: entries older than keepDays (null: forever), or past maxBytes (null: no limit), are removed for good; after compactAfterDays one actor's plain edits of a day become one entry. Pinned entries and checkpoints are always kept. Returns the settings. Action `history.settings.set` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param compactAfterDays integer, required.
+#' @param keepDays integer or null, required.
+#' @param maxBytes integer or null, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_history_settings_set <- function(client, compactAfterDays = NULL, keepDays = NULL, maxBytes = NULL, ...) {
+  key_run(client, "history.settings.set", c(list(compactAfterDays = compactAfterDays, keepDays = keepDays, maxBytes = maxBytes), list(...)))
+}
+
+#' History size
+#'
+#' The workspace journal's size: its entries, how many are pinned, the bytes they take and when the oldest was made (milliseconds, null when empty). Action `history.stats`.
+#'
+#' @param client A client from [key_client()].
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_history_stats <- function(client, ...) {
+  key_run(client, "history.stats", c(list(), list(...)))
 }
 
 #' Undo an agent's library edits
@@ -381,19 +466,6 @@ key_fill_property_recipe_save <- function(client, config = NULL, name = NULL, ..
   key_run(client, "fill.property.recipe.save", c(list(config = config, name = name), list(...)))
 }
 
-#' List a source's highlights
-#'
-#' List the highlights and notes on the source an explicit source id or file content hash names, in their stored order. A hash no source has falls back to the existing legacy-library annotations. Action `annotation.highlight.list`.
-#'
-#' @param client A client from [key_client()].
-#' @param hash string, required.
-#' @param ... Other parameters, by name.
-#' @return The action's result, parsed from JSON.
-#' @export
-key_annotation_highlight_list <- function(client, hash = NULL, ...) {
-  key_run(client, "annotation.highlight.list", c(list(hash = hash), list(...)))
-}
-
 #' List library documents
 #'
 #' Read a page of the semantic library's documents with status counts. filter is the existing document filter; projectId, removed, sort, statuses and documentHashes override its fields when given. limit defaults to 100 (1–500), offset to 0; nextOffset is null on the last page. Action `library.document.list`.
@@ -593,16 +665,17 @@ key_library_project_folders_list <- function(client, ...) {
 
 #' Scan a project folder
 #'
-#' Scan an explicit project folder (at most maxEntries, default 10000) and import its PDFs in the background. Action `library.projectFolders.scan` (writes).
+#' Scan an explicit project folder (at most maxEntries, default 10000) and import its PDFs in the background. With mirrorFolders, its folders become nested collections holding their PDFs. Action `library.projectFolders.scan` (writes).
 #'
 #' @param client A client from [key_client()].
 #' @param id string, required.
 #' @param maxEntries integer or null.
+#' @param mirrorFolders boolean or null.
 #' @param ... Other parameters, by name.
 #' @return The action's result, parsed from JSON.
 #' @export
-key_library_project_folders_scan <- function(client, id = NULL, maxEntries = NULL, ...) {
-  key_run(client, "library.projectFolders.scan", c(list(id = id, maxEntries = maxEntries), list(...)))
+key_library_project_folders_scan <- function(client, id = NULL, maxEntries = NULL, mirrorFolders = NULL, ...) {
+  key_run(client, "library.projectFolders.scan", c(list(id = id, maxEntries = maxEntries, mirrorFolders = mirrorFolders), list(...)))
 }
 
 #' Register a workspace file
@@ -741,16 +814,17 @@ key_library_web_apply_metadata <- function(client, fresh = NULL, html = NULL, ht
 
 #' Add files
 #'
-#' Add explicit files (PDFs, documents, media) to the library, into an optional collection, and index them. Action `library.import.files` (writes).
+#' Add explicit files (PDFs, documents, media) to the library, into an optional collection, and index them. With mirrorFolders, a folder among the paths becomes nested collections, one per folder. Action `library.import.files` (writes).
 #'
 #' @param client A client from [key_client()].
 #' @param collectionId string or null.
+#' @param mirrorFolders boolean or null.
 #' @param paths array, required.
 #' @param ... Other parameters, by name.
 #' @return The action's result, parsed from JSON.
 #' @export
-key_library_import_files <- function(client, collectionId = NULL, paths = NULL, ...) {
-  key_run(client, "library.import.files", c(list(collectionId = collectionId, paths = key_array(paths)), list(...)))
+key_library_import_files <- function(client, collectionId = NULL, mirrorFolders = NULL, paths = NULL, ...) {
+  key_run(client, "library.import.files", c(list(collectionId = collectionId, mirrorFolders = mirrorFolders, paths = key_array(paths)), list(...)))
 }
 
 #' Attach a file to a source
@@ -903,6 +977,20 @@ key_scheduler_job_run <- function(client, job = NULL, ...) {
 #' @export
 key_plugin_uninstall <- function(client, data = NULL, plugin = NULL, ...) {
   key_run(client, "plugin.uninstall", c(list(data = data, plugin = plugin), list(...)))
+}
+
+#' Install a plugin
+#'
+#' Install a third-party plugin from the package folder the person chose (its manifest.json and built code): the kernel checks the manifest and the files, copies the package into Key and adds it turned off, so the person turns it on after reading what it asks for. With dryRun the package is only checked and its permissions, with their reasons, are returned. Only the person installs plugins, in Settings › Plugins; other callers are refused. Action `plugin.install` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param dryRun boolean or null. Check and list what it asks for, without installing
+#' @param path string, required. The absolute path of the plugin's package folder
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_plugin_install <- function(client, dryRun = NULL, path = NULL, ...) {
+  key_run(client, "plugin.install", c(list(dryRun = dryRun, path = path), list(...)))
 }
 
 #' Declare plugin data
@@ -1272,6 +1360,209 @@ key_access_route_list <- function(client, institution = NULL, pace = NULL, proxy
 #' @export
 key_access_platform_list <- function(client, ...) {
   key_run(client, "access.platform.list", c(list(), list(...)))
+}
+
+#' List a source's highlights
+#'
+#' List the highlights and notes on the source an explicit source id or file content hash names, in their stored order, as annotation model v2 payloads (older ones upgraded as read). A hash no source has falls back to the existing legacy-library annotations. Action `annotation.highlight.list`.
+#'
+#' @param client A client from [key_client()].
+#' @param hash string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_annotation_highlight_list <- function(client, hash = NULL, ...) {
+  key_run(client, "annotation.highlight.list", c(list(hash = hash), list(...)))
+}
+
+#' Find annotations
+#'
+#' Annotations across the workspace's sources matching every filter given: palette colours, words in the quote or comment, tags (on the annotation or linked to it), kinds and explicit source ids. sort is updated (newest first, the default) or source (by source title, then place in it); limit (default 200, at most 2000) and offset page through them. Each item has its source's id and title, its page and the annotation (model v2); total counts them all. Action `annotation.query`.
+#'
+#' @param client A client from [key_client()].
+#' @param colors array.
+#' @param ids array. Annotation ids
+#' @param kinds array.
+#' @param limit integer or null.
+#' @param offset integer or null.
+#' @param sort one of "updated", "source", null.
+#' @param sources array.
+#' @param tags array.
+#' @param text string or null.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_annotation_query <- function(client, colors = NULL, ids = NULL, kinds = NULL, limit = NULL, offset = NULL, sort = NULL, sources = NULL, tags = NULL, text = NULL, ...) {
+  key_run(client, "annotation.query", c(list(colors = key_array(colors), ids = key_array(ids), kinds = key_array(kinds), limit = limit, offset = offset, sort = sort, sources = key_array(sources), tags = key_array(tags), text = text), list(...)))
+}
+
+#' Export annotations
+#'
+#' The annotations matching every filter given (as annotation.query, or ids for chosen ones), grouped by source in reading order, as Markdown, HTML and plain text: each quote with its in-text citation and page and its comment, then the references, in the workspace's citation style through the cite.processor seam. While no citation processor is on, each quote names its source's title and page and there is no reference list (cited is false). Bookmarks and annotations with neither words nor a comment are left out; at most 10000. Action `annotation.export`.
+#'
+#' @param client A client from [key_client()].
+#' @param colors array.
+#' @param ids array. Annotation ids
+#' @param kinds array.
+#' @param locale string or null.
+#' @param sources array.
+#' @param style string or null. A citation style id (the workspace's by default)
+#' @param tags array.
+#' @param text string or null.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_annotation_export <- function(client, colors = NULL, ids = NULL, kinds = NULL, locale = NULL, sources = NULL, style = NULL, tags = NULL, text = NULL, ...) {
+  key_run(client, "annotation.export", c(list(colors = key_array(colors), ids = key_array(ids), kinds = key_array(kinds), locale = locale, sources = key_array(sources), style = style, tags = key_array(tags), text = text), list(...)))
+}
+
+#' List the highlight palette
+#'
+#' The workspace's annotation palette in its order: each entry's id, name, meaning, theme token or picked hex colour and shortcut. A new workspace starts with Key's entries. With includeDeleted, removed entries are listed too (annotations of a removed entry keep its last colour). Action `annotation.palette.list`.
+#'
+#' @param client A client from [key_client()].
+#' @param includeDeleted boolean or null.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_annotation_palette_list <- function(client, includeDeleted = NULL, ...) {
+  key_run(client, "annotation.palette.list", c(list(includeDeleted = includeDeleted), list(...)))
+}
+
+#' Add or change palette entries
+#'
+#' Add palette entries (no id) or change existing ones by id: name, meaning, a theme token or an exact hex colour (#rrggbb or #rrggbbaa, kept as picked) and a shortcut. Answers the whole palette. Action `annotation.palette.set` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param entries array, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_annotation_palette_set <- function(client, entries = NULL, ...) {
+  key_run(client, "annotation.palette.set", c(list(entries = key_array(entries)), list(...)))
+}
+
+#' Remove palette entries
+#'
+#' Remove explicit palette entries by id. Annotations in a removed entry keep its last colour. Answers the palette. Action `annotation.palette.remove` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param ids array, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_annotation_palette_remove <- function(client, ids = NULL, ...) {
+  key_run(client, "annotation.palette.remove", c(list(ids = key_array(ids)), list(...)))
+}
+
+#' Reorder the palette
+#'
+#' Put the palette entries an explicit id list names first, in that order; the others keep their order after them. Answers the palette. Action `annotation.palette.reorder` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param ids array, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_annotation_palette_reorder <- function(client, ids = NULL, ...) {
+  key_run(client, "annotation.palette.reorder", c(list(ids = key_array(ids)), list(...)))
+}
+
+#' Recolour annotations
+#'
+#' Give annotations another palette entry in bulk: those an explicit id list names, those on explicit sources, those of one palette entry (from), or the ones matching all of these given. Answers how many changed. Action `annotation.recolor` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param from string or null.
+#' @param ids array.
+#' @param sourceIds array.
+#' @param to string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_annotation_recolor <- function(client, from = NULL, ids = NULL, sourceIds = NULL, to = NULL, ...) {
+  key_run(client, "annotation.recolor", c(list(from = from, ids = key_array(ids), sourceIds = key_array(sourceIds), to = to), list(...)))
+}
+
+#' Anchor annotations again
+#'
+#' Find the quoted text of an explicit source's PDF annotations (all, or explicit ids) in its current PDF, by the quote and the text before and after it, and anchor them there again. Answers how many were anchored, how many only approximately, and the ids whose text is no longer in the PDF (left as they were). Action `annotation.reanchor` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param ids array.
+#' @param sourceId string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_annotation_reanchor <- function(client, ids = NULL, sourceId = NULL, ...) {
+  key_run(client, "annotation.reanchor", c(list(ids = key_array(ids), sourceId = sourceId), list(...)))
+}
+
+#' Merge highlights
+#'
+#' Merge two or more text highlights of one source's PDF into the first in reading order: their rectangles together, texts joined, comments as paragraphs, tags together and mergedFrom naming the others. Links and quotes in notes that pointed at the others point at the merged one. Undoable in one step. Action `annotation.merge` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param ids array, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_annotation_merge <- function(client, ids = NULL, ...) {
+  key_run(client, "annotation.merge", c(list(ids = key_array(ids)), list(...)))
+}
+
+#' Move annotations to another source
+#'
+#' Move annotations (or, with copy, copies of them) to another source, such as another attachment of the same work. Text highlights in a PDF are found again by their quote in the other source's PDF; those whose text is not there stay where they were and are listed. A move takes its links along. Undoable in one step. Action `annotation.move` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param copy boolean or null.
+#' @param ids array, required.
+#' @param toSource string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_annotation_move <- function(client, copy = NULL, ids = NULL, toSource = NULL, ...) {
+  key_run(client, "annotation.move", c(list(copy = copy, ids = key_array(ids), toSource = toSource), list(...)))
+}
+
+#' List automations
+#'
+#' Every automation in the workspace, enabled or not: its trigger, conditions and steps, when a timed one runs next, how often it ran and its last error. Action `automations.list`.
+#'
+#' @param client A client from [key_client()].
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_automations_list <- function(client, ...) {
+  key_run(client, "automations.list", c(list(), list(...)))
+}
+
+#' Save an automation
+#'
+#' Add an automation (no id) or replace one. trigger.kind is event (a fact such as item.created, item.updated, tag.changed or a family like item.*, optionally only for item kinds or changed fields), row (a database's rows created, updated or deleted, optionally only when some columns changed), schedule (every everyMinutes) or cron (minute hour day month weekday, on the wall clock; offsetMinutes is the clock's offset from UTC). conditions are library filters the event's item must match. Each step is a catalogue action with parameters; a string "{{path}}" takes the value at path in the run (event.*, item.*, row.id, automation.id, now) and {{path}} inside text takes its text. Each step runs through the kernel as the Automations plugin. An automation runs at most 20 times a minute. Undoable. Action `automations.save` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param automation object, required.
+#' @param offsetMinutes integer or null.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_automations_save <- function(client, automation = NULL, offsetMinutes = NULL, ...) {
+  key_run(client, "automations.save", c(list(automation = automation, offsetMinutes = offsetMinutes), list(...)))
+}
+
+#' Delete an automation
+#'
+#' Delete an automation. Undoable. Action `automations.delete` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param id string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_automations_delete <- function(client, id = NULL, ...) {
+  key_run(client, "automations.delete", c(list(id = id), list(...)))
 }
 
 #' List automatic exports
@@ -1709,7 +2000,7 @@ key_library_bibliography_export_text <- function(client, format = NULL, options 
 
 #' Copy references
 #'
-#' Explicit library sources (ids), or works outside the library in a source's shape (sources), as text in a quick-copy format (sources wins when both are given): bibtex, biblatex, ris, csl-json, pandoc, latex or keys. Action `library.bibliography.copy`.
+#' Explicit library sources (ids), or works outside the library in a source's shape (sources), as text in a quick-copy format (sources wins when both are given): bibtex, biblatex, ris, csl-json, pandoc, latex or keys; for library sources also key-cite or key-cite-in-text, the citation Key pastes as a live citation ({v, items: [{sourceId}], mode} as JSON text). Action `library.bibliography.copy`.
 #'
 #' @param client A client from [key_client()].
 #' @param format string, required.
@@ -2177,14 +2468,218 @@ key_database_sweep <- function(client, ...) {
 
 #' Run auto-add rules
 #'
-#' Add the library items that match each database's auto-add rules. Runs at idle priority; the scheduler's autoAdd job, asked for after each change in the workspace. Answers the databases that changed. Action `database.autoAdd.run` (writes).
+#' Add the library items that match auto-add rules: one rule (databaseId and ruleId; each rule's automation runs this after a library change) or every database's (the daily autoAdd job). Runs at idle priority. Answers the databases that changed. Action `database.autoAdd.run` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param databaseId string. With ruleId: run only this database's rule
+#' @param ruleId string. The rule to run (with databaseId)
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_database_auto_add_run <- function(client, databaseId = NULL, ruleId = NULL, ...) {
+  key_run(client, "database.autoAdd.run", c(list(databaseId = databaseId, ruleId = ruleId), list(...)))
+}
+
+#' Save a database container
+#'
+#' Create or update a container: one record that keeps several table databases together (their order is the table switcher's). Each member must be a table database. Give the record's revision to update one. Action `database.container.save` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param databases array, required.
+#' @param expectedRevision integer.
+#' @param id string.
+#' @param title string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_database_container_save <- function(client, databases = NULL, expectedRevision = NULL, id = NULL, title = NULL, ...) {
+  key_run(client, "database.container.save", c(list(databases = key_array(databases), expectedRevision = expectedRevision, id = id, title = title), list(...)))
+}
+
+#' Get a database container
+#'
+#' A container's record and its member databases' records, in order (members since deleted are left out). Action `database.container.get`.
+#'
+#' @param client A client from [key_client()].
+#' @param id string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_database_container_get <- function(client, id = NULL, ...) {
+  key_run(client, "database.container.get", c(list(id = id), list(...)))
+}
+
+#' New table in a container
+#'
+#' Create a table database at the end of a container: its record, its schema (pointing at the container) and the container's list. Action `database.container.addTable` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param id string, required.
+#' @param title string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_database_container_add_table <- function(client, id = NULL, title = NULL, ...) {
+  key_run(client, "database.container.addTable", c(list(id = id, title = title), list(...)))
+}
+
+#' List tasks
+#'
+#' Tasks across every database that has a done role: open ones by due date (undated last), then done ones when asked. Filter by assignee, a due date to be due by, or one database. Action `database.tasks.list`.
+#'
+#' @param client A client from [key_client()].
+#' @param assignee string.
+#' @param databaseId string.
+#' @param dueBy string. YYYY-MM-DD: tasks due on or before it
+#' @param includeDone boolean.
+#' @param limit integer.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_database_tasks_list <- function(client, assignee = NULL, databaseId = NULL, dueBy = NULL, includeDone = NULL, limit = NULL, ...) {
+  key_run(client, "database.tasks.list", c(list(assignee = assignee, databaseId = databaseId, dueBy = dueBy, includeDone = includeDone, limit = limit), list(...)))
+}
+
+#' List shared types
+#'
+#' The shared types databases can adopt (each a set of fields), by name. Action `database.type.list`.
 #'
 #' @param client A client from [key_client()].
 #' @param ... Other parameters, by name.
 #' @return The action's result, parsed from JSON.
 #' @export
-key_database_auto_add_run <- function(client, ...) {
-  key_run(client, "database.autoAdd.run", c(list(), list(...)))
+key_database_type_list <- function(client, ...) {
+  key_run(client, "database.type.list", c(list(), list(...)))
+}
+
+#' Save a shared type
+#'
+#' Create a type (no id) or update one (give expectedRevision). Every type has the title; field keys are unique. Databases that adopt it stop mapping fields that went or changed type. Action `database.type.save` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param expectedRevision integer.
+#' @param type object, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_database_type_save <- function(client, expectedRevision = NULL, type = NULL, ...) {
+  key_run(client, "database.type.save", c(list(expectedRevision = expectedRevision, type = type), list(...)))
+}
+
+#' Delete a shared type
+#'
+#' Delete a type no database adopts. Action `database.type.delete` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param id string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_database_type_delete <- function(client, id = NULL, ...) {
+  key_run(client, "database.type.delete", c(list(id = id), list(...)))
+}
+
+#' Save a view of a type
+#'
+#' Create or update a workspace record of kind view that shows the rows of every database adopting a type, with a stored view (filter, sorts, hidden fields). Action `database.typeView.save` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param expectedRevision integer.
+#' @param id string.
+#' @param title string, required.
+#' @param typeId string, required.
+#' @param view object.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_database_type_view_save <- function(client, expectedRevision = NULL, id = NULL, title = NULL, typeId = NULL, view = NULL, ...) {
+  key_run(client, "database.typeView.save", c(list(expectedRevision = expectedRevision, id = id, title = title, typeId = typeId, view = view), list(...)))
+}
+
+#' Read a view of a type
+#'
+#' A window of a view of a type: the rows of every adopting database (cells keyed by field, the title as title), filtered and sorted like a database's view; each shown row's database. Action `database.typeView.window`.
+#'
+#' @param client A client from [key_client()].
+#' @param id string, required.
+#' @param limit integer, required.
+#' @param offset integer, required.
+#' @param view object.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_database_type_view_window <- function(client, id = NULL, limit = NULL, offset = NULL, view = NULL, ...) {
+  key_run(client, "database.typeView.window", c(list(id = id, limit = limit, offset = offset, view = view), list(...)))
+}
+
+#' Edit a cell in a view of a type
+#'
+#' Write one field of a row shown in a view of a type; it goes to the row's own database, as database.apply. Action `database.typeView.setCell` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param field string, required. A field key of the type, or title
+#' @param rowId string, required.
+#' @param value any, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_database_type_view_set_cell <- function(client, field = NULL, rowId = NULL, value = NULL, ...) {
+  key_run(client, "database.typeView.setCell", c(list(field = field, rowId = rowId, value = value), list(...)))
+}
+
+#' List templates
+#'
+#' The templates a database can make for each new row, by name. Action `database.template.list`.
+#'
+#' @param client A client from [key_client()].
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_database_template_list <- function(client, ...) {
+  key_run(client, "database.template.list", c(list(), list(...)))
+}
+
+#' Save a template
+#'
+#' Create a template (no id) or update one (give expectedRevision): rows to make in a database, with placeholders filled from the new row and today's date. A database runs it for each new row after a setAddTemplate op. Action `database.template.save` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param expectedRevision integer.
+#' @param template object, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_database_template_save <- function(client, expectedRevision = NULL, template = NULL, ...) {
+  key_run(client, "database.template.save", c(list(expectedRevision = expectedRevision, template = template), list(...)))
+}
+
+#' Delete a template
+#'
+#' Delete a template no database makes for its new rows. Action `database.template.delete` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param id string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_database_template_delete <- function(client, id = NULL, ...) {
+  key_run(client, "database.template.delete", c(list(id = id), list(...)))
+}
+
+#' Show the citation network
+#'
+#' The citation network around library sources (seeds): the works they cite (backward: the references Key matched, else OpenAlex's list) and the works citing them (forward, from OpenAlex), stepping out depth times (1 or 2), kept to limit works (default 100, at most 500) ranked by how many of the others they link to. Nodes have the OpenAlex id, title, year, authors, DOI, venue, citation count, whether they are a seed, their depth, their links and the library source they are, if any; edges say which work cites which. unresolved lists seeds OpenAlex does not know and that have no matched references; dropped counts works left out by limit. Action `library.source.network`.
+#'
+#' @param client A client from [key_client()].
+#' @param depth integer or null.
+#' @param direction one of "backward", "forward", "both", null.
+#' @param limit integer or null.
+#' @param seeds array, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_library_source_network <- function(client, depth = NULL, direction = NULL, limit = NULL, seeds = NULL, ...) {
+  key_run(client, "library.source.network", c(list(depth = depth, direction = direction, limit = limit, seeds = key_array(seeds)), list(...)))
 }
 
 #' Find EndNote libraries
@@ -2279,6 +2774,185 @@ key_library_endnote_sync <- function(client, force = NULL, ...) {
   key_run(client, "library.endnote.sync", c(list(force = force), list(...)))
 }
 
+#' An EPUB book's pages
+#'
+#' An EPUB book of the library made safe to read: its chapters as one page of HTML (no scripts, styles or remote loads; the book's pictures inlined), its table of contents and chapters with their places in the page's text, and that text's length and checksum. Action `epub.book`.
+#'
+#' @param client A client from [key_client()].
+#' @param id string, required. The EPUB book's source id
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_epub_book <- function(client, id = NULL, ...) {
+  key_run(client, "epub.book", c(list(id = id), list(...)))
+}
+
+#' Anchor a passage of an EPUB book
+#'
+#' The anchor a highlight of a passage keeps: its EPUB CFI, and the quote with its context (also as text selectors). Offsets are UTF-16 units into the text of the book's page. Action `epub.anchor`.
+#'
+#' @param client A client from [key_client()].
+#' @param end integer, required. Where it ends
+#' @param id string, required. The EPUB book's source id
+#' @param start integer, required. Where the passage starts
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_epub_anchor <- function(client, end = NULL, id = NULL, start = NULL, ...) {
+  key_run(client, "epub.anchor", c(list(end = end, id = id, start = start), list(...)))
+}
+
+#' Find a place in an EPUB book
+#'
+#' Where an EPUB CFI, or a stored epub-cfi anchor (its CFI, else its quote), is in the text of the book's page: start and end offsets, or null when it is not in the book. Action `epub.resolve`.
+#'
+#' @param client A client from [key_client()].
+#' @param anchor object or null. Or a stored epub-cfi anchor
+#' @param cfi string or null. An EPUB CFI, epubcfi(…)
+#' @param id string, required. The EPUB book's source id
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_epub_resolve <- function(client, anchor = NULL, cfi = NULL, id = NULL, ...) {
+  key_run(client, "epub.resolve", c(list(anchor = anchor, cfi = cfi, id = id), list(...)))
+}
+
+#' An EPUB book in reading mode
+#'
+#' The book's page as reading mode's reflowed document, with its highlights placed in it. Action `epub.reflow.document`.
+#'
+#' @param client A client from [key_client()].
+#' @param id string, required. The EPUB book's source id
+#' @param offset integer or null. A text offset to open at
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_epub_reflow_document <- function(client, id = NULL, offset = NULL, ...) {
+  key_run(client, "epub.reflow.document", c(list(id = id, offset = offset), list(...)))
+}
+
+#' Place a reading-mode selection in an EPUB book
+#'
+#' A selection in reading mode, placed in the text of the book's page: certain when its ends and its text are the page's. Action `epub.reflow.locate`.
+#'
+#' @param client A client from [key_client()].
+#' @param end integer, required. End within the item's part
+#' @param id string, required. The EPUB book's source id
+#' @param item integer, required.
+#' @param part string or null.
+#' @param start integer, required. Start within the item's part
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_epub_reflow_locate <- function(client, end = NULL, id = NULL, item = NULL, part = NULL, start = NULL, ...) {
+  key_run(client, "epub.reflow.locate", c(list(end = end, id = id, item = item, part = part, start = start), list(...)))
+}
+
+#' Show page places in reading mode
+#'
+#' Ranges of the book's page text as reading mode's stretches (item, part, start, end). Action `epub.reflow.project`.
+#'
+#' @param client A client from [key_client()].
+#' @param id string, required. The EPUB book's source id
+#' @param ranges array, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_epub_reflow_project <- function(client, id = NULL, ranges = NULL, ...) {
+  key_run(client, "epub.reflow.project", c(list(id = id, ranges = key_array(ranges)), list(...)))
+}
+
+#' A picture of an EPUB book in reading mode
+#'
+#' A picture reading mode shows, as its inlined data: URL. Action `epub.reflow.resource`.
+#'
+#' @param client A client from [key_client()].
+#' @param id string, required. The EPUB book's source id
+#' @param resource integer, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_epub_reflow_resource <- function(client, id = NULL, resource = NULL, ...) {
+  key_run(client, "epub.reflow.resource", c(list(id = id, resource = resource), list(...)))
+}
+
+#' Read an EPUB book's text for search
+#'
+#' Reads the book's chapters again and keeps their text by section for search (the book is indexed again); the book's title, authors, publisher, year, language, ISBN and description fill in the source's where it has none. Action `epub.extract` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param id string, required. The EPUB book's source id
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_epub_extract <- function(client, id = NULL, ...) {
+  key_run(client, "epub.extract", c(list(id = id), list(...)))
+}
+
+#' Read new EPUB books
+#'
+#' Reads the text of the newest books whose text is not kept for search yet, a few at a time. Run by the background job. Action `epub.sweep` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_epub_sweep <- function(client, ...) {
+  key_run(client, "epub.sweep", c(list(), list(...)))
+}
+
+#' Import KOReader highlights
+#'
+#' Reads the highlights and notes KOReader kept for books (a book's .sdr folder, its metadata .lua file, a folder holding .sdr folders, or KOReader's highlights export .json; the Lua is read as data, never run) and adds them to the matching library sources as annotations: matched by KOReader's checksum of the file, else the file name, else the title and author. On a PDF each highlight is found again in the page text by its quote; elsewhere it keeps a quote anchor. Importing again adds only new highlights. Books with no matching source are listed with the closest titles; give sourceId to import one book into a source chosen by the person. Action `ereader.koreader.import` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param path string, required. A .sdr folder, a metadata .lua file, a folder of them, or a KOReader highlights .json
+#' @param sourceId string or null. The source to import one book's highlights into, when the person chose it
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_ereader_koreader_import <- function(client, path = NULL, sourceId = NULL, ...) {
+  key_run(client, "ereader.koreader.import", c(list(path = path, sourceId = sourceId), list(...)))
+}
+
+#' Device folder
+#'
+#' The folder books are sent to for an e-reader (a Boox or Kindle sync folder), or null when none is chosen. Action `ereader.device.folder`.
+#'
+#' @param client A client from [key_client()].
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_ereader_device_folder <- function(client, ...) {
+  key_run(client, "ereader.device.folder", c(list(), list(...)))
+}
+
+#' Choose the device folder
+#'
+#' Sets the folder Send to device copies books into (an absolute path to an existing folder, such as a Dropbox, OneDrive or Send to Kindle folder an e-reader syncs); null forgets it. Action `ereader.device.setFolder` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param folder string or null, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_ereader_device_set_folder <- function(client, folder = NULL, ...) {
+  key_run(client, "ereader.device.setFolder", c(list(folder = folder), list(...)))
+}
+
+#' Send to device
+#'
+#' Copies the sources' PDF or EPUB files into the device folder, named Author - Year - Title. A file sent before is replaced; a different book of the same name is kept and this one numbered. Never writes outside the chosen folder. Sources with no PDF or EPUB are listed as skipped. Action `ereader.device.send` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param sources array, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_ereader_device_send <- function(client, sources = NULL, ...) {
+  key_run(client, "ereader.device.send", c(list(sources = key_array(sources)), list(...)))
+}
+
 #' List followed feeds and alerts
 #'
 #' Every subscription with its schedule, counts and, after failures, a problem code (limited, unreachable, gone, blocked, not-a-feed, nothing-to-follow, other). Action `feeds.subscription.list`.
@@ -2297,7 +2971,7 @@ key_feeds_subscription_list <- function(client, ...) {
 #'
 #' @param client A client from [key_client()].
 #' @param config object or null.
-#' @param kind one of "rss", "openalex", "author", "venue", "topic", "citing", "pubmed", required.
+#' @param kind one of "rss", "openalex", "author", "venue", "topic", "citing", "related", "pubmed", required.
 #' @param ... Other parameters, by name.
 #' @return The action's result, parsed from JSON.
 #' @export
@@ -2307,12 +2981,12 @@ key_feeds_subscription_find <- function(client, config = NULL, kind = NULL, ...)
 
 #' Follow a feed or alert
 #'
-#' Follow an RSS/Atom feed (found from a page address when needed), an OpenAlex search, author, journal or topic, new citations of a collection or source, or a PubMed search. Checked at once. Returns the subscription, how many items came in and whether it existed. Action `feeds.subscribe` (writes).
+#' Follow an RSS/Atom feed (found from a page address when needed), an OpenAlex search, author, journal or topic, new citations of a collection, a source or a discovery map's works (config openalexIds), the works OpenAlex lists as related to a map's works (related), or a PubMed search; config readingListId also adds what comes to that reading list. Checked at once. Returns the subscription, how many items came in and whether it existed. Action `feeds.subscribe` (writes).
 #'
 #' @param client A client from [key_client()].
 #' @param config object or null.
 #' @param intervalMinutes integer or null.
-#' @param kind one of "rss", "openalex", "author", "venue", "topic", "citing", "pubmed", required.
+#' @param kind one of "rss", "openalex", "author", "venue", "topic", "citing", "related", "pubmed", required.
 #' @param paused boolean or null.
 #' @param title string or null.
 #' @param ... Other parameters, by name.
@@ -2396,7 +3070,7 @@ key_feeds_from_library <- function(client, ...) {
 #'
 #' @param client A client from [key_client()].
 #' @param config object or null.
-#' @param kind one of "rss", "openalex", "author", "venue", "topic", "citing", "pubmed", required.
+#' @param kind one of "rss", "openalex", "author", "venue", "topic", "citing", "related", "pubmed", required.
 #' @param ... Other parameters, by name.
 #' @return The action's result, parsed from JSON.
 #' @export
@@ -3248,6 +3922,59 @@ key_fill_again_ids <- function(client, ids = NULL, includeEdited = NULL, recipeI
   key_run(client, "fill.againIds", c(list(ids = key_array(ids), includeEdited = includeEdited, recipeId = recipeId), list(...)))
 }
 
+#' Promote highlights to an idea
+#'
+#' A new idea (a note of kind idea) quoting the highlights given, in that order, each linked to its highlight (source#highlight:<id>). The title is the one given, or the start of the first quote. Highlights with neither words nor a comment are left out; at most 500. Action `ideas.promote` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param annotationIds array, required. Annotation ids, in the order to quote them
+#' @param title string or null.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_ideas_promote <- function(client, annotationIds = NULL, title = NULL, ...) {
+  key_run(client, "ideas.promote", c(list(annotationIds = key_array(annotationIds), title = title), list(...)))
+}
+
+#' Add highlights to an idea
+#'
+#' Quotes the highlights given at the end of an existing idea, each linked to its highlight; highlights it quotes already are not added again (added counts the new ones). Action `ideas.attach` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param annotationIds array, required. Annotation ids, in the order to quote them
+#' @param ideaId string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_ideas_attach <- function(client, annotationIds = NULL, ideaId = NULL, ...) {
+  key_run(client, "ideas.attach", c(list(annotationIds = key_array(annotationIds), ideaId = ideaId), list(...)))
+}
+
+#' List ideas
+#'
+#' The workspace's ideas, most recently edited first, each with how many highlights it quotes and from how many sources. Action `ideas.list`.
+#'
+#' @param client A client from [key_client()].
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_ideas_list <- function(client, ...) {
+  key_run(client, "ideas.list", c(list(), list(...)))
+}
+
+#' Read a source's promoted highlights
+#'
+#' Which of a source's highlights are quoted in ideas, and in which: the reader's promoted marks. Action `ideas.promoted`.
+#'
+#' @param client A client from [key_client()].
+#' @param sourceId string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_ideas_promoted <- function(client, sourceId = NULL, ...) {
+  key_run(client, "ideas.promoted", c(list(sourceId = sourceId), list(...)))
+}
+
 #' Get source
 #'
 #' Read a source by id, following merge aliases; null when absent. Action `library.source.get`.
@@ -3261,6 +3988,20 @@ key_library_source_get <- function(client, id = NULL, ...) {
   key_run(client, "library.source.get", c(list(id = id), list(...)))
 }
 
+#' Find a cited place
+#'
+#' Where a citation's locator (page, chapter, section, part, figure, table, paragraph) is in a source's file: a page through the PDF's page labels, a chapter or section through the outline or the headings found, a figure or table through its caption, a paragraph through the analysed paragraphs. What isn't found gives the start of the file and a note. Action `library.source.openAt`.
+#'
+#' @param client A client from [key_client()].
+#' @param locator object or null.
+#' @param sourceId string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_library_source_open_at <- function(client, locator = NULL, sourceId = NULL, ...) {
+  key_run(client, "library.source.openAt", c(list(locator = locator, sourceId = sourceId), list(...)))
+}
+
 #' Library summary
 #'
 #' Read the existing source and note counts for one workspace. Action `library.summary.get`.
@@ -3271,6 +4012,32 @@ key_library_source_get <- function(client, id = NULL, ...) {
 #' @export
 key_library_summary_get <- function(client, ...) {
   key_run(client, "library.summary.get", c(list(), list(...)))
+}
+
+#' Item types
+#'
+#' Read the item types Key knows: id, label, whether the pickers offer it, CSL type, source kind, Zotero, BibTeX, RIS and EndNote names, and the fields the source page shows for each, in the workspace's order (`ordered` marks a type someone reordered). Action `library.itemType.list`.
+#'
+#' @param client A client from [key_client()].
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_library_item_type_list <- function(client, ...) {
+  key_run(client, "library.itemType.list", c(list(), list(...)))
+}
+
+#' Order an item type's fields
+#'
+#' Set the order of the fields the source page shows for one item type in this workspace. Keys listed come first, in that order, and a field from "more fields" listed here joins them; the type's other fields follow. null or an empty list restores Key's order. Action `library.itemType.fields.set` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param fields array or null, required. Field keys in order
+#' @param itemType string, required. An item type id from library.itemType.list
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_library_item_type_fields_set <- function(client, fields = NULL, itemType = NULL, ...) {
+  key_run(client, "library.itemType.fields.set", c(list(fields = key_array(fields), itemType = itemType), list(...)))
 }
 
 #' Describe source selection
@@ -4633,6 +5400,33 @@ key_library_property_set_value <- function(client, hash = NULL, name = NULL, val
   key_run(client, "library.property.setValue", c(list(hash = hash, name = name, value = value), list(...)))
 }
 
+#' Read a document's edited outline
+#'
+#' The outline the person edited for the source an explicit id or content hash names: each heading's title, page (0-based), depth and place down the page. Null when it was never edited (readers then show the outline in the file). Action `library.outline.get`.
+#'
+#' @param client A client from [key_client()].
+#' @param id string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_library_outline_get <- function(client, id = NULL, ...) {
+  key_run(client, "library.outline.get", c(list(id = id), list(...)))
+}
+
+#' Edit a document's outline
+#'
+#' Keep an edited outline for the source an explicit id or content hash names, shown over the outline in its file; null goes back to the file's. Titles are tidied and must not be empty, and no heading is more than one level below the one before it. Answers the outline as kept. Action `library.outline.set` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param entries array or null, required.
+#' @param id string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_library_outline_set <- function(client, entries = NULL, id = NULL, ...) {
+  key_run(client, "library.outline.set", c(list(entries = key_array(entries), id = id), list(...)))
+}
+
 #' Set database search options
 #'
 #' Hand the workspace's database search the keys it may use (by service id), the polite-pool address, the update address and the folder downloaded connector updates are kept in. Sent by the app when a host starts and when a key changes. Action `literature.options.set` (writes).
@@ -5387,6 +6181,22 @@ key_metadata_icons_sweep <- function(client, ...) {
   key_run(client, "metadata.icons.sweep", c(list(), list(...)))
 }
 
+#' Split into chapters
+#'
+#' Break a book into chapter references: each chapter becomes a source of its own, paired with the book as a part, with the book's container, publisher, ISBN and editors and the book PDF's pages it covers. Without chapters, they are found in the book PDF's contents, else Crossref's book-chapter works with its ISBN; preview returns them without adding. One undo removes the chapters again. Action `library.source.split` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param chapters array.
+#' @param from one of "auto", "pdf", "crossref".
+#' @param id string, required.
+#' @param preview boolean.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_library_source_split <- function(client, chapters = NULL, from = NULL, id = NULL, preview = NULL, ...) {
+  key_run(client, "library.source.split", c(list(chapters = key_array(chapters), from = from, id = id, preview = preview), list(...)))
+}
+
 #' List notes
 #'
 #' List notes for a source; omitted or null sourceId lists standalone notes. Action `note.list`.
@@ -5456,6 +6266,146 @@ key_note_delete <- function(client, id = NULL, ...) {
   key_run(client, "note.delete", c(list(id = id), list(...)))
 }
 
+#' Recognize the text of a PDF
+#'
+#' Reads the text in a PDF source's page images on this computer (macOS Vision first, Tesseract where Vision is not there) and keeps it as the text of the pages that have none, so they can be selected, searched and highlighted; the source is indexed again. Takes a few seconds a page. Action `pdf.ocr` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param engine one of "vision", "tesseract", null. vision (macOS) or tesseract; by default the first ready one that reads the languages
+#' @param languages array or null. BCP 47 codes tried first (en, de, ru, uk, zh-Hans, zh-Hant, ja, ko, ar …); by default the engine finds the language itself
+#' @param pages array or null. Zero-based pages to read; by default every page without text of its own
+#' @param source string, required. The PDF source
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_pdf_ocr <- function(client, engine = NULL, languages = NULL, pages = NULL, source = NULL, ...) {
+  key_run(client, "pdf.ocr", c(list(engine = engine, languages = key_array(languages), pages = key_array(pages), source = source), list(...)))
+}
+
+#' Recognized text of a PDF
+#'
+#' The text recognised in a PDF's pages, page by page with each character's box (fractions of the page), as the reader reads page text. Action `pdf.ocr.text`.
+#'
+#' @param client A client from [key_client()].
+#' @param hash string or null. Or the PDF file's SHA-256
+#' @param source string or null. The PDF source
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_pdf_ocr_text <- function(client, hash = NULL, source = NULL, ...) {
+  key_run(client, "pdf.ocr.text", c(list(hash = hash, source = source), list(...)))
+}
+
+#' Stop recognizing text
+#'
+#' Stops the text recognition running for a source; what it kept before stays. Action `pdf.ocr.cancel` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param source string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_pdf_ocr_cancel <- function(client, source = NULL, ...) {
+  key_run(client, "pdf.ocr.cancel", c(list(source = source), list(...)))
+}
+
+#' Text recognition engines
+#'
+#' The text recognition engines on this computer, whether each is ready, and the languages macOS Vision reads. Action `pdf.ocr.engines`.
+#'
+#' @param client A client from [key_client()].
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_pdf_ocr_engines <- function(client, ...) {
+  key_run(client, "pdf.ocr.engines", c(list(), list(...)))
+}
+
+#' Recognize the next scanned PDF
+#'
+#' Reads the text of the newest PDF in the library whose analysis found none and that has not been tried, with macOS Vision. Run by the idle job. Action `pdf.ocr.sweep` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_pdf_ocr_sweep <- function(client, ...) {
+  key_run(client, "pdf.ocr.sweep", c(list(), list(...)))
+}
+
+#' Read aloud
+#'
+#' Read a reader's text aloud with the system's speech (or the user's own speech command), sentence by sentence, from an item and UTF-16 offset or from the top. items are reading mode's items (key-reflow); figures, tables, equations and algorithms are never read; skip leaves out headings, footnotes, line numbers, and citations with the reference list. Replaces any reading in progress. Action `pdf.readAloud.start`.
+#'
+#' @param client A client from [key_client()].
+#' @param command string or null.
+#' @param from object or null.
+#' @param items array, required.
+#' @param rate number or null.
+#' @param reader string, required.
+#' @param skip object.
+#' @param voice string or null.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_pdf_read_aloud_start <- function(client, command = NULL, from = NULL, items = NULL, rate = NULL, reader = NULL, skip = NULL, voice = NULL, ...) {
+  key_run(client, "pdf.readAloud.start", c(list(command = command, from = from, items = key_array(items), rate = rate, reader = reader, skip = skip, voice = voice), list(...)))
+}
+
+#' Control reading aloud
+#'
+#' Pause or carry on (playPause), move a sentence (next, previous), stop, or set the speed (rate, with rate 0.5 to 3, 1 = normal). Action `pdf.readAloud.control`.
+#'
+#' @param client A client from [key_client()].
+#' @param action one of "playPause", "next", "previous", "stop", "rate", required.
+#' @param rate number or null.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_pdf_read_aloud_control <- function(client, action = NULL, rate = NULL, ...) {
+  key_run(client, "pdf.readAloud.control", c(list(action = action, rate = rate), list(...)))
+}
+
+#' Read aloud status
+#'
+#' The reading's state, the sentence being read (its item and UTF-16 offsets) and the reader it belongs to. Action `pdf.readAloud.status`.
+#'
+#' @param client A client from [key_client()].
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_pdf_read_aloud_status <- function(client, ...) {
+  key_run(client, "pdf.readAloud.status", c(list(), list(...)))
+}
+
+#' List speech voices
+#'
+#' The system's voices Read Aloud can use (macOS say, espeak-ng, Windows speech). Action `pdf.readAloud.voices`.
+#'
+#' @param client A client from [key_client()].
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_pdf_read_aloud_voices <- function(client, ...) {
+  key_run(client, "pdf.readAloud.voices", c(list(), list(...)))
+}
+
+#' Export PDF with annotations
+#'
+#' Save a copy of each source's PDF with its annotations written in as standard PDF annotations that other PDF readers show: text highlights, underlines and strike-throughs on their lines, regions as rectangles and pen drawings as ink, in their palette colours, each with its comment as its note. The source's own PDF is not changed. path names the copy when one source is exported; otherwise copies go to the Downloads folder as "<name> (annotated).pdf". annotations limits it to those annotation ids. skipped counts annotations with nothing to draw. Action `pdf.export.annotated`.
+#'
+#' @param client A client from [key_client()].
+#' @param annotations array or null.
+#' @param ids array.
+#' @param path string or null.
+#' @param sourceId string or null.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_pdf_export_annotated <- function(client, annotations = NULL, ids = NULL, path = NULL, sourceId = NULL, ...) {
+  key_run(client, "pdf.export.annotated", c(list(annotations = key_array(annotations), ids = key_array(ids), path = path, sourceId = sourceId), list(...)))
+}
+
 #' Read source reading state
 #'
 #' Read the existing reading state for an explicit source id or reader content hash. Action `library.reading.get`.
@@ -5497,6 +6447,116 @@ key_library_reading_event <- function(client, id = NULL, kind = NULL, page = NUL
 #' @export
 key_library_reading_set <- function(client, ids = NULL, status = NULL, ...) {
   key_run(client, "library.reading.set", c(list(ids = key_array(ids), status = status), list(...)))
+}
+
+#' List reading lists
+#'
+#' The workspace's reading lists, oldest first, each with its name and how many sources it shows (sources in the Trash are not counted). Action `reading.list.list`.
+#'
+#' @param client A client from [key_client()].
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_reading_list_list <- function(client, ...) {
+  key_run(client, "reading.list.list", c(list(), list(...)))
+}
+
+#' Read a reading list
+#'
+#' One reading list with its sources in the list's order: title, creators, year, reading status, pages seen, page count, progress (pages seen over page count, 0 to 1), citations and date added. Sources in the Trash are left out; a merged source shows as the one it was merged into. Action `reading.list.get`.
+#'
+#' @param client A client from [key_client()].
+#' @param id string, required. The reading list's id
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_reading_list_get <- function(client, id = NULL, ...) {
+  key_run(client, "reading.list.get", c(list(id = id), list(...)))
+}
+
+#' Create a reading list
+#'
+#' Creates a reading list with a name and, optionally, sources in order. One undoable step. Action `reading.list.create` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param items array. Source ids (or ids merged into them)
+#' @param name string, required. The list's name
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_reading_list_create <- function(client, items = NULL, name = NULL, ...) {
+  key_run(client, "reading.list.create", c(list(items = key_array(items), name = name), list(...)))
+}
+
+#' Rename a reading list
+#'
+#' Renames a reading list. One undoable step. Action `reading.list.rename` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param id string, required. The reading list's id
+#' @param name string, required. The list's name
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_reading_list_rename <- function(client, id = NULL, name = NULL, ...) {
+  key_run(client, "reading.list.rename", c(list(id = id, name = name), list(...)))
+}
+
+#' Add sources to a reading list
+#'
+#' Adds sources at the end of a reading list; sources already on it keep their place. One undoable step. Answers how many were added and the list. Action `reading.list.add` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param id string, required. The reading list's id
+#' @param items array, required. Source ids (or ids merged into them)
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_reading_list_add <- function(client, id = NULL, items = NULL, ...) {
+  key_run(client, "reading.list.add", c(list(id = id, items = key_array(items)), list(...)))
+}
+
+#' Remove sources from a reading list
+#'
+#' Takes sources off a reading list (the sources stay in the library). One undoable step. Action `reading.list.remove` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param id string, required. The reading list's id
+#' @param items array, required. Source ids (or ids merged into them)
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_reading_list_remove <- function(client, id = NULL, items = NULL, ...) {
+  key_run(client, "reading.list.remove", c(list(id = id, items = key_array(items)), list(...)))
+}
+
+#' Reorder a reading list
+#'
+#' Puts a reading list in a new order: items gives the sources in the order wanted (any left out keep their order after them), or preset sorts it once by date added, year, citations or metadata (first author, year, title). Presets sort newest or most cited first, metadata A to Z; descending turns that around. One undoable step. Action `reading.list.reorder` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param descending boolean or null.
+#' @param id string, required. The reading list's id
+#' @param items array. Source ids (or ids merged into them)
+#' @param preset one of "added", "year", "citations", "metadata".
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_reading_list_reorder <- function(client, descending = NULL, id = NULL, items = NULL, preset = NULL, ...) {
+  key_run(client, "reading.list.reorder", c(list(descending = descending, id = id, items = key_array(items), preset = preset), list(...)))
+}
+
+#' Delete a reading list
+#'
+#' Deletes a reading list (its sources stay in the library). One undoable step: Undo brings the list back. Action `reading.list.delete` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param id string, required. The reading list's id
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_reading_list_delete <- function(client, id = NULL, ...) {
+  key_run(client, "reading.list.delete", c(list(id = id), list(...)))
 }
 
 #' List reviews
@@ -6016,7 +7076,7 @@ key_review_output_render <- function(client, output = NULL, path = NULL, reviewI
 #' @param output object, required.
 #' @param path string or null. For the file target: the .tex or Markdown file. Insert finds the output's marked block there and replaces it, or adds it at the end, and writes a figure beside it.
 #' @param reviewId string, required.
-#' @param target string or null. docx, note, latex, googleDocs, generic, file (a .tex or Markdown file, with path) or wordDesktop
+#' @param target string or null. docx, note, latex, googleDocs, generic, file (a .tex or Markdown file, with path), wordDesktop or libreOffice (Key Cite takes it from review.output.outbox)
 #' @param ... Other parameters, by name.
 #' @return The action's result, parsed from JSON.
 #' @export
@@ -6051,6 +7111,21 @@ key_review_output_refresh <- function(client, document = NULL, reviewId = NULL, 
 #' @export
 key_review_output_snippet <- function(client, reviewId = NULL, section = NULL, ...) {
   key_run(client, "review.output.snippet", c(list(reviewId = reviewId, section = section), list(...)))
+}
+
+#' Outputs waiting for an add-in
+#'
+#' What was inserted for Key Cite in Word (wordDesktop) or LibreOffice (libreOffice) since a time, newest first, rendered again from the saved options, for the add-in to place. Action `review.output.outbox`.
+#'
+#' @param client A client from [key_client()].
+#' @param after integer or null. Only outputs inserted after this time (ms since 1970); the last day when left out
+#' @param reviewId string or null. One review; every review when left out
+#' @param target string, required. wordDesktop or libreOffice
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_review_output_outbox <- function(client, after = NULL, reviewId = NULL, target = NULL, ...) {
+  key_run(client, "review.output.outbox", c(list(after = after, reviewId = reviewId, target = target), list(...)))
 }
 
 #' List reviews with counts
@@ -8209,6 +9284,123 @@ key_review_duplicates_unfold <- function(client, person = NULL, reviewId = NULL,
   key_run(client, "review.duplicates.unfold", c(list(person = person, reviewId = reviewId, rowId = rowId), list(...)))
 }
 
+#' List metadata rules
+#'
+#' The workspace's metadata rules in the order they run, enabled or not. Action `rules.list`.
+#'
+#' @param client A client from [key_client()].
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_rules_list <- function(client, ...) {
+  key_run(client, "rules.list", c(list(), list(...)))
+}
+
+#' Save a metadata rule
+#'
+#' Add a metadata rule (no id) or replace one. Enabled rules fix every source added to the library from then on: imports, the clipper, feeds, merges and metadata updates. Use rules.apply for the sources already there. Undoable. Action `rules.save` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param rule object, required. A metadata rule: where every filter in match matches, op set writes value, replace turns a field whose whole value is from (ignoring case) into to, regex replaces every match of pattern with replacement ($1 names a group).
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_rules_save <- function(client, rule = NULL, ...) {
+  key_run(client, "rules.save", c(list(rule = rule), list(...)))
+}
+
+#' Delete a metadata rule
+#'
+#' Delete a metadata rule by id; values it already wrote stay. Undoable. Action `rules.delete` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param id string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_rules_delete <- function(client, id = NULL, ...) {
+  key_run(client, "rules.delete", c(list(id = id), list(...)))
+}
+
+#' Preview a metadata rule
+#'
+#' What a rule (saved or not) would change in the library now: how many sources, and the first ones (limit, default 20) with their value before and after. Action `rules.preview`.
+#'
+#' @param client A client from [key_client()].
+#' @param limit integer or null.
+#' @param rule object, required. A metadata rule: where every filter in match matches, op set writes value, replace turns a field whose whole value is from (ignoring case) into to, regex replaces every match of pattern with replacement ($1 names a group).
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_rules_preview <- function(client, limit = NULL, rule = NULL, ...) {
+  key_run(client, "rules.preview", c(list(limit = limit, rule = rule), list(...)))
+}
+
+#' Apply metadata rules
+#'
+#' Run the enabled rules (or only those ids) over the sources in the library as one undoable operation, after a pinned history checkpoint. Action `rules.apply` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param ids array or null.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_rules_apply <- function(client, ids = NULL, ...) {
+  key_run(client, "rules.apply", c(list(ids = key_array(ids)), list(...)))
+}
+
+#' List abbreviations
+#'
+#' The workspace's journal and series abbreviations: the person's own (learned false) and those learned from the library. Action `rules.abbreviations.list`.
+#'
+#' @param client A client from [key_client()].
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_rules_abbreviations_list <- function(client, ...) {
+  key_run(client, "rules.abbreviations.list", c(list(), list(...)))
+}
+
+#' Save an abbreviation
+#'
+#' Add or replace the short form of a journal or series name (case and punctuation ignored). It wins over a learned one, fills the short journal name of sources added later and is used when citations are formatted. Undoable. Action `rules.abbreviations.save` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param full string, required.
+#' @param kind one of "journal", "series", required.
+#' @param short string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_rules_abbreviations_save <- function(client, full = NULL, kind = NULL, short = NULL, ...) {
+  key_run(client, "rules.abbreviations.save", c(list(full = full, kind = kind, short = short), list(...)))
+}
+
+#' Delete an abbreviation
+#'
+#' Delete an abbreviation by id. Undoable. Action `rules.abbreviations.delete` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param id string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_rules_abbreviations_delete <- function(client, id = NULL, ...) {
+  key_run(client, "rules.abbreviations.delete", c(list(id = id), list(...)))
+}
+
+#' Learn abbreviations
+#'
+#' Learn abbreviations from the library: each journal's most used short name, and each series' tex.shortseries line in Extra. The person's own entries stay. Answers the entries added or changed. Action `rules.abbreviations.learn` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_rules_abbreviations_learn <- function(client, ...) {
+  key_run(client, "rules.abbreviations.learn", c(list(), list(...)))
+}
+
 #' Search everywhere
 #'
 #' Find notes, sources, highlights, canvases and workspace pages for text: titles and details, passages in the text and by meaning, merged without repeats. kinds narrows what is searched, titlesOnly leaves out the text, filters are the library's filter tokens, item searches one item, show and counted give the search tab's kind counts, and phase "titles" answers before the full-text search. Action `library.find`.
@@ -8333,6 +9525,179 @@ key_search_analysis_rerun <- function(client, id = NULL, ...) {
 #' @export
 key_search_index_run <- function(client, ...) {
   key_run(client, "search.index.run", c(list(), list(...)))
+}
+
+#' List tab bookmarks
+#'
+#' The workspace's tab bookmarks in their order. Each has its id, title, the tab it reopens (a TabRef) and when it was made. Action `tabs.bookmark.list`.
+#'
+#' @param client A client from [key_client()].
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_tabs_bookmark_list <- function(client, ...) {
+  key_run(client, "tabs.bookmark.list", c(list(), list(...)))
+}
+
+#' Bookmark a tab
+#'
+#' Add a bookmark for a tab at the end of the list: a title (1 to 200 characters) and the tab's TabRef. A workspace keeps at most 500 bookmarks. Action `tabs.bookmark.add` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param ref object, required. A TabRef: enough to open the view again
+#' @param title string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_tabs_bookmark_add <- function(client, ref = NULL, title = NULL, ...) {
+  key_run(client, "tabs.bookmark.add", c(list(ref = ref, title = title), list(...)))
+}
+
+#' Rename a tab bookmark
+#'
+#' Give a bookmark another title (1 to 200 characters). Answers the bookmark. Action `tabs.bookmark.rename` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param id string, required.
+#' @param title string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_tabs_bookmark_rename <- function(client, id = NULL, title = NULL, ...) {
+  key_run(client, "tabs.bookmark.rename", c(list(id = id, title = title), list(...)))
+}
+
+#' Remove a tab bookmark
+#'
+#' Remove a bookmark by id. Answers whether there was one to remove. Action `tabs.bookmark.remove` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param id string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_tabs_bookmark_remove <- function(client, id = NULL, ...) {
+  key_run(client, "tabs.bookmark.remove", c(list(id = id), list(...)))
+}
+
+#' Reorder tab bookmarks
+#'
+#' Put the bookmarks the id list names first, in that order; the others keep their order after them. Answers the bookmarks in the new order. Action `tabs.bookmark.reorder` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param ids array, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_tabs_bookmark_reorder <- function(client, ids = NULL, ...) {
+  key_run(client, "tabs.bookmark.reorder", c(list(ids = key_array(ids)), list(...)))
+}
+
+#' List saved tab sets
+#'
+#' The workspace's saved tab sets, newest change first: each one's id, name, how many tabs it holds and when it was saved and changed, without the tabs themselves. Action `tabs.set.list`.
+#'
+#' @param client A client from [key_client()].
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_tabs_set_list <- function(client, ...) {
+  key_run(client, "tabs.set.list", c(list(), list(...)))
+}
+
+#' Get a saved tab set
+#'
+#' One saved tab set by id, with its tabs as the shell saved them. Action `tabs.set.get`.
+#'
+#' @param client A client from [key_client()].
+#' @param id string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_tabs_set_get <- function(client, id = NULL, ...) {
+  key_run(client, "tabs.set.get", c(list(id = id), list(...)))
+}
+
+#' Save a tab set
+#'
+#' Save the open tabs as a named set (a name of 1 to 200 characters). With an id, replace that set's name and tabs and keep when it was first saved. A workspace keeps at most 100 sets. Action `tabs.set.save` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param id string or null.
+#' @param name string, required.
+#' @param tabs object, required. The shell's saved tabs: its groups (at most six), the active group and tag groups
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_tabs_set_save <- function(client, id = NULL, name = NULL, tabs = NULL, ...) {
+  key_run(client, "tabs.set.save", c(list(id = id, name = name, tabs = tabs), list(...)))
+}
+
+#' Rename a saved tab set
+#'
+#' Give a saved tab set another name (1 to 200 characters). Answers the set. Action `tabs.set.rename` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param id string, required.
+#' @param name string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_tabs_set_rename <- function(client, id = NULL, name = NULL, ...) {
+  key_run(client, "tabs.set.rename", c(list(id = id, name = name), list(...)))
+}
+
+#' Remove a saved tab set
+#'
+#' Remove a saved tab set by id. Answers whether there was one to remove. Action `tabs.set.remove` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param id string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_tabs_set_remove <- function(client, id = NULL, ...) {
+  key_run(client, "tabs.set.remove", c(list(id = id), list(...)))
+}
+
+#' Transcribe a video or audio source
+#'
+#' Recognises the speech in a video or audio source's file on this computer (NeMo-Speech.cpp; the engine and the model download on first use) and keeps it as the source's transcript, replacing any before. Takes minutes for long recordings. Action `media.transcribe` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param language string or null. A BCP 47 code (en, de-DE, ja-JP) or auto; Parakeet finds the language itself
+#' @param model string or null. parakeet-tdt-0.6b-v3-q8 (25 European languages, the default) or nemotron-3.5-asr-0.6b-q8 (40 languages)
+#' @param source string, required. The video or audio source
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_media_transcribe <- function(client, language = NULL, model = NULL, source = NULL, ...) {
+  key_run(client, "media.transcribe", c(list(language = language, model = model, source = source), list(...)))
+}
+
+#' Transcription models
+#'
+#' The speech engine and the models Transcribe can use, with the languages each covers, its licence and whether it is downloaded. Action `media.transcribe.models`.
+#'
+#' @param client A client from [key_client()].
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_media_transcribe_models <- function(client, ...) {
+  key_run(client, "media.transcribe.models", c(list(), list(...)))
+}
+
+#' Stop a transcription
+#'
+#' Stops the transcription running for a source; its transcript stays as it was. Action `media.transcribe.cancel` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param source string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_media_transcribe_cancel <- function(client, source = NULL, ...) {
+  key_run(client, "media.transcribe.cancel", c(list(source = source), list(...)))
 }
 
 #' Preview a Zotero import
@@ -9079,6 +10444,22 @@ key_office_bibliography_insert <- function(client, anchor = NULL, doc = NULL, en
   key_run(client, "office.bibliography.insert", c(list(anchor = anchor, doc = doc, entries = key_array(entries), hangingIndent = hangingIndent, position = position, slide = slide, title = title), list(...)))
 }
 
+#' Zotero field for a citation
+#'
+#' What a citation of library works is in Zotero's own form, for an app Key does not edit: `code`, Word's field code (` ADDIN ZOTERO_ITEM CSL_CITATION {…} `), and `mark`, the name of a LibreOffice reference mark (`ZOTERO_ITEM CSL_CITATION {…} RND…`). Key's Word and LibreOffice add-ins insert them, so Zotero and Key (round-trip mode) both read the citation. `csl` carries the works as CSL-JSON; `text` is the citation as key-cite formatted it. Action `office.citation.zoteroField`.
+#'
+#' @param client A client from [key_client()].
+#' @param csl array, required. The cited works
+#' @param items array, required. The works it cites, with locators
+#' @param noteIndex integer. Footnote number; 0 or absent in the text
+#' @param text string, required. The citation as formatted
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_office_citation_zotero_field <- function(client, csl = NULL, items = NULL, noteIndex = NULL, text = NULL, ...) {
+  key_run(client, "office.citation.zoteroField", c(list(csl = key_array(csl), items = key_array(items), noteIndex = noteIndex, text = text), list(...)))
+}
+
 #' Find plain-text citations
 #'
 #' Finds citations typed as plain text in a Word document — author-year "(Doe & Roe, 2020; Poe et al., 2019a, p. 4)" and "Doe (2020)", numeric "[3, 5–7]" against the document's reference list — and, given library works as CSL-JSON (`library`), the works each can mean. Text that already is a live citation is left out. Each found citation's `text` and `occurrence` are what citations.cite's `replace` takes to turn it into a Key citation. `names` are the authors to look up in the library. Action `office.citation.scanText`.
@@ -9205,6 +10586,45 @@ key_office_citation_scan <- function(client, doc = NULL, ...) {
   key_run(client, "office.citation.scan", c(list(doc = doc), list(...)))
 }
 
+#' Key Cite add-in status
+#'
+#' Whether Key Cite, the add-in Key installs into Word or LibreOffice, is there: no-app, not-installed, outdated, pending (goes in when the app restarts), installed, disabled or incompatible; whether the app runs, the installed and bundled versions, and whether the local API it talks to is on. Action `office.addin.status`.
+#'
+#' @param client A client from [key_client()].
+#' @param app one of "word", "libreoffice", required. The app: word or libreoffice
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_office_addin_status <- function(client, app = NULL, ...) {
+  key_run(client, "office.addin.status", c(list(app = app), list(...)))
+}
+
+#' Install Key Cite
+#'
+#' Installs (or updates) Key Cite in Word (its manifest in Word's add-in folder, pointing at the local API) or LibreOffice (LibreOffice's own unopkg, once LibreOffice has closed). Key Cite inserts citations as Zotero writes them, which Key builds (citations.zoteroField). The app picks it up when it next starts. Action `office.addin.install` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param app one of "word", "libreoffice", required. The app: word or libreoffice
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_office_addin_install <- function(client, app = NULL, ...) {
+  key_run(client, "office.addin.install", c(list(app = app), list(...)))
+}
+
+#' Set up Key Cite
+#'
+#' Offers Key Cite for Word or LibreOffice in Key's sheets: what it does, Install or Update, then Restart the app (a normal quit, so it can ask to save) when it is open. Answers the status once the person is done. Action `office.addin.setup` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param app one of "word", "libreoffice", required. The app: word or libreoffice
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_office_addin_setup <- function(client, app = NULL, ...) {
+  key_run(client, "office.addin.setup", c(list(app = app), list(...)))
+}
+
 #' Inspect UI context
 #'
 #' Lists all live workspace windows, groups, tabs and panes. With windowId, also reads that shell's real DOM focus and registered view selections. Omitting windowId never infers the focused window. Action `ui.context`.
@@ -9216,6 +10636,18 @@ key_office_citation_scan <- function(client, doc = NULL, ...) {
 #' @export
 key_ui_context <- function(client, windowId = NULL, ...) {
   key_run(client, "ui.context", c(list(windowId = windowId), list(...)))
+}
+
+#' Read the menu bar
+#'
+#' The app's menu bar as it is now (for the focused window and the tab in front): each menu's entries in order with their labels, command ids, shortcuts and enabled and checked states, and nested menus. Plugins' menus (Library, Source, Annotate, Cite, Tools) are present while their plugin is on and has entries; Insert, Format and Table follow the editor in front. Action `ui.menubar.get`.
+#'
+#' @param client A client from [key_client()].
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_ui_menubar_get <- function(client, ...) {
+  key_run(client, "ui.menubar.get", c(list(), list(...)))
 }
 
 #' Open a tab
@@ -9232,6 +10664,20 @@ key_ui_context <- function(client, windowId = NULL, ...) {
 #' @export
 key_ui_tab_open <- function(client, windowId = NULL, target = NULL, groupId = NULL, placement = NULL, ...) {
   key_run(client, "ui.tab.open", c(list(windowId = windowId, target = target, groupId = groupId, placement = placement), list(...)))
+}
+
+#' Open a tab recipe in its workspace
+#'
+#' Opens a TabRef (a tab's reopen recipe: a note, source, PDF, page, canvas, entity or plugin view) in the window that shows its workspace, bringing that window forward, or in a new window for the workspace when none shows it. A recipe of the named window's own workspace, or of none, opens in the named window. Content already open is focused where it is. Returns the named window. Action `ui.tab.openRef` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param windowId integer, required.
+#' @param ref any, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_ui_tab_open_ref <- function(client, windowId = NULL, ref = NULL, ...) {
+  key_run(client, "ui.tab.openRef", c(list(windowId = windowId, ref = ref), list(...)))
 }
 
 #' Activate a tab
@@ -9366,6 +10812,183 @@ key_ui_group_resize <- function(client, windowId = NULL, groupIds = NULL, sizes 
 #' @export
 key_ui_group_equalize <- function(client, windowId = NULL, ...) {
   key_run(client, "ui.group.equalize", c(list(windowId = windowId), list(...)))
+}
+
+#' Group tabs
+#'
+#' S7: puts tabs of the named window in a tab group, a named, coloured set in the strip. With groupTag, into that group; with groupTag null, out of their group; without it, into a new group (name and color optional: the first unused colour). Pinned tabs stay out of tab groups. A group's tabs sit together in their editor group. Action `ui.tab.group` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param windowId integer, required.
+#' @param tabIds array, required.
+#' @param groupTag any.
+#' @param name string.
+#' @param color one of "grey", "blue", "teal", "green", "yellow", "orange", "red", "pink", "purple".
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_ui_tab_group <- function(client, windowId = NULL, tabIds = NULL, groupTag = NULL, name = NULL, color = NULL, ...) {
+  key_run(client, "ui.tab.group", c(list(windowId = windowId, tabIds = key_array(tabIds), groupTag = groupTag, name = name, color = color), list(...)))
+}
+
+#' Change a tab group
+#'
+#' S7: renames, recolours, folds (collapsed: only its name shows, and the active tab) or unfolds a tab group of the named window. Action `ui.tabGroup.update` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param windowId integer, required.
+#' @param groupTag string, required.
+#' @param name string.
+#' @param color one of "grey", "blue", "teal", "green", "yellow", "orange", "red", "pink", "purple".
+#' @param collapsed one of true, false.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_ui_tab_group_update <- function(client, windowId = NULL, groupTag = NULL, name = NULL, color = NULL, collapsed = NULL, ...) {
+  key_run(client, "ui.tabGroup.update", c(list(windowId = windowId, groupTag = groupTag, name = name, color = color, collapsed = collapsed), list(...)))
+}
+
+#' Ungroup or close a tab group
+#'
+#' S7: the tab group goes. Its tabs stay out of any group, or with closeTabs they close through their save and unsaved-change checks (stopping at the first the person keeps). Action `ui.tabGroup.remove` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param windowId integer, required.
+#' @param groupTag string, required.
+#' @param closeTabs one of true, false.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_ui_tab_group_remove <- function(client, windowId = NULL, groupTag = NULL, closeTabs = NULL, ...) {
+  key_run(client, "ui.tabGroup.remove", c(list(windowId = windowId, groupTag = groupTag, closeTabs = closeTabs), list(...)))
+}
+
+#' Read a tab's recipe
+#'
+#' S7: the named tab's reopen recipe (TabRef: enough to open its view again, never its live content or drafts) and title, for bookmarks. Null when the tab cannot be reopened (Home). Action `ui.tab.ref`.
+#'
+#' @param client A client from [key_client()].
+#' @param windowId integer, required.
+#' @param tabId string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_ui_tab_ref <- function(client, windowId = NULL, tabId = NULL, ...) {
+  key_run(client, "ui.tab.ref", c(list(windowId = windowId, tabId = tabId), list(...)))
+}
+
+#' Read a window's tabs
+#'
+#' S7: the named window's tabs as it saves them (editor groups of TabRefs, pins, tab groups), for tab sets. Action `ui.tabs.saved`.
+#'
+#' @param client A client from [key_client()].
+#' @param windowId integer, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_ui_tabs_saved <- function(client, windowId = NULL, ...) {
+  key_run(client, "ui.tabs.saved", c(list(windowId = windowId), list(...)))
+}
+
+#' Open a set of tabs
+#'
+#' S7: opens saved tabs (a tab set) in the named window after its own, skipping what can no longer be opened; tab groups come back under new ids. Action `ui.tabs.restore` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param windowId integer, required.
+#' @param saved object, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_ui_tabs_restore <- function(client, windowId = NULL, saved = NULL, ...) {
+  key_run(client, "ui.tabs.restore", c(list(windowId = windowId, saved = saved), list(...)))
+}
+
+#' Read pane history
+#'
+#' What Back and Forward would show in the named pane, nearest first: each place's title and kind (a library section, note, record, source, PDF, document, web page or plugin view). A browser tab lists its own pages first. Hidden panes may be read. Action `ui.pane.history.get`.
+#'
+#' @param client A client from [key_client()].
+#' @param windowId integer, required.
+#' @param viewId string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_ui_pane_history_get <- function(client, windowId = NULL, viewId = NULL, ...) {
+  key_run(client, "ui.pane.history.get", c(list(windowId = windowId, viewId = viewId), list(...)))
+}
+
+#' Read the bars' layout
+#'
+#' What the named window's sidebar and bottom bar show, in order: each section or item (`<pluginId>/<id>`) and each pin (`pin:<target>`), with its title, whether it is hidden, and whether it is available now (a plugin turned off keeps its place). `own` says whether the window's workspace has its own layout rather than the one for all workspaces. Action `ui.layout.get`.
+#'
+#' @param client A client from [key_client()].
+#' @param windowId integer, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_ui_layout_get <- function(client, windowId = NULL, ...) {
+  key_run(client, "ui.layout.get", c(list(windowId = windowId), list(...)))
+}
+
+#' Arrange a bar
+#'
+#' Sets the order and hidden entries of the sidebar or the bottom bar, as Customise Sidebar… and Customise Bottom Bar… do. scope app (the default while the workspace has no layout of its own) changes it for all workspaces; workspace gives the window's workspace its own; followApp drops the workspace's own so it follows all workspaces again. Entries left out of order keep their places after the listed ones. Action `ui.layout.set` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param windowId integer, required.
+#' @param bar one of "sidebar", "bottomBar", required.
+#' @param order array.
+#' @param hidden array.
+#' @param scope one of "app", "workspace", "followApp".
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_ui_layout_set <- function(client, windowId = NULL, bar = NULL, order = NULL, hidden = NULL, scope = NULL, ...) {
+  key_run(client, "ui.layout.set", c(list(windowId = windowId, bar = bar, order = key_array(order), hidden = key_array(hidden), scope = scope), list(...)))
+}
+
+#' List what can be pinned
+#'
+#' Every quick action a running plugin offers (target `<pluginId>/<id>`) and every command in the palette (target `command:<id>`), with its title and icon: what ui.pin.add pins to the sidebar or the bottom bar. Action `ui.quickActions.list`.
+#'
+#' @param client A client from [key_client()].
+#' @param windowId integer, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_ui_quick_actions_list <- function(client, windowId = NULL, ...) {
+  key_run(client, "ui.quickActions.list", c(list(windowId = windowId), list(...)))
+}
+
+#' Pin to a bar
+#'
+#' Pins a quick action or a palette command (a target from ui.quickActions.list) to the end of the sidebar or the bottom bar, where the window's workspace keeps its layout. A pin runs through the command registry, so the command's conditions and its plugin's permissions apply. At most 32 pins per bar. Action `ui.pin.add` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param windowId integer, required.
+#' @param bar one of "sidebar", "bottomBar", required.
+#' @param target string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_ui_pin_add <- function(client, windowId = NULL, bar = NULL, target = NULL, ...) {
+  key_run(client, "ui.pin.add", c(list(windowId = windowId, bar = bar, target = target), list(...)))
+}
+
+#' Unpin from a bar
+#'
+#' Removes a pin from the sidebar or the bottom bar, with its place and hidden mark. Action `ui.pin.remove` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param windowId integer, required.
+#' @param bar one of "sidebar", "bottomBar", required.
+#' @param target string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_ui_pin_remove <- function(client, windowId = NULL, bar = NULL, target = NULL, ...) {
+  key_run(client, "ui.pin.remove", c(list(windowId = windowId, bar = bar, target = target), list(...)))
 }
 
 #' Navigate pane history
@@ -9664,6 +11287,20 @@ key_ui_pane_state <- function(client, windowId = NULL, viewId = NULL, dirty = NU
 #' @export
 key_ui_pane_saved <- function(client, windowId = NULL, viewId = NULL, recordId = NULL, ...) {
   key_run(client, "ui.pane.saved", c(list(windowId = windowId, viewId = viewId, recordId = recordId), list(...)))
+}
+
+#' Search everything
+#'
+#' Opens the named window's search (Search Everything…), with `text` already typed in it when given: a selection looked up. Action `ui.search.open` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param windowId integer, required.
+#' @param text string, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_ui_search_open <- function(client, windowId = NULL, text = NULL, ...) {
+  key_run(client, "ui.search.open", c(list(windowId = windowId, text = text), list(...)))
 }
 
 #' Preview a search result
@@ -11154,6 +12791,32 @@ key_api_sessions_stop <- function(client, id = NULL, ...) {
   key_run(client, "api.sessions.stop", c(list(id = id), list(...)))
 }
 
+#' Run an automation now
+#'
+#' Run an automation's steps now, with an optional context for its templates (such as {"event": {"itemId": "…"}}). Each step runs through the kernel as the Automations plugin; answers each step's outcome. Action `automations.run` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param id string, required.
+#' @param context object or null.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_automations_run <- function(client, id = NULL, context = NULL, ...) {
+  key_run(client, "automations.run", c(list(id = id, context = context), list(...)))
+}
+
+#' Run due automations
+#'
+#' Run the schedule and cron automations that are due (the plugin's job, every minute). Action `automations.tick` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_automations_tick <- function(client, ...) {
+  key_run(client, "automations.tick", c(list(), list(...)))
+}
+
 #' Sync every workspace with its linked .bib files
 #'
 #' Ask each workspace that linked a BibTeX file to sync both ways (each answers at once unless a file or the library changed). Run by the plugin's scheduled `sync` job every 15 seconds and when a window gets focus. Returns how many workspaces synced. Action `library.bibFile.syncAll` (writes).
@@ -11486,6 +13149,27 @@ key_review_outbox_status <- function(client, id = NULL, ...) {
   key_run(client, "review.outbox.status", c(list(id = id), list(...)))
 }
 
+#' Search all workspaces
+#'
+#' library.find in every workspace at once: the same sections (titles and details, in the text, related by meaning) with each hit tagged with its workspaceId and workspaceName. Each workspace keeps its own order; the sections interleave them by rank, first's workspace leading, at most limit hits each. A workspace that fails or takes too long is left out and listed in workspaces with why. kind counts and all are summed. Action `library.find.all`.
+#'
+#' @param client A client from [key_client()].
+#' @param counted boolean or null.
+#' @param filters array or null.
+#' @param kinds array or null.
+#' @param limit integer or null.
+#' @param phase string or null.
+#' @param show array or null.
+#' @param text string or null.
+#' @param titlesOnly boolean or null.
+#' @param first string or null. The asking window's workspace: its results lead
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_library_find_all <- function(client, counted = NULL, filters = NULL, kinds = NULL, limit = NULL, phase = NULL, show = NULL, text = NULL, titlesOnly = NULL, first = NULL, ...) {
+  key_run(client, "library.find.all", c(list(counted = counted, filters = key_array(filters), kinds = key_array(kinds), limit = limit, phase = phase, show = key_array(show), text = text, titlesOnly = titlesOnly, first = first), list(...)))
+}
+
 #' List web search providers
 #'
 #' The scholarly catalogues and web search engines, whether each is on, its key and the filters it applies (Key Settings › Web & browser). Action `web.providers`.
@@ -11713,6 +13397,12 @@ key_actions_workspace <- c(
   "history.redo" = TRUE,
   "history.list" = TRUE,
   "history.undoEntry" = TRUE,
+  "history.revert" = TRUE,
+  "history.rollback" = TRUE,
+  "history.pin" = TRUE,
+  "history.settings.get" = TRUE,
+  "history.settings.set" = TRUE,
+  "history.stats" = TRUE,
   "history.undoActor" = TRUE,
   "library.source.provenance" = TRUE,
   "workspace.uiState.get" = TRUE,
@@ -11737,7 +13427,6 @@ key_actions_workspace <- c(
   "fill.property.context" = TRUE,
   "fill.property.recipe.get" = TRUE,
   "fill.property.recipe.save" = TRUE,
-  "annotation.highlight.list" = TRUE,
   "library.document.list" = TRUE,
   "library.document.setProcessing" = TRUE,
   "library.document.delete" = TRUE,
@@ -11773,6 +13462,7 @@ key_actions_workspace <- c(
   "scheduler.resident.set" = TRUE,
   "scheduler.job.run" = TRUE,
   "plugin.uninstall" = TRUE,
+  "plugin.install" = TRUE,
   "plugin.data.declare" = TRUE,
   "plugin.data.field.get" = TRUE,
   "plugin.data.field.list" = TRUE,
@@ -11798,6 +13488,20 @@ key_actions_workspace <- c(
   "access.institution.list" = TRUE,
   "access.route.list" = TRUE,
   "access.platform.list" = TRUE,
+  "annotation.highlight.list" = TRUE,
+  "annotation.query" = TRUE,
+  "annotation.export" = TRUE,
+  "annotation.palette.list" = TRUE,
+  "annotation.palette.set" = TRUE,
+  "annotation.palette.remove" = TRUE,
+  "annotation.palette.reorder" = TRUE,
+  "annotation.recolor" = TRUE,
+  "annotation.reanchor" = TRUE,
+  "annotation.merge" = TRUE,
+  "annotation.move" = TRUE,
+  "automations.list" = TRUE,
+  "automations.save" = TRUE,
+  "automations.delete" = TRUE,
   "library.autoExport.targets" = TRUE,
   "library.autoExport.save" = TRUE,
   "library.autoExport.remove" = TRUE,
@@ -11863,6 +13567,20 @@ key_actions_workspace <- c(
   "database.removeAutoAdd" = TRUE,
   "database.sweep" = TRUE,
   "database.autoAdd.run" = TRUE,
+  "database.container.save" = TRUE,
+  "database.container.get" = TRUE,
+  "database.container.addTable" = TRUE,
+  "database.tasks.list" = TRUE,
+  "database.type.list" = TRUE,
+  "database.type.save" = TRUE,
+  "database.type.delete" = TRUE,
+  "database.typeView.save" = TRUE,
+  "database.typeView.window" = TRUE,
+  "database.typeView.setCell" = TRUE,
+  "database.template.list" = TRUE,
+  "database.template.save" = TRUE,
+  "database.template.delete" = TRUE,
+  "library.source.network" = TRUE,
   "library.endnote.libraries" = TRUE,
   "library.endnote.preview" = TRUE,
   "library.endnote.import" = TRUE,
@@ -11870,6 +13588,19 @@ key_actions_workspace <- c(
   "library.endnote.status" = TRUE,
   "library.endnote.progress" = TRUE,
   "library.endnote.sync" = TRUE,
+  "epub.book" = TRUE,
+  "epub.anchor" = TRUE,
+  "epub.resolve" = TRUE,
+  "epub.reflow.document" = TRUE,
+  "epub.reflow.locate" = TRUE,
+  "epub.reflow.project" = TRUE,
+  "epub.reflow.resource" = TRUE,
+  "epub.extract" = TRUE,
+  "epub.sweep" = TRUE,
+  "ereader.koreader.import" = TRUE,
+  "ereader.device.folder" = TRUE,
+  "ereader.device.setFolder" = TRUE,
+  "ereader.device.send" = TRUE,
   "feeds.subscription.list" = TRUE,
   "feeds.subscription.find" = TRUE,
   "feeds.subscribe" = TRUE,
@@ -11940,8 +13671,15 @@ key_actions_workspace <- c(
   "fill.cell.useAnswer" = TRUE,
   "fill.cell.keep" = TRUE,
   "fill.againIds" = TRUE,
+  "ideas.promote" = TRUE,
+  "ideas.attach" = TRUE,
+  "ideas.list" = TRUE,
+  "ideas.promoted" = TRUE,
   "library.source.get" = TRUE,
+  "library.source.openAt" = TRUE,
   "library.summary.get" = TRUE,
+  "library.itemType.list" = TRUE,
+  "library.itemType.fields.set" = TRUE,
   "library.source.selection" = TRUE,
   "library.source.trash" = TRUE,
   "library.source.delete" = TRUE,
@@ -12038,6 +13776,8 @@ key_actions_workspace <- c(
   "library.entries.save" = TRUE,
   "library.source.details" = TRUE,
   "library.property.setValue" = TRUE,
+  "library.outline.get" = TRUE,
+  "library.outline.set" = TRUE,
   "literature.options.set" = TRUE,
   "literature.connector.list" = TRUE,
   "literature.connector.status" = TRUE,
@@ -12091,14 +13831,33 @@ key_actions_workspace <- c(
   "metadata.lookups.run" = TRUE,
   "metadata.retraction.recheck" = TRUE,
   "metadata.icons.sweep" = TRUE,
+  "library.source.split" = TRUE,
   "note.list" = TRUE,
   "note.get" = TRUE,
   "note.save" = TRUE,
   "note.metadata" = TRUE,
   "note.delete" = TRUE,
+  "pdf.ocr" = TRUE,
+  "pdf.ocr.text" = TRUE,
+  "pdf.ocr.cancel" = TRUE,
+  "pdf.ocr.engines" = TRUE,
+  "pdf.ocr.sweep" = TRUE,
+  "pdf.readAloud.start" = TRUE,
+  "pdf.readAloud.control" = TRUE,
+  "pdf.readAloud.status" = TRUE,
+  "pdf.readAloud.voices" = TRUE,
+  "pdf.export.annotated" = TRUE,
   "library.reading.get" = TRUE,
   "library.reading.event" = TRUE,
   "library.reading.set" = TRUE,
+  "reading.list.list" = TRUE,
+  "reading.list.get" = TRUE,
+  "reading.list.create" = TRUE,
+  "reading.list.rename" = TRUE,
+  "reading.list.add" = TRUE,
+  "reading.list.remove" = TRUE,
+  "reading.list.reorder" = TRUE,
+  "reading.list.delete" = TRUE,
   "review.list" = TRUE,
   "review.create" = TRUE,
   "review.get" = TRUE,
@@ -12136,6 +13895,7 @@ key_actions_workspace <- c(
   "review.output.insert" = TRUE,
   "review.output.refresh" = TRUE,
   "review.output.snippet" = TRUE,
+  "review.output.outbox" = TRUE,
   "review.summaries" = TRUE,
   "review.import" = TRUE,
   "review.lookup" = TRUE,
@@ -12277,6 +14037,15 @@ key_actions_workspace <- c(
   "review.rob.plots" = TRUE,
   "review.grade.preview" = TRUE,
   "review.duplicates.unfold" = TRUE,
+  "rules.list" = TRUE,
+  "rules.save" = TRUE,
+  "rules.delete" = TRUE,
+  "rules.preview" = TRUE,
+  "rules.apply" = TRUE,
+  "rules.abbreviations.list" = TRUE,
+  "rules.abbreviations.save" = TRUE,
+  "rules.abbreviations.delete" = TRUE,
+  "rules.abbreviations.learn" = TRUE,
   "library.find" = TRUE,
   "search.index.status" = TRUE,
   "search.index.control" = TRUE,
@@ -12286,6 +14055,19 @@ key_actions_workspace <- c(
   "search.analysis.markdown" = TRUE,
   "search.analysis.rerun" = TRUE,
   "search.index.run" = TRUE,
+  "tabs.bookmark.list" = TRUE,
+  "tabs.bookmark.add" = TRUE,
+  "tabs.bookmark.rename" = TRUE,
+  "tabs.bookmark.remove" = TRUE,
+  "tabs.bookmark.reorder" = TRUE,
+  "tabs.set.list" = TRUE,
+  "tabs.set.get" = TRUE,
+  "tabs.set.save" = TRUE,
+  "tabs.set.rename" = TRUE,
+  "tabs.set.remove" = TRUE,
+  "media.transcribe" = TRUE,
+  "media.transcribe.models" = TRUE,
+  "media.transcribe.cancel" = TRUE,
   "library.zotero.preview" = TRUE,
   "library.zotero.items" = TRUE,
   "library.zotero.import" = TRUE,
@@ -12334,6 +14116,7 @@ key_actions_workspace <- c(
   "office.citation.data.get" = FALSE,
   "office.citation.data.set" = FALSE,
   "office.bibliography.insert" = FALSE,
+  "office.citation.zoteroField" = FALSE,
   "office.citation.scanText" = FALSE,
   "office.engine.commands" = FALSE,
   "office.engine.command" = FALSE,
@@ -12342,8 +14125,13 @@ key_actions_workspace <- c(
   "office.citation.refresh" = TRUE,
   "office.citation.cite" = TRUE,
   "office.citation.scan" = TRUE,
+  "office.addin.status" = FALSE,
+  "office.addin.install" = FALSE,
+  "office.addin.setup" = FALSE,
   "ui.context" = FALSE,
+  "ui.menubar.get" = FALSE,
   "ui.tab.open" = TRUE,
+  "ui.tab.openRef" = FALSE,
   "ui.tab.activate" = FALSE,
   "ui.tab.close" = FALSE,
   "ui.tab.move" = FALSE,
@@ -12353,6 +14141,18 @@ key_actions_workspace <- c(
   "ui.group.focus" = FALSE,
   "ui.group.resize" = FALSE,
   "ui.group.equalize" = FALSE,
+  "ui.tab.group" = FALSE,
+  "ui.tabGroup.update" = FALSE,
+  "ui.tabGroup.remove" = FALSE,
+  "ui.tab.ref" = FALSE,
+  "ui.tabs.saved" = FALSE,
+  "ui.tabs.restore" = FALSE,
+  "ui.pane.history.get" = FALSE,
+  "ui.layout.get" = FALSE,
+  "ui.layout.set" = FALSE,
+  "ui.quickActions.list" = FALSE,
+  "ui.pin.add" = FALSE,
+  "ui.pin.remove" = FALSE,
   "ui.pane.navigate" = FALSE,
   "ui.pane.focus" = FALSE,
   "ui.selection.set" = FALSE,
@@ -12373,6 +14173,7 @@ key_actions_workspace <- c(
   "ui.note.takeAppends" = FALSE,
   "ui.pane.state" = FALSE,
   "ui.pane.saved" = FALSE,
+  "ui.search.open" = FALSE,
   "ui.search.preview" = FALSE,
   "ui.reader.focus" = TRUE,
   "ui.command.run" = FALSE,
@@ -12475,6 +14276,8 @@ key_actions_workspace <- c(
   "api.clients.revoke" = TRUE,
   "api.clients.activity" = TRUE,
   "api.sessions.stop" = TRUE,
+  "automations.run" = TRUE,
+  "automations.tick" = TRUE,
   "library.bibFile.syncAll" = FALSE,
   "browserBridge.status" = FALSE,
   "browserBridge.pair" = FALSE,
@@ -12500,6 +14303,7 @@ key_actions_workspace <- c(
   "review.fulltext.findCancel" = TRUE,
   "review.outbox.put" = TRUE,
   "review.outbox.status" = TRUE,
+  "library.find.all" = FALSE,
   "web.providers" = TRUE,
   "web.search" = TRUE,
   "web.searchCancel" = TRUE,
