@@ -24,7 +24,11 @@ export interface ActionHosts {
   office(command: string, args: Record<string, unknown>): Promise<{ result: unknown; binary?: Uint8Array }>;
   library<T>(command: string, args: Record<string, unknown>, workspaceId: string): Promise<T>;
   /** Key Cite for Word and LibreOffice (main/addins.ts). */
-  addins?: Pick<import("./addins").OfficeAddins, "status" | "install" | "setup">;
+  addins?: Pick<import("./addins").OfficeAddins, "status" | "install" | "uninstall" | "setup">;
+  /** Key's citation finder in a window over another app (Key Cite in Word). */
+  pick?(request: { workspaceId: string; options: Record<string, unknown> }): Promise<unknown[] | null>;
+  /** Shows a `key://` link in Key (Key Cite: open a cited work). */
+  openLink?(url: string): void;
 }
 
 type Params = Record<string, unknown>;
@@ -93,6 +97,41 @@ const KEY_ACTIONS: (ActionSpec & { run(r: OfficeActions, p: Params): Promise<unk
     run: (r, p) => r.scan(p),
   },
   {
+    name: "citations.pick",
+    title: "Pick works to cite",
+    description: "Opens Key's citation finder in a window of its own, in front of the app that asks (Key Cite in Word): search the library or online, gather works, set each one's locator, prefix and suffix, and order them. Answers the works in order, `[]` when the person removed the citation (edit), or null when they cancelled. Nothing is written to a document.",
+    kinds: ["docx"],
+    mutates: false,
+    params: {
+      type: "object",
+      properties: {
+        workspaceId: workspace,
+        mode: { type: "string", enum: ["insert", "edit"], description: "insert a new citation (default) or edit one (offers Remove citation)" },
+        initial: { type: "array", items: citeItem, description: "The citation's works, in order (edit), or works to start with" },
+        query: str("Search text to start with"),
+        cited: { type: "array", items: { type: "object", properties: { id: str(""), count: { type: "integer" } }, required: ["id"] }, description: "Works the document cites already, with how often" },
+        context: { type: "object", properties: { before: str(""), after: str("") }, description: "Text around the place, shown with the citation" },
+        styleClass: { type: "string", enum: ["in-text", "note"] },
+        ...styleProps,
+        documentItems: { type: "array", items: { type: "object" }, description: "CSL-JSON of the document-only works (doc: ids) among cited and initial" },
+      },
+      required: ["workspaceId"],
+      additionalProperties: false,
+    },
+    result: { type: "object", properties: { items: { type: ["array", "null"], items: citeItem, description: "The works in order; [] removes the citation; null: cancelled" } }, required: ["items"] },
+    run: async (r, p) => ({ items: await r.pick(p) }),
+  },
+  {
+    name: "citations.open",
+    title: "Open a cited work in Key",
+    description: "Shows a cited work in Key, as a click on a citation in Key's own documents does: `href` is the citation's `key://source/…` link (or a work's). Key comes to the front with it. For an app Key does not edit (Key Cite in Word).",
+    kinds: ["docx"],
+    mutates: false,
+    params: { type: "object", properties: { href: str("A key://source/… link") }, required: ["href"], additionalProperties: false },
+    result: { type: "object", properties: {}, required: [] },
+    run: async (r, p) => r.openLink(p),
+  },
+  {
     name: "addins.status",
     title: "Key Cite add-in status",
     description: "Whether Key Cite, the add-in Key installs into Word or LibreOffice, is there: no-app, not-installed, outdated, pending (goes in when the app restarts), installed, disabled or incompatible; whether the app runs, the installed and bundled versions, and whether the local API it talks to is on.",
@@ -105,12 +144,22 @@ const KEY_ACTIONS: (ActionSpec & { run(r: OfficeActions, p: Params): Promise<unk
   {
     name: "addins.install",
     title: "Install Key Cite",
-    description: "Installs (or updates) Key Cite in Word (its manifest in Word's add-in folder, pointing at the local API) or LibreOffice (LibreOffice's own unopkg, once LibreOffice has closed). Key Cite inserts citations in the document's format (Key's, Zotero's, or in Word EndNote's), which Key builds (citations.field). The app picks it up when it next starts.",
+    description: "Installs (or updates) Key Cite in Word (its manifest in Word's add-in folder, pointing at the local API, and Key Cite in Word's Normal template while Word is closed, so new documents have the Key tab) or LibreOffice (LibreOffice's own unopkg, once LibreOffice has closed). Key Cite inserts citations in Key's format; a document can be switched to Zotero's (or in Word EndNote's), which Key builds (citations.field). The app picks it up when it next starts.",
     kinds: ["docx"],
     mutates: true,
     params: { type: "object", properties: { app: addinApp }, required: ["app"], additionalProperties: false },
     result: addinResult,
     run: async (r, p) => r.addins().install(p.app),
+  },
+  {
+    name: "addins.uninstall",
+    title: "Remove Key Cite",
+    description: "Removes Key Cite from Word (its manifest, and Key Cite's parts from Word's Normal template; Key keeps a copy of the template first and leaves the rest of it as it is) or LibreOffice (LibreOffice's own unopkg). The app must be closed.",
+    kinds: ["docx"],
+    mutates: true,
+    params: { type: "object", properties: { app: addinApp }, required: ["app"], additionalProperties: false },
+    result: addinResult,
+    run: async (r, p) => r.addins().uninstall(p.app),
   },
   {
     name: "addins.setup",
@@ -146,6 +195,20 @@ export class OfficeActions {
     // `doc` beside the parameters too, as every request names its document.
     const { result } = await this.hosts.office("actions.run", { action: name, params, ...(typeof params.doc === "number" ? { doc: params.doc } : {}) });
     return result;
+  }
+
+  /** The citation finder over another app; its options are the action's parameters but the workspace. */
+  async openLink(p: Params): Promise<Record<string, never>> {
+    const href = String(p.href ?? "");
+    if (!href.startsWith("key://source/")) throw new Error("Only a key://source/ link opens in Key");
+    if (!this.hosts.openLink) throw new Error("Key cannot show the work from here");
+    this.hosts.openLink(href);
+    return {};
+  }
+  async pick(p: Params): Promise<unknown[] | null> {
+    if (!this.hosts.pick) throw new Error("Key's citation finder cannot be opened from here");
+    const { workspaceId, ...options } = p as { workspaceId: string } & Params;
+    return this.hosts.pick({ workspaceId, options });
   }
 
   addins(): NonNullable<ActionHosts["addins"]> {

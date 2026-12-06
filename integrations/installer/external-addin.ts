@@ -58,6 +58,8 @@ export interface ExternalApp {
   prepare?(location: string): void;
   /** While the app is closed and the add-in is known to it: undo what `prepare` changed. */
   restore?(location: string): void;
+  /** Takes the add-in out (the app is closed); the default removes `target`. */
+  uninstall?(location: string): void;
   /** Asks the app to quit as the person would. */
   quit(): Promise<void>;
   open(): Promise<void>;
@@ -138,6 +140,16 @@ export function installAddin(app: ExternalApp, bundle: string | null): AddinStat
   if (app.install) app.install(bundle, location);
   else copyAtomic(bundle, app.target(location));
   return settleAddin(app, bundle);
+}
+
+/** Takes the add-in out while the app is closed (it would keep or rewrite what it has open). */
+export function uninstallAddin(app: ExternalApp, bundle: string | null): AddinStatus {
+  const location = app.location();
+  if (!location) throw new Error(`Key could not find ${app.name} on this Mac.`);
+  if (app.running()) throw new Error(`Quit ${app.name} first, then remove Key Cite.`);
+  if (app.uninstall) app.uninstall(location);
+  else rmSync(app.target(location), { recursive: true, force: true });
+  return addinStatus(app, bundle);
 }
 
 /** Quits the app the way the person would (it may ask to save), then starts it again. */

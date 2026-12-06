@@ -18,7 +18,7 @@ interface AddinStatus {
 }
 
 const APPS: { app: AddinApp; title: string; name: string; footer: string }[] = [
-  { app: "word", title: "Microsoft Word", name: "Word", footer: "Word shows Key Cite under Home › Add-ins the next time it starts. Key offers to restart Word for you, and Word asks to save first." },
+  { app: "word", title: "Microsoft Word", name: "Word", footer: "Word gets a Key tab on its ribbon the next time it starts. Key offers to restart Word for you, and Word asks to save first." },
   { app: "libreoffice", title: "LibreOffice", name: "LibreOffice", footer: "Works in LibreOffice Writer. LibreOffice has to restart once after installing." },
 ];
 
@@ -70,6 +70,15 @@ export function AddinSettings({ onSection }: { onSection?(section: string): void
       .catch((e) => setError(String((e as Error)?.message ?? e)))
       .finally(() => (setBusy(undefined), load()));
   };
+  const uninstall = (app: AddinApp) => {
+    setBusy(app);
+    setError("");
+    void bridge()
+      .officeAction<AddinStatus>("addins.uninstall", { app })
+      .then((s) => s?.state && setStatus((all) => ({ ...all, [app]: s })))
+      .catch((e) => setError(String((e as Error)?.message ?? e)))
+      .finally(() => (setBusy(undefined), load()));
+  };
   const api = Object.values(status).find((s) => s?.localApi)?.localApi;
   return (
     <>
@@ -88,12 +97,17 @@ export function AddinSettings({ onSection }: { onSection?(section: string): void
                   {said.action}
                 </button>
               )}
+              {status[app] && status[app]!.state !== "no-app" && status[app]!.state !== "not-installed" && (
+                <button className="kx-settings-button" disabled={busy === app} onClick={() => uninstall(app)}>
+                  Remove
+                </button>
+              )}
             </Row>
             <Row label="Connection" detail={said.ok ? `Press Connect in Key Cite's panel in ${name}, then allow it in Key. The add-in can search your library, format citations and fetch review outputs. It cannot change anything in Key.` : "Install the add-in first. Then press Connect in its panel and allow it in Key."} />
           </Group>
         );
       })}
-      <Group title="Citations in documents" footer="Key Cite writes citations in the same form as Zotero's word processor plugin, so a document can be edited with either. Documents you open in Key itself keep them as well.">
+      <Group title="Citations in documents" footer="Key Cite writes citations in Key’s format, one link per cited work, which Key reads and updates. A document can switch to Zotero’s or EndNote’s format in the Citations pane, and its citations are converted.">
         <Row label="Citation style" detail="New documents start with Key’s default style. Each document can use its own.">
           {onSection && (
             <button className="kx-settings-link" onClick={() => onSection("citations")}>

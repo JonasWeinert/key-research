@@ -40,7 +40,7 @@ describe("OfficeActions", () => {
   it("lists the host's actions and Key's beside them, in one shape", async () => {
     const { actions } = fake();
     const names = (await actions.list()).map((a) => a.name);
-    expect(names).toEqual(["document.info", "citations.refresh", "citations.cite", "citations.scan", "addins.status", "addins.install", "addins.setup"]);
+    expect(names).toEqual(["document.info", "citations.refresh", "citations.cite", "citations.scan", "citations.pick", "citations.open", "addins.status", "addins.install", "addins.uninstall", "addins.setup"]);
     const cite = (await actions.list("pptx")).find((a) => a.name === "citations.cite")!;
     expect(cite.params).toMatchObject({ type: "object", required: ["doc", "workspaceId", "items"] });
   });
@@ -104,6 +104,22 @@ describe("OfficeActions", () => {
     await expect(actions.run("addins.setup", { app: "word" })).resolves.toBe(status);
     await expect(actions.run("citations.refresh", { workspaceId: "ws", doc: "1" })).rejects.toThrow("`doc` must be a document id");
     expect(calls).toEqual([]);
+  });
+
+  it("opens Key's finder and cited works for Key Cite in Word, and no document is touched", async () => {
+    const asked: unknown[] = [];
+    const opened: string[] = [];
+    const actions = new OfficeActions({
+      office: async () => ({ result: {} }),
+      library: async () => ({}) as never,
+      pick: async (request: unknown) => (asked.push(request), [{ id: "w1", locator: "4" }]),
+      openLink: (url: string) => void opened.push(url),
+    } as never);
+    await expect(actions.run("citations.pick", { workspaceId: "ws", mode: "insert", styleClass: "in-text" })).resolves.toEqual({ items: [{ id: "w1", locator: "4" }] });
+    expect(asked).toEqual([{ workspaceId: "ws", options: { mode: "insert", styleClass: "in-text" } }]);
+    await actions.run("citations.open", { href: "key://source/w1?cite=x" });
+    expect(opened).toEqual(["key://source/w1?cite=x"]);
+    await expect(actions.run("citations.open", { href: "https://example.com" })).rejects.toThrow("key://source/");
   });
 
   it("scans plain-text citations: looks the named authors up, matches, and converts one in place", async () => {

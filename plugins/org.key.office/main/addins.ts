@@ -1,17 +1,21 @@
 // Key Cite, the add-ins Key installs into Word and LibreOffice (integrations/word-key-cite,
 // integrations/libreoffice-key-cite), through the shared installer (integrations/installer):
 // where each app keeps its add-ins, how to put Key Cite there, and the sheets that offer it
-// (`office.addin.setup`). Both insert citations in the document's format, which Key builds
-// (`office.citation.field`): Key's links, one per work, or Zotero's (and in Word EndNote's) field.
+// (`office.addin.setup`). Both insert citations in Key's format by default (one link per work),
+// or in Zotero's (in Word also EndNote's) when a document is switched to it; Key builds them
+// (`office.citation.field`).
 //
 // Word: Key writes the manifest into Word's sideload folder with the local API's address, which
-// serves the task pane. LibreOffice: Key runs LibreOffice's own `unopkg add` while it is closed;
+// serves the task pane, and (while Word is closed) adds Key Cite to Word's Normal template, so
+// every new document has the Key tab (word-template.ts; Key keeps a copy of the template first).
+// Uninstall takes both out again. LibreOffice: Key runs LibreOffice's own `unopkg add` while it is closed;
 // while it runs, the package waits in Office's folder and goes in when LibreOffice has closed.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, renameSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { copyAtomic, installAddin, processRunning, quitByBundleId, restartApp, run, settleAddin, type AddinStatus, type ExternalApp } from "../../../integrations/installer/external-addin";
+import { copyAtomic, installAddin, processRunning, quitByBundleId, restartApp, run, settleAddin, uninstallAddin, type AddinStatus, type ExternalApp } from "../../../integrations/installer/external-addin";
+import { addKeyCite, normalTemplate, removeKeyCite, templateHasKeyCite } from "./word-template";
 
 export const ADDIN_APPS = ["word", "libreoffice"] as const;
 export type AddinApp = (typeof ADDIN_APPS)[number];
@@ -36,22 +40,28 @@ export function localApiState(pluginsDir: string): LocalApiState {
 
 const versionIn = (text: string, pattern: RegExp) => text.match(pattern)?.[1] ?? null;
 
-/** Word: the manifest in its sideload folder, its task pane served by Key's local API. */
-export function wordApp(api: () => LocalApiState): ExternalApp {
+/** Word: the manifest in its sideload folder, its task pane served by Key's local API, and Key
+ *  Cite in Word's Normal template (copies of the template as it was go to `backups`). */
+export function wordApp(api: () => LocalApiState, backups: string): ExternalApp {
   const appPath = () => process.env.KEY_WORD_APP || "/Applications/Microsoft Word.app";
   const manifestOf = (file: string) => (existsSync(file) && statSync(file).isDirectory() ? join(file, "manifest.xml") : file);
+  const target = (wef: string) => join(wef, "key-cite.manifest.xml");
+  const versionOf = (file: string) => {
+    try {
+      return versionIn(readFileSync(manifestOf(file), "utf8"), /<Version>([\d.]+)<\/Version>/);
+    } catch {
+      return null;
+    }
+  };
   return {
     name: "Word",
     location: () => (existsSync(appPath()) ? process.env.KEY_WORD_WEF || join(homedir(), "Library/Containers/com.microsoft.Word/Data/Documents/wef") : null),
-    target: (wef) => join(wef, "key-cite.manifest.xml"),
+    target,
     running: () => processRunning(join(appPath(), "Contents/MacOS/Microsoft Word")),
-    versionOf: (file) => {
-      try {
-        return versionIn(readFileSync(manifestOf(file), "utf8"), /<Version>([\d.]+)<\/Version>/);
-      } catch {
-        return null;
-      }
-    },
+    versionOf,
+    // Installed, and Normal.dotm does not carry Key Cite yet: it goes in while Word is closed.
+    pending: (wef) => existsSync(target(wef)) && existsSync(normalTemplate()) && !templateHasKeyCite(),
+    prepare: (wef) => void addKeyCite(normalTemplate(), backups, versionOf(target(wef)) ?? "1.0.0.0"),
     install: (bundle, wef) => {
       const manifest = readFileSync(manifestOf(bundle), "utf8").replaceAll("{{ORIGIN}}", `http://127.0.0.1:${api().port}`);
       const target = join(wef, "key-cite.manifest.xml");
@@ -59,10 +69,17 @@ export function wordApp(api: () => LocalApiState): ExternalApp {
       writeFileSync(`${target}.key-addin-tmp`, manifest);
       renameSync(`${target}.key-addin-tmp`, target);
     },
+    uninstall: (wef) => {
+      removeKeyCite(normalTemplate(), backups);
+      rmSync(target(wef), { force: true });
+    },
     quit: () => quitByBundleId("com.microsoft.Word"),
     open: () => run("open", [appPath()]),
   };
 }
+
+/** Key Cite's identifier in LibreOffice (integrations/libreoffice-key-cite/src/description.xml). */
+const LIBREOFFICE_ID = "dev.key.cite";
 
 /** LibreOffice: the extension installed with its own `unopkg add` while it is closed. `staging`
  *  holds a package that waits for LibreOffice to close. */
@@ -107,6 +124,11 @@ export function libreOfficeApp(staging: string): ExternalApp {
     prepare: () => {
       if (existsSync(staged) && !running()) add();
     },
+    // LibreOffice's own `unopkg remove`, by the extension's identifier (its description.xml).
+    uninstall: () => {
+      rmSync(staged, { force: true });
+      execFileSync(unopkg(), ["remove", LIBREOFFICE_ID], { stdio: "ignore", timeout: 60_000 });
+    },
     quit: () => quitByBundleId("org.libreoffice.script"),
     open: () => run("open", [appPath()]),
   };
@@ -133,7 +155,7 @@ const NAMES: Record<AddinApp, string> = { word: "Word", libreoffice: "LibreOffic
 export class OfficeAddins {
   private readonly apps: Record<AddinApp, ExternalApp>;
   constructor(private readonly deps: OfficeAddinDependencies) {
-    this.apps = { word: wordApp(() => localApiState(deps.pluginsDir)), libreoffice: libreOfficeApp(join(deps.directory, "addins")) };
+    this.apps = { word: wordApp(() => localApiState(deps.pluginsDir), join(deps.directory, "word-normal-template")), libreoffice: libreOfficeApp(join(deps.directory, "addins")) };
   }
 
   private app(name: unknown): AddinApp {
@@ -155,6 +177,12 @@ export class OfficeAddins {
     return this.report(app, installAddin(this.apps[app], this.deps.bundle(app)));
   }
 
+  /** Takes Key Cite out of the app; the app must be closed (Word writes its template as it quits). */
+  uninstall(name: unknown): AddinReport {
+    const app = this.app(name);
+    return this.report(app, uninstallAddin(this.apps[app], this.deps.bundle(app)));
+  }
+
   async restart(name: unknown): Promise<AddinReport> {
     const app = this.app(name);
     return this.report(app, await restartApp(this.apps[app], this.deps.bundle(app)));
@@ -168,7 +196,7 @@ export class OfficeAddins {
     let status = this.status(app);
     if (!ask) return status;
     const apiNote = status.localApi.enabled ? "" : "\n\nKey Cite talks to Key through the local API, which is off: turn it on in Settings › Local API & command line.";
-    const where = app === "word" ? "Word lists it under Home › Add-ins." : "Writer gets a Key menu.";
+    const where = app === "word" ? "Word gets a Key tab on its ribbon." : "Writer gets a Key menu.";
     if (status.state === "no-app") {
       await ask({ message: `${title} is not on this Mac`, detail: `Key Cite needs ${title} in the Applications folder.`, buttons: ["OK"], defaultId: 0, cancelId: 0 });
       return status;
@@ -177,7 +205,7 @@ export class OfficeAddins {
       const verb = status.state === "outdated" ? "Update" : "Install";
       const answer = await ask({
         message: `${verb} Key Cite in ${title}?`,
-        detail: `Key Cite searches your Key library from ${title} and inserts citations in Key's format or Zotero's (in Word also EndNote's), chosen per document. ${where}${apiNote}`,
+        detail: `Key Cite searches your Key library from ${title} and inserts citations in Key's format. A document can switch to Zotero's format (in Word also EndNote's). ${where}${apiNote}`,
         buttons: [verb, "Cancel"], defaultId: 0, cancelId: 1,
       });
       if (answer !== 0) return status;

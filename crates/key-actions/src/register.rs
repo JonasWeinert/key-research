@@ -251,6 +251,8 @@ pub const ALIASES: &[(&str, &str)] = &[
     ("citations.scanText", "office.citation.scanText"),
     ("citations.field", "office.citation.field"),
     ("citations.read", "office.citation.read"),
+    ("citations.pick", "office.citation.pick"),
+    ("citations.open", "office.citation.open"),
     // One action for every citation format (Key's, Zotero's, EndNote's): the Zotero-only one
     // maps to it with `format: "zotero"`.
     ("citations.zoteroField", "office.citation.field"),
@@ -258,6 +260,7 @@ pub const ALIASES: &[(&str, &str)] = &[
     ("addins.status", "office.addin.status"),
     ("addins.install", "office.addin.install"),
     ("addins.setup", "office.addin.setup"),
+    ("addins.uninstall", "office.addin.uninstall"),
 ];
 
 /// Aliases whose old parameters are rewritten for the new action: `ui.source.open` and
