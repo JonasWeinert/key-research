@@ -2,10 +2,12 @@
 // offers when Find PDF lands there instead of on a PDF and the page's snapshot kept for the
 // attempt. It makes them over what the app lends it (`org.key.shell.findPdf`: the scratch folder,
 // the workspace hosts, the banners) and provides them as `org.key.pdf.findPages`, which
-// main/shell-main.ts asks for at each use. Turned off, the seam goes: a tab on a publisher's page reads
-// nothing in it and keeps no snapshot, and the kept pages wait on disk until PDF is on again.
+// main/shell-main.ts asks for at each use. It also watches the files open readers show
+// (`org.key.pdf.readerFiles`, reader-file-watch.ts), so a change on disk reloads them. Turned
+// off, the seams go: a tab on a publisher's page reads nothing in it and keeps no snapshot, the
+// kept pages wait on disk until PDF is on again, and no file is watched.
 import type { MainPlugin, MainPluginContext } from "../../../apps/key-office/apps/key/src/main/app-plugins";
-import { FIND_PDF_APP_SEAM, FIND_PDF_PAGES_SEAM, type FindPdfAppServices, type FindPdfPagesService } from "./api";
+import { FIND_PDF_APP_SEAM, FIND_PDF_PAGES_SEAM, READER_FILES_SEAM, type FindPdfAppServices, type FindPdfPagesService, type ReaderFilesService } from "./api";
 
 const plugin: MainPlugin = {
   id: "org.key.pdf",
@@ -15,7 +17,14 @@ const plugin: MainPlugin = {
     const { FindPdfPages } = await import("./find-pdf-pages");
     const pages = new FindPdfPages(app.directory, app.invoke, () => app.changed());
     context.provide(FIND_PDF_PAGES_SEAM, pages satisfies FindPdfPagesService);
-    return { async stop() {} };
+    const { ReaderFileWatch } = await import("./reader-file-watch");
+    const readerFiles = new ReaderFileWatch();
+    context.provide(READER_FILES_SEAM, readerFiles satisfies ReaderFilesService);
+    return {
+      async stop() {
+        readerFiles.forgetAll();
+      },
+    };
   },
 };
 export default plugin;

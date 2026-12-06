@@ -93,8 +93,7 @@ import { PageActions } from "./browser/page-actions";
 import { DEFAULT_MAX_BYTES, DEFAULT_TTL, TempPdfs, isPdfFile, type TempPdf } from "./browser/temp-pdfs";
 import { hostLabel, pdfTitle, safeFileName, systemUrl, webUrl } from "./browser/urls";
 import { FIND_PDF_BANNER_HEIGHT, webPageRect } from "../shared/browser-layout";
-import type { FindPdfAppServices, FindPdfBanner, FindPdfPagesService } from "../../../../../../plugins/org.key.pdf/main/api";
-import { ReaderFileWatch } from "../../../../../../plugins/org.key.pdf/main/reader-file-watch";
+import type { FindPdfAppServices, FindPdfBanner, FindPdfPagesService, ReaderFilesService } from "../../../../../../plugins/org.key.pdf/main/api";
 import type { SearchMain } from "../../../../../../plugins/org.key.search/main/api";
 import type { WebAppServices, WebPages } from "../../../../../../plugins/org.key.web/main/api";
 import { pointAtPdf, showPdfPointer } from "./browser/pdf-pointer";
@@ -408,7 +407,7 @@ const views = new Map<string, OwnedView>();
 const readerCalls = new Map<number, Set<Promise<unknown>>>();
 const readerReleases = new Map<string, Promise<void>>();
 function disposePdf(record: OwnedView) {
-  readerFiles.forget(record.id);
+  readerFiles()?.forget(record.id);
   appPlugins.service<ReadingEventsSeam>("org.key.reading.events")?.forget(record.id);
   const view = record.view;
   if (!view) return;
@@ -1037,7 +1036,8 @@ async function followSharedFiles(workspaceId: string) {
   }
 }
 /** The files open library readers show, watched while they are open (R16). */
-const readerFiles = new ReaderFileWatch();
+/** PDF's watch on the files open readers show (`org.key.pdf.readerFiles`), while PDF is on. */
+const readerFiles = () => appPlugins.service<ReaderFilesService>("org.key.pdf.readerFiles");
 /** R16: an open reader's file changed on disk. The source takes the new file (its new content
  * hash), its highlights are anchored again in it (`annotation.reanchor`), and the reader opens
  * it where it was, saying so. Bytes saved unchanged (a file touched) change nothing. */
@@ -4674,7 +4674,7 @@ async function start(services: KernelServices): Promise<unknown> {
     // A library PDF's file is watched while it is open: a change on disk reloads it (R16).
     if (!v.temp && v.workspaceId && typeof v.source?.path === "string") {
       const id = v.id;
-      readerFiles.watch(id, v.source.path, () => void readerFileChanged(id));
+      readerFiles()?.watch(id, v.source.path, () => void readerFileChanged(id));
     }
     // A PDF from the web: whether the window's library has it already.
     const inLibrary = v.temp
