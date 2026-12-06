@@ -59,12 +59,15 @@ fn settings_specs_declare_read_migration_and_close_patch_field_names() {
                 spec.params["properties"]["patch"]["additionalProperties"],
                 false
             );
+            let fields = spec.params["properties"]["patch"]["properties"]
+                .as_object()
+                .unwrap();
+            assert_eq!(fields.len(), 7);
+            // S4: the default collection is declared like the other fields (a description, no type).
+            let default_collection = fields["defaultCollectionId"].as_object().unwrap();
             assert_eq!(
-                spec.params["properties"]["patch"]["properties"]
-                    .as_object()
-                    .unwrap()
-                    .len(),
-                6
+                default_collection.keys().collect::<Vec<_>>(),
+                fields["battery"].as_object().unwrap().keys().collect::<Vec<_>>()
             );
         }
     }
