@@ -3,18 +3,24 @@
 // on each thread, Previous / Next through the deck's comments. A thread on another slide shows
 // that slide before it is changed (the engine's comment commands act on the current slide).
 // The comment and reply blocks are the kit's (`@key/office-kit/panes/threads`), shared with Word.
+// R21: with the host's rich comment field, comments show and post note Markdown; the file keeps
+// plain text and the Markdown is a record the host keeps (`comment.list` takes them back as `rich`).
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CommentMessage, ReplyBox, type Drafts } from "@key/office-kit/panes/threads";
+import { CommentMessage, ReplyBox, type CommentBody, type Drafts } from "@key/office-kit/panes/threads";
 import { Glyph, Notice, PaneButton, PaneTabs, Placeholder, read, useLive } from "@key/office-kit/panes/kit";
 import { useEditorState, type EditorController } from "@key/office-kit/state/editor";
 import { pptxRegistry, useDeck, type PptxController } from "../state/controller";
 import { errorOf, pane, remember, remembered, runIn } from "./common";
+import { keepRichComment } from "../dialogs/format/comment";
 
 interface DeckComment {
   author: string;
   date?: string;
   initials?: string;
   text: string;
+  /** Its Markdown: the kept record's while the file's text is what was written with it. */
+  markdown?: string;
+  key?: string;
   resolved: boolean;
   replies?: DeckComment[];
   shape?: number | null;
@@ -44,7 +50,8 @@ pptxRegistry.registerUiCommand("ui.comments.draft", (editor, params) => {
 async function load(editor: PptxController, all: boolean): Promise<Thread[]> {
   const current = editor.deck.current;
   const slides = all ? editor.deck.slides.filter((s) => s.hasComments !== false).map((s) => s.index) : [current];
-  const lists = await Promise.all(slides.map((slide) => read<DeckComment[]>(editor, "comment.list", { slide }).then((l) => (Array.isArray(l) ? l : [])).catch(() => [] as DeckComment[])));
+  const rich = (await editor.host.comments?.records?.list().catch(() => undefined)) ?? undefined;
+  const lists = await Promise.all(slides.map((slide) => read<DeckComment[]>(editor, "comment.list", { slide, ...(rich ? { rich } : {}) }).then((l) => (Array.isArray(l) ? l : [])).catch(() => [] as DeckComment[])));
   return slides.flatMap((slide, k) => lists[k]!.map((comment, index) => ({ slide, index, comment })));
 }
 
@@ -60,6 +67,9 @@ function CommentsPane({ editor: base }: { editor: EditorController }) {
   const [end, setEnd] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ text: string; anchor: Record<string, unknown> } | null>(null);
   const draftField = useRef<HTMLTextAreaElement>(null);
+  const draftBox = useRef<HTMLElement>(null);
+  const comments = editor.host.comments;
+  const focusDraft = () => (draftField.current ?? draftBox.current?.querySelector<HTMLElement>('[contenteditable="true"], textarea'))?.focus();
   const canAdd = useEditorState((s) => s.commands["comment.add"]?.enabled ?? true);
   useEffect(() => void editor.refreshStates(["comment.add", "comment.next", "comment.prev"]).catch(() => {}), [editor]);
 
@@ -72,7 +82,7 @@ function CommentsPane({ editor: base }: { editor: EditorController }) {
       pendingDraft.delete(editor);
       setDraft((d) => d ?? { text: "", anchor });
       // Focus once the box is drawn (and after whatever opened the pane is done with the focus).
-      setTimeout(() => draftField.current?.focus(), 60);
+      setTimeout(focusDraft, 60);
     };
     take(editor);
     draftListeners.add(take);
@@ -94,12 +104,13 @@ function CommentsPane({ editor: base }: { editor: EditorController }) {
     }
     reload();
   };
+  const draftText = (md: string) => (comments ? comments.text(md) : md).trim();
   const post = async () => {
     const text = draft?.text.trim();
-    if (!draft || !text) return setDraft(null);
+    if (!draft || !text || !draftText(text)) return setDraft(null);
     try {
       setProblem(null);
-      await runIn(editor, "comment.add", { ...draft.anchor, text });
+      await keepRichComment(editor, await runIn(editor, "comment.add", { ...draft.anchor, ...(comments ? { markdown: text } : { text }) }));
       setDraft(null);
     } catch (e) {
       fail(e);
@@ -141,7 +152,7 @@ function CommentsPane({ editor: base }: { editor: EditorController }) {
           disabled={!canAdd || !!draft}
           onClick={() => {
             setDraft({ text: "", anchor: {} });
-            requestAnimationFrame(() => draftField.current?.focus());
+            requestAnimationFrame(focusDraft);
           }}
         >
           <Glyph name="plus" size={10} /> New Comment
@@ -160,7 +171,19 @@ function CommentsPane({ editor: base }: { editor: EditorController }) {
       {(error || problem) && <Notice tone="bad">{problem ?? error}</Notice>}
       {end && !problem && <Notice>{end}</Notice>}
       {draft && (
-        <article className="kdxp-card" data-active>
+        <article className="kdxp-card" data-active ref={draftBox}>
+          {comments ? (
+            <comments.Field
+              className="kdxp-rich"
+              label="New comment"
+              placeholder={`Comment on slide ${slide + 1}`}
+              autoFocus
+              value={draft.text}
+              onChange={(md) => setDraft((d) => (d ? { ...d, text: md } : d))}
+              onSubmit={() => void post()}
+              onCancel={() => setDraft(null)}
+            />
+          ) : (
           <textarea
             ref={draftField}
             autoFocus
@@ -178,9 +201,10 @@ function CommentsPane({ editor: base }: { editor: EditorController }) {
               } else if (e.key === "Escape") setDraft(null);
             }}
           />
+          )}
           <div className="kdxp-actions">
             <PaneButton onClick={() => setDraft(null)}>Cancel</PaneButton>
-            <PaneButton variant="primary" disabled={!draft.text.trim()} onClick={() => void post()}>
+            <PaneButton variant="primary" disabled={!draftText(draft.text)} onClick={() => void post()}>
               Post
             </PaneButton>
           </div>
@@ -197,23 +221,23 @@ function CommentsPane({ editor: base }: { editor: EditorController }) {
           <div key={`${t.slide}:${t.index}`}>
             {heading}
             <article className="kdxp-card" data-active={isActive || undefined} data-dim={c.resolved || undefined} onMouseDown={() => setActive({ slide: t.slide, index: t.index })}>
-              <CommentMessage c={{ id: root, author: c.author, date: c.date, resolved: c.resolved, text: c.text }} editable={false} drafts={drafts} onDone={reload} onError={setProblem} />
+              <CommentMessage c={{ id: root, author: c.author, date: c.date, resolved: c.resolved, text: c.text, markdown: c.markdown }} editable={false} drafts={drafts} onDone={reload} onError={setProblem} comments={comments} />
               {(c.replies ?? []).map((r, k) => (
                 <div key={k} className="kdxp-reply">
-                  <CommentMessage c={{ id: idOf(t.slide, t.index, k), author: r.author, date: r.date, resolved: false, text: r.text }} editable={false} drafts={drafts} onDone={reload} onError={setProblem} />
+                  <CommentMessage c={{ id: idOf(t.slide, t.index, k), author: r.author, date: r.date, resolved: false, text: r.text, markdown: r.markdown }} editable={false} drafts={drafts} onDone={reload} onError={setProblem} comments={comments} />
                 </div>
               ))}
               {!c.resolved && (
                 <ReplyBox
                   root={root}
                   drafts={drafts}
-                  post={async (text) => {
+                  post={async (body: CommentBody) => {
                     await onSlide(t);
-                    await runIn(editor, "comment.reply", { index: t.index, text });
+                    await keepRichComment(editor, await runIn(editor, "comment.reply", { index: t.index, ...body }));
                   }}
                   onDone={reload}
                   onError={setProblem}
-                  comments={editor.host.comments}
+                  comments={comments}
                 />
               )}
               <div className="kdxp-actions">

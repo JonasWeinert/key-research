@@ -6,6 +6,7 @@
 // `org.key.office.main`, which main/shell-main.ts asks for at each use. Turned off, every open document
 // is saved and closed, the engine ends and shows close; documents stay on disk and in the library,
 // and their tabs keep their place until Office is on again.
+import { registerCommentRecords } from "./comment-records";
 import { dirname } from "node:path";
 import type { MainPlugin, MainPluginContext } from "../../../apps/key-office/apps/key/src/main/app-plugins";
 import { OFFICE_APP_SEAM, OFFICE_MAIN_SEAM, type OfficeAppServices, type OfficeMain } from "./api";
@@ -108,6 +109,8 @@ const plugin: MainPlugin = {
     // The File menu's entries, the shell's tab actions for documents, the tabs' Save and
     // closing, and the editors' IPC: all go with the plugin.
     office.tabs.register(context);
+    // R21: PowerPoint comments' rich form, kept as the plugin's records.
+    registerCommentRecords(context);
     context.provide(OFFICE_MAIN_SEAM, office);
     return { stop: () => stopOffice(office, app) };
   },

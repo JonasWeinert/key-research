@@ -109,6 +109,8 @@ contextBridge.exposeInMainWorld("key", {
   actionWindowId: () => ipcRenderer.sendSync("key:action-window-id") as number,
   officeActions: (kind?: string) => ipcRenderer.invoke("key:office-actions", kind),
   officeAction: (name: string, params?: Record<string, unknown>) => ipcRenderer.invoke("key:office-action", name, params),
+  // R21: a deck's kept rich comments (plugins/org.key.office/main/comment-records.ts).
+  officeCommentRecords: (op: "list" | "put", workspaceId: string, path: string, record?: unknown) => ipcRenderer.invoke("key:office-comment-records", op, workspaceId, path, record),
   actions: (workspaceId: string) => ipcRenderer.invoke("key:actions", workspaceId),
   action: actionCaller(ipcRenderer, answersInput),
   ...rendererActionBridge(ipcRenderer),

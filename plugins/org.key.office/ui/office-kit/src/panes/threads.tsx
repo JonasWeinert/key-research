@@ -13,10 +13,19 @@ export interface ThreadComment {
   date?: string | null;
   resolved: boolean;
   text: string;
+  /** Its note Markdown, when the file keeps one (Word's comments, PowerPoint's rich records). */
+  markdown?: string | null;
 }
 
-/** Drafts not yet written, by `edit:<id>` and `reply:<root>`. */
-export type Drafts = Map<string, { id: number; kind: "edit" | "reply"; text: string }>;
+/** What a comment says, as the editor takes it: note Markdown from the rich field (the editor
+ *  keeps plain text in the file beside it), else plain text. */
+export type CommentBody = { markdown: string } | { text: string };
+
+/** Drafts not yet written, by `edit:<id>` and `reply:<root>`; `rich` drafts hold Markdown. */
+export type Drafts = Map<string, { id: number; kind: "edit" | "reply"; text: string; rich?: boolean }>;
+
+/** A draft as the editor takes it. */
+export const draftBody = (d: { text: string; rich?: boolean }): CommentBody => (d.rich ? { markdown: d.text } : { text: d.text });
 
 export function CommentHeader({ c }: { c: Pick<ThreadComment, "author" | "date" | "resolved"> }) {
   return (
@@ -33,8 +42,9 @@ export function CommentHeader({ c }: { c: Pick<ThreadComment, "author" | "date" 
 
 /** One comment or reply: its header and its text (editable in place when `commit` is given). */
 /** R21: with the host's `comments` the text is its rich comment field (the notes' comment
- *  editor); the file still gets plain text (`comments.text`), and a draft holds that text. */
-export function CommentMessage({ c, editable, drafts, commit, onDone, onError, focus, onFocused, comments }: { c: ThreadComment; editable: boolean; drafts: Drafts; commit?: (id: number, text: string) => Promise<unknown>; onDone: () => void; onError: (e: string | null) => void; focus?: boolean; onFocused?: () => void; comments?: HostComments }) {
+ *  editor) showing the comment's Markdown; edits go to the editor as Markdown, which keeps plain
+ *  text in the file beside it. */
+export function CommentMessage({ c, editable, drafts, commit, onDone, onError, focus, onFocused, comments }: { c: ThreadComment; editable: boolean; drafts: Drafts; commit?: (id: number, body: CommentBody) => Promise<unknown>; onDone: () => void; onError: (e: string | null) => void; focus?: boolean; onFocused?: () => void; comments?: HostComments }) {
   const key = `edit:${c.id}`;
   const field = useRef<HTMLTextAreaElement>(null);
   const rich = useRef<HTMLDivElement>(null);
@@ -49,14 +59,15 @@ export function CommentMessage({ c, editable, drafts, commit, onDone, onError, f
     }
     onFocused?.();
   }, [focus, onFocused, comments]);
-  const [text, setText] = useState(drafts.get(key)?.text ?? c.text);
-  const original = useRef(c.text);
+  const shown = comments ? (c.markdown ?? c.text) : c.text;
+  const [text, setText] = useState(drafts.get(key)?.text ?? shown);
+  const original = useRef(shown);
   useEffect(() => {
     if (!drafts.has(key)) {
-      setText(c.text);
-      original.current = c.text;
+      setText(shown);
+      original.current = shown;
     }
-  }, [c.text, key, drafts]);
+  }, [shown, key, drafts]);
   const write = async () => {
     const d = drafts.get(key);
     if (!d || !commit) return;
@@ -65,7 +76,7 @@ export function CommentMessage({ c, editable, drafts, commit, onDone, onError, f
       return;
     }
     try {
-      await commit(c.id, d.text);
+      await commit(c.id, draftBody(d));
       drafts.delete(key);
       original.current = d.text;
       onError(null);
@@ -88,7 +99,7 @@ export function CommentMessage({ c, editable, drafts, commit, onDone, onError, f
           placeholder="Add a comment"
           onChange={(md) => {
             setText(md);
-            drafts.set(key, { id: c.id, kind: "edit", text: comments.text(md) });
+            drafts.set(key, { id: c.id, kind: "edit", text: md, rich: true });
           }}
           onBlur={() => void write()}
           onCancel={() => {
@@ -134,7 +145,7 @@ export function CommentMessage({ c, editable, drafts, commit, onDone, onError, f
 
 /** Reply: a button that opens a field; Enter posts, Shift+Enter breaks the line, Esc drops it. */
 /** With the host's `comments` the field is its rich comment field: ⌘↩ posts, Escape drops it. */
-export function ReplyBox({ root, drafts, post, autoFocus, onDone, onError, comments }: { root: number; drafts: Drafts; post: (text: string) => Promise<unknown>; autoFocus?: boolean; onDone: () => void; onError: (e: string | null) => void; comments?: HostComments }) {
+export function ReplyBox({ root, drafts, post, autoFocus, onDone, onError, comments }: { root: number; drafts: Drafts; post: (body: CommentBody) => Promise<unknown>; autoFocus?: boolean; onDone: () => void; onError: (e: string | null) => void; comments?: HostComments }) {
   const key = `reply:${root}`;
   const [text, setText] = useState(drafts.get(key)?.text ?? "");
   const [open, setOpen] = useState(!!text);
@@ -146,7 +157,7 @@ export function ReplyBox({ root, drafts, post, autoFocus, onDone, onError, comme
       return;
     }
     try {
-      await post(t);
+      await post(comments ? { markdown: text.trim() } : { text: t });
       drafts.delete(key);
       setText("");
       setOpen(false);
@@ -181,7 +192,7 @@ export function ReplyBox({ root, drafts, post, autoFocus, onDone, onError, comme
           value={text}
           onChange={(md) => {
             setText(md);
-            drafts.set(key, { id: root, kind: "reply", text: plain(md) });
+            drafts.set(key, { id: root, kind: "reply", text: md, rich: true });
           }}
           onSubmit={() => void send()}
           onCancel={drop}
