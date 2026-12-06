@@ -178,7 +178,8 @@ export function purpose(item: Pick<ToolItem, "tool" | "title" | "call" | "status
   const cls = classify(item);
   if (cls === "edit" || cls === "run") return "changed";
   if (cls === "key") {
-    if (item.call?.mutates || item.decision === "allow" || item.decision === "auto") return "changed";
+    // Key's own calls say whether they change anything; an approved read is still a read.
+    if (item.call ? item.call.mutates === true : item.decision === "allow" || item.decision === "auto") return "changed";
     const name = (item.call?.name ?? item.title).toLowerCase();
     return /search|find|list|query|facets|suggest/.test(name) || (item.call && queryOf(item.call.input)) ? "looked" : "read";
   }
@@ -219,16 +220,24 @@ export function allowedBy(item: Pick<ToolItem, "decision" | "via">): string | nu
 
 /** A rule's or request's label in Key's words: `mcp__key__note_save` → "Save notes",
  *  another server's `mcp__zotero__search` → "Search (zotero)". Other labels are kept. */
+/** Key tools whose names do not read well word by word. */
+const NAMED_TOOLS: Record<string, string> = {
+  ui_context: "See what is open in Key", ui_tab_open: "Open a tab", workspace_info: "Read the workspace",
+  library_find: "Search Key", library_source_search: "Search your library", library_source_selection: "Read your selection",
+};
+
 export function ruleWords(label: string): string {
   const own = /^mcp__key__(\w+)$/.exec(label.trim()) ?? /^key[._]([\w.]+)$/.exec(label.trim());
   if (own) {
+    const named = NAMED_TOOLS[own[1].replace(/\./g, "_")];
+    if (named) return named;
     const parts = own[1].split(/[._]/).filter((p) => p && p !== "library" && p !== "ui");
     const verbs: Record<string, string> = { get: "Read", read: "Read", list: "List", search: "Search", find: "Find", save: "Save", set: "Set", add: "Add", create: "Create", update: "Update", delete: "Delete", remove: "Remove", rename: "Rename", move: "Move", open: "Open", link: "Link", tag: "Tag", import: "Import", export: "Export", merge: "Merge", attach: "Attach", write: "Write" };
     const verb = parts.findLast((p) => verbs[p.toLowerCase()]);
     const rest = parts.filter((p) => p !== verb).join(" ").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
     const noun = rest && verb && !/s$/.test(rest) && verb !== "get" && verb !== "read" ? `${rest}s` : rest;
     if (verb) return `${verbs[verb.toLowerCase()]} ${verb === "get" || verb === "read" ? (rest ? `a ${rest}` : "") : noun}`.trim();
-    return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : label;
+    return rest ? `Use ${rest}` : label;
   }
   const other = /^mcp__([\w-]+)__(\w+)$/.exec(label.trim());
   if (other) { const t = other[2].replace(/_/g, " "); return `${t.charAt(0).toUpperCase()}${t.slice(1)} (${other[1]})`; }

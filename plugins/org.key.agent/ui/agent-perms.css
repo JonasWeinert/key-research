@@ -20,7 +20,9 @@
 .kx-agent-button.is-primary.is-danger { background: var(--kx-red); border-color: var(--kx-red); color: var(--kx-accent-ink); }
 .kx-agent-menu-item[aria-checked] { justify-content: flex-start; }
 .kx-agent-menu-check { display: inline-grid; place-items: center; width: var(--kx-icon); flex: none; }
-.kx-agent-menu-hint { margin-left: auto; font-size: var(--kx-font-size-caption); color: var(--kx-text-3); }
+.kx-agent-menu-item[aria-checked] { height: auto; min-height: var(--kx-row-h-compact); padding-block: var(--kx-space-1); }
+.kx-agent-menu-text { display: flex; flex-direction: column; min-width: 0; white-space: nowrap; }
+.kx-agent-menu-hint { font-size: var(--kx-font-size-caption); color: var(--kx-text-3); }
 .kx-agent-menu-item:is(:hover, :focus-visible) .kx-agent-menu-hint { color: inherit; }
 
 /* Queued questions. */
@@ -147,3 +149,12 @@ p.kx-agent-changes-meta { margin: var(--kx-space-2) var(--kx-space-3); }
 .kx-agent-perms-empty { padding: var(--kx-space-3); color: var(--kx-text-2); font-size: var(--kx-font-size-small); }
 .kx-agent-activity-search { width: 160px; height: var(--kx-control-h-sm); padding: 0 var(--kx-space-2); border-radius: var(--kx-radius-sm); border: 0.5px solid var(--kx-line-strong); background: var(--kx-bg); color: var(--kx-text); font: inherit; font-size: var(--kx-font-size-small); outline: none; }
 .kx-agent-activity-search:focus { border-color: var(--kx-accent); box-shadow: 0 0 0 3px var(--kx-accent-soft); }
+
+/* Export (Activity): the timeline as a text file, or into a linked folder. */
+.kx-agent-activity-note { flex: 0 1 auto; min-width: 96px; color: var(--kx-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kx-agent-export { display: flex; flex-direction: column; padding: var(--kx-space-1) 0; }
+.kx-agent-export button { display: flex; align-items: center; gap: var(--kx-space-2); min-height: var(--kx-row-h); padding: 0 var(--kx-space-3); border: 0; background: transparent; color: var(--kx-text); text-align: left; border-radius: var(--kx-radius-sm); }
+.kx-agent-export button:hover, .kx-agent-export button:focus-visible { background: var(--kx-fill); }
+.kx-agent-export button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kx-agent-export h4 { margin: var(--kx-space-2) var(--kx-space-3) var(--kx-space-1); font-size: var(--kx-font-size-caption); font-weight: var(--kx-weight-semibold); color: var(--kx-text-2); }
+.kx-agent-export-empty { margin: 0; padding: var(--kx-space-1) var(--kx-space-3); color: var(--kx-text-2); }

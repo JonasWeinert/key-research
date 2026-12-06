@@ -10,6 +10,7 @@ import type { IconName } from "../../../apps/key-office/apps/key/src/renderer/ic
 import type { ViewContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/views";
 import { AgentPanel, AgentWindow } from "./AgentViews";
 import type { ContextChip, MentionSearch } from "./Composer";
+import type { ReaderAgentProps } from "./api";
 import { neverShare, onPrefsChanged, sees, standingInstructions, usePrefs, workingFolder } from "./agent-prefs";
 import { agentApi, useAgent, type AgentApi, type AgentViewContext, type Attachment } from "./useAgent";
 
@@ -139,7 +140,12 @@ export function useContextChips(context: AgentViewContext) {
 // Which docked surfaces are on screen, so Show agent knows whether to hide or show.
 const mounted = new Set<string>();
 const mountListeners = new Set<() => void>();
-export const agentMounted = () => mounted.size > 0;
+/** Whether a docked surface is on screen: a reader's Agent tab counts only for `readerId`, the
+ *  reader in front (other readers keep theirs in the tabs behind). */
+export const agentMounted = (readerId?: string) => [...mounted].some((id) => !id.startsWith("reader:") || id === `reader:${readerId}`);
+/** Whether this reader's side panel shows the agent (other readers' panels, in tabs behind,
+ *  keep theirs). */
+export const readerAgentMounted = (readerId: string) => mounted.has(`reader:${readerId}`);
 export const onMountChanged = (listener: () => void) => { mountListeners.add(listener); return () => void mountListeners.delete(listener); };
 function useMounted(id: string) {
   useEffect(() => {
@@ -157,16 +163,32 @@ export function openAgentWindow(workspaceId: string, threadId: string | null) {
 }
 
 /** The agent docked in the window: the inspector's Agent tab or the bottom panel. */
-export function AgentSidebar({ api, context, onClose, surface = "inspector" }: { api: AgentApi; context: AgentViewContext; onClose: () => void; surface?: string }) {
-  useMounted(surface);
+export function AgentSidebar({ api, context, onClose, surface = "inspector", mountId, about }: { api: AgentApi; context: AgentViewContext; onClose: () => void; surface?: string; mountId?: string; about?: string | null }) {
+  useMounted(mountId ?? surface);
   const { shared, chips } = useContextChips(context);
-  const agent = useAgent(useAgentApi(api), shared, { remember: true });
+  const bound = about !== undefined;
+  const agent = useAgent(useAgentApi(api), shared, { remember: !bound });
+  // A reader's Agent tab opens on the document's own thread: the newest one started on this
+  // source, or a new thread (the composer) when there is none. The person can still switch.
+  const { open } = agent;
+  useEffect(() => {
+    if (!bound) return;
+    let live = true;
+    if (!about) { void open(null); return; }
+    api.threads().then((threads) => {
+      if (!live) return;
+      const own = threads.filter((t) => t.about === about && !t.archived && t.workspaceId === context.workspaceId)
+        .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))[0];
+      void open(own?.id ?? null).catch(() => undefined);
+    }, () => undefined);
+    return () => { live = false; };
+  }, [api, bound, about, context.workspaceId, open]);
   const search = useMemo(() => keySearch(context.workspaceId), [context.workspaceId]);
   // The thread moves up into the agent window (D), the place for long work.
   const openTab = useCallback(() => void api.openWindow(context.workspaceId, agent.selected), [api, context.workspaceId, agent.selected]);
   return (
     <div className="kx-agent-dock" data-surface={surface}>
-      <AgentPanel agent={agent} context={chips} search={search} onClose={surface === "inspector" ? undefined : onClose} onOpenWindow={openTab} />
+      <AgentPanel agent={agent} context={chips} search={search} onClose={surface === "inspector" || surface === "reader" ? undefined : onClose} onOpenWindow={openTab} />
     </div>
   );
 }
@@ -203,4 +225,29 @@ function WindowSurface({ api }: { api: AgentApi }) {
 export function AgentWindowPage() {
   const api = agentApi();
   return api ? <WindowSurface api={api} /> : null;
+}
+
+type Invoke = <T>(command: string, args?: Record<string, unknown>, workspaceId?: string) => Promise<T>;
+const shellInvoke = () => (window as unknown as { key?: { invoke?: Invoke } }).key?.invoke;
+
+/** The agent as a tab of a reader's side panel (the `org.key.agent.reader` seam): it sees the
+ *  source the reader shows, as if it were selected. */
+export function ReaderAgent({ workspaceId, readerId, kind, sourceId, documentHash }: ReaderAgentProps) {
+  const api = agentApi();
+  const [found, setFound] = useState<string | null>(sourceId ?? null);
+  useEffect(() => {
+    if (sourceId) { setFound(sourceId); return; }
+    const invoke = shellInvoke();
+    if (!documentHash || !invoke) return;
+    let live = true;
+    invoke<{ items: { id: string }[] }>("store_sources", { ids: [documentHash], limit: 1, scope: "all" }, workspaceId)
+      .then((page) => { if (live) setFound(page.items[0]?.id ?? null); }, () => undefined);
+    return () => { live = false; };
+  }, [workspaceId, sourceId, documentHash]);
+  const context = useMemo<AgentViewContext>(() => ({
+    workspaceId, view: "source", documentKind: kind === "pdf" ? "pdf" : null, activeResourceId: found,
+    selection: found ? { resourceIds: [found], text: null } : null,
+  }), [workspaceId, kind, found]);
+  if (!api) return null;
+  return <AgentSidebar api={api} context={context} onClose={() => undefined} surface="reader" mountId={`reader:${readerId}`} about={found} />;
 }

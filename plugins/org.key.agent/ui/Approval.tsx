@@ -54,7 +54,7 @@ export function question(item: ApprovalItem): { ask: string; target: string | nu
 export function actionLabel(item: ApprovalItem, count: number | null): string {
   if (item.tool === "fileChange") { const q = question(item); return q.target ? `Edit ${base(q.target)}` : "Make the edits"; }
   if (item.tool === "command") return "Run command";
-  const title = item.title.replace(/\?$/, "");
+  const title = (item.action ? item.title : ruleWords(item.title)).replace(/\?$/, "");
   if (count === null) return title;
   const plural = /\b(sources|items|notes|documents|collections|tags|files)\b/i;
   if (plural.test(title)) return title.replace(plural, (word) => `${count} ${count === 1 ? word.replace(/s$/i, "") : word}`);
@@ -139,8 +139,10 @@ function ScopeMenu({ scope, onScope, item }: { scope: Scope; onScope: (scope: Sc
               <button key={s} type="button" role="menuitemradio" aria-checked={s === scope} className="kx-agent-menu-item"
                 onClick={() => { onScope(s); setOpen(false); anchor.current?.focus(); }}>
                 <span className="kx-agent-menu-check">{s === scope && <Icon name="check" size={12} />}</span>
-                <span>{SCOPE_LABEL[s]}</span>
-                {s === "allowWorkspace" && <span className="kx-agent-menu-hint">Saved in Settings</span>}
+                <span className="kx-agent-menu-text">
+                  <span>{SCOPE_LABEL[s]}</span>
+                  {s === "allowWorkspace" && <span className="kx-agent-menu-hint">Saved in Settings</span>}
+                </span>
               </button>
             ))}
           </div>

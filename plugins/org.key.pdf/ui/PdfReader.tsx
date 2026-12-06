@@ -52,8 +52,8 @@ type Target = {
 };
 type Focus = { page?: number; top?: number; annotationId?: string; text?: string };
 /** What the panel beside the PDF shows, or false while it is closed. */
-type PanelTab = false | "details" | "references";
-const asPanelTab = (value: unknown): PanelTab => (value === "references" ? "references" : value ? "details" : false);
+type PanelTab = false | "details" | "references" | "agent";
+const asPanelTab = (value: unknown): PanelTab => (value === "references" || value === "agent" ? value : value ? "details" : false);
 type StatusItem = { id: string; label: string; icon?: string; active?: boolean; title?: string };
 interface Ready {
   source: ManagedSource;

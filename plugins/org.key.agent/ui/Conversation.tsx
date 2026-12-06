@@ -29,7 +29,7 @@ export type Block =
 
 /** A finished call of Key's that changed something: the turn's result card lists it. */
 export const isChange = (item: Item): item is ToolItem =>
-  item.kind === "tool" && Boolean(item.call?.ok) && (item.call?.mutates === true || item.decision === "allow" || item.decision === "auto");
+  item.kind === "tool" && Boolean(item.call?.ok) && item.call?.mutates === true;
 
 /** The thread's items as blocks, each turn's steps folded into one trace (the redesign). The
  *  answered questions show on their steps; pending ones are drawn above the composer. */

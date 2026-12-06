@@ -11,11 +11,12 @@ import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { isPanelOpen, setPanelOpenState, useWindowPanelContext, windowPanelContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/panels";
 import { showInspectorTab } from "../../../apps/key-office/apps/key/src/renderer/contributions/inspector";
 import type { ContributedStatus, StatusContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/status";
+import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 import { useOverlayFrames } from "../../../apps/key-office/apps/key/src/renderer/overlay-frames";
 import { AgentPanel } from "./AgentViews";
 import { agentContext } from "./agent-context";
 import { effectivePlacement, notifyWhen, placementChoice, retentionDays, usePrefs, type Placement } from "./agent-prefs";
-import { agentMounted, keySearch, onMountChanged, openAgentWindow, useAgentApi, useContextChips } from "./AgentSurfaces";
+import { agentMounted, readerAgentMounted, keySearch, onMountChanged, openAgentWindow, useAgentApi, useContextChips } from "./AgentSurfaces";
 import type { ThreadSummary } from "./model";
 import { acpCommand } from "./Setup";
 import { agentApi, defaultAccess, defaultModel, defaultProvider, useAgent, type AgentApi, type AgentState } from "./useAgent";
@@ -39,6 +40,7 @@ function useOverlay() {
 }
 /** Re-renders when any agent surface shows or hides (the palette's and activity bar's state). */
 export function useAgentShown() {
+  useWindowPanelContext(); // a reader in front with its Agent tab open
   const [, set] = useState(0);
   useEffect(() => {
     const l = () => set((n) => n + 1);
@@ -50,11 +52,15 @@ export function useAgentShown() {
 }
 
 /** Whether the agent shows anywhere in this window. */
-export const agentShown = () => agentMounted() || (overlay !== null && !overlay.collapsed);
+export const agentShown = () => agentMounted(windowPanelContext()?.reader?.viewId) || (overlay !== null && !overlay.collapsed);
 const lastThread = (workspaceId: string) => { try { return localStorage.getItem(`key.agent.thread.${workspaceId}`); } catch { return null; } };
 
 /** Shows the agent where it belongs now (placement A–E). */
 export function showAgent(workspaceId = windowPanelContext()?.workspaceId, place: Placement = effectivePlacement(windowPanelContext()?.content?.section)) {
+  // In a reader (a library PDF, a saved web page) the agent is a tab of its side panel, beside
+  // Details and References; the ask bar and the floating card still float over it.
+  const reader = windowPanelContext()?.reader;
+  if (reader && place !== "ask" && place !== "floating") return void shellUi.webPanel(reader.viewId, "agent").catch(() => undefined);
   if (place === "inspector") return void showInspectorTab(INSPECTOR_PANEL);
   if (place === "bottom") return setPanelOpenState(BOTTOM_PANEL, true);
   if (place === "tab") return void (workspaceId && openAgentWindow(workspaceId, lastThread(workspaceId)).catch(() => undefined));
@@ -69,6 +75,8 @@ export function showAgent(workspaceId = windowPanelContext()?.workspaceId, place
 }
 /** Hides every docked or floating agent surface (a thread tab stays: it is closed like a tab). */
 export function hideAgent() {
+  const reader = windowPanelContext()?.reader;
+  if (reader && readerAgentMounted(reader.viewId)) void shellUi.panelTab(reader.viewId, "details").catch(() => undefined);
   setPanelOpenState(INSPECTOR_PANEL, false);
   setPanelOpenState(BOTTOM_PANEL, false);
   if (overlay?.kind === "floating") setOverlay({ kind: "floating", collapsed: true });
@@ -76,7 +84,8 @@ export function hideAgent() {
 }
 /** Show agent / Hide agent (⌘J). */
 export function toggleAgent(workspaceId?: string) {
-  const docked = isPanelOpen(INSPECTOR_PANEL) || isPanelOpen(BOTTOM_PANEL);
+  const reader = windowPanelContext()?.reader;
+  const docked = isPanelOpen(INSPECTOR_PANEL) || isPanelOpen(BOTTOM_PANEL) || Boolean(reader && readerAgentMounted(reader.viewId));
   if (agentShown() && (docked || overlay)) hideAgent();
   else showAgent(workspaceId);
 }

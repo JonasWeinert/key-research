@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } 
 import { SidePanel } from "@key-reader/ui/SidePanel";
 import { ReferenceList } from "@key-reader/pdfjs/ReferenceList";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+import type { AgentReader } from "../../org.key.agent/ui/api";
 import type { AnalysisReport } from "../../org.key.search/ui/api";
 import { AnalysisStatus, ReferenceAside, addFromSource, useReaderLibraryWorks, working } from "./deps";
 import "../../../apps/key-office/apps/key/src/renderer/reader-panel.css";
@@ -13,7 +15,7 @@ type Invoke = <T>(command: string, args?: Record<string, unknown>, workspaceId?:
 const shellApi = () =>
   (window as unknown as { key: { invoke: Invoke; tabAction(action: string, payload?: unknown): Promise<unknown> } }).key;
 
-export type ReaderPanelTab = "details" | "references";
+export type ReaderPanelTab = "details" | "references" | "agent";
 
 /** The reader's panel beside a PDF in its tab: the source's details and note, and the PDF's
  *  references, switched in the header. `readerId` is the PDF's view (`pdf:<workspace>:<hash>`). */
@@ -34,6 +36,8 @@ export function ReaderPanel({
 }) {
   const [, workspaceId, documentHash] = readerId.split(":");
   const [count, setCount] = useState<number>();
+  // The agent, while its plugin is on: a tab that sees this PDF's source.
+  const agent = useSeam<AgentReader>("org.key.agent.reader");
   return (
     <SidePanel
       label="Details and references"
@@ -48,6 +52,7 @@ export function ReaderPanel({
           badge: count || undefined,
           render: () => <ReaderReferences workspaceId={workspaceId} documentHash={documentHash} onCount={setCount} />,
         },
+        ...(agent ? [{ id: "agent", title: "Agent", render: () => <agent.ReaderAgent workspaceId={workspaceId} readerId={readerId} kind="pdf" documentHash={documentHash} /> }] : []),
       ]}
       actions={
         <>

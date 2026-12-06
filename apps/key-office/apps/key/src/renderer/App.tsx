@@ -790,6 +790,12 @@ export default function App() {
     content: activeView?.content as { section?: string; path?: string } | undefined,
     documentViewId,
     selection: selected.map((item) => item.id).filter((id): id is string => typeof id === "string"),
+    reader: (() => {
+      const first = activeTab?.views[0];
+      if (!first) return undefined;
+      if (first.kind === "pdf") return { viewId: first.id, kind: "pdf" as const };
+      return first.content?.section === "webpage" && first.content.sourceId ? { viewId: first.id, kind: "webpage" as const } : undefined;
+    })(),
   } : undefined;
   const panelsEl = panelCx && <EdgePanels state={edgePanels} dock={L.panels} cx={panelCx} />;
   const drawerEl = panelCx && <EdgePanels state={drawerPanels} dock="bottom" cx={panelCx} />;

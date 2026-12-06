@@ -5,6 +5,8 @@ import { useEffect, useState, type ReactElement } from "react";
 import { SidePanel } from "@key-reader/ui/SidePanel";
 import { ReferenceList } from "@key-reader/pdfjs/ReferenceList";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+import type { AgentReader } from "../../org.key.agent/ui/api";
 import { bridge, type Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { AnalysisStatus } from "./deps";
 import type { WebAnnotation } from "./WebPageReader";
@@ -18,7 +20,7 @@ import "./web-page.css";
 import "../../../apps/key-office/apps/key/src/renderer/web-reader-panel.css";
 import { EmptyState } from "../../../apps/key-office/apps/key/src/renderer/explain";
 
-export type WebPanelTab = "details" | "highlights" | "references";
+export type WebPanelTab = "details" | "highlights" | "references" | "agent";
 
 export function WebReaderPanel({
   invoke,
@@ -47,6 +49,8 @@ export function WebReaderPanel({
   const [highlights, setHighlights] = useState<number>();
   const [report] = useWebAnalysis(invoke, workspaceId, sourceId);
   const count = report?.references.length;
+  // The agent, while its plugin is on: a tab that sees this page's source.
+  const agent = useSeam<AgentReader>("org.key.agent.reader");
   // With focus in the panel, the status bar keeps the reader's switch.
   useStatusItems(viewId, webPanelStatusItems(tab), (id) => void toggleWebPanel(readerId, id));
   return (
@@ -70,6 +74,7 @@ export function WebReaderPanel({
           badge: count || undefined,
           render: () => <WebReferences invoke={invoke} workspaceId={workspaceId} sourceId={sourceId} />,
         },
+        ...(agent ? [{ id: "agent", title: "Agent", render: () => <agent.ReaderAgent workspaceId={workspaceId} readerId={readerId} kind="webpage" sourceId={sourceId} /> }] : []),
       ]}
       actions={
         <>

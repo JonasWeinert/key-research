@@ -14,6 +14,8 @@ export type AgentThreadSummary = {
   status: AgentThreadStatus; archived: boolean; preview: string | null;
   /** The journal actors its Key tools wrote as ("agent:<clientId>"), oldest first. */
   actors: string[];
+  /** The source the thread was started on (a reader's Agent tab opens it there), if any. */
+  about: string | null;
 };
 /** How far an approval reaches: this call, every like call in the thread, or in the workspace. */
 export type AgentApprovalScope = "once" | "thread" | "workspace";
@@ -182,6 +184,7 @@ export class AgentService {
         archived: settings.findLast((entry) => "archived" in entry)?.archived === true,
         preview: typeof user?.text === "string" ? user.text.slice(0, 160) : null,
         actors: entries.filter((entry) => entry.type === "tools.client" && typeof entry.actor === "string").map((entry) => String(entry.actor)),
+        about: (session.contextHistory[0]?.context ?? session.context).activeResourceId ?? null,
       };
     }));
     return summaries.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));

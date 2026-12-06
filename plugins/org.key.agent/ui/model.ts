@@ -18,6 +18,8 @@ export type ThreadSummary = {
   model?: string | null; status?: ThreadStatus; archived?: boolean; preview?: string | null;
   /** The journal actors its Key tools wrote as ("agent:<clientId>"). */
   actors?: string[];
+  /** The source the thread was started on, if any. */
+  about?: string | null;
 };
 export type Entry = { type: string; [key: string]: unknown };
 export type Event = Entry & { sessionId?: string };

@@ -10,7 +10,9 @@ import { contributePanel } from "../../../apps/key-office/apps/key/src/renderer/
 import { contributeStatusItem } from "../../../apps/key-office/apps/key/src/renderer/contributions/status";
 import { contributeView } from "../../../apps/key-office/apps/key/src/renderer/contributions/views";
 import { contributeSettingsSection } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
-import { AgentSidebar, AgentTab, AgentWindowPage, openAgentWindow } from "./AgentSurfaces";
+import { AgentSidebar, AgentTab, AgentWindowPage, openAgentWindow, ReaderAgent } from "./AgentSurfaces";
+import { provideSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+import { AGENT_READER, type AgentReader } from "./api";
 import { AgentAskField, AgentAskStrip, AgentButton, AgentOverlays, agentShown, BOTTOM_PANEL, INSPECTOR_PANEL, toggleAgent, useAgentStatus } from "./AgentPlacements";
 import { AgentSettings } from "./AgentSettings";
 import { agentContext } from "./agent-context";
@@ -42,6 +44,10 @@ contributePanel(OWNER, { id: BOTTOM_PANEL, title: "Agent", icon: "sparkle", loca
     return api ? <AgentSidebar api={api} context={agentContext(cx)} onClose={cx.close} surface="bottom" /> : null;
   },
 });
+
+// In a reader: a tab of its side panel, beside Details and References (the PDF's and the web
+// page's panels draw it through this seam).
+provideSeam<AgentReader>(OWNER, AGENT_READER, { ReaderAgent });
 
 // D: a thread as a tab (`{ section: "view", view: "agent", key: <thread> }`), and the agent
 // window main opens as a page (`#view/agent/<workspace>/<thread>`).

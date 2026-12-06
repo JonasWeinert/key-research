@@ -22,6 +22,9 @@ export interface PanelContext {
   documentViewId?: string;
   /** Ids of the selected items. */
   selection: string[];
+  /** The focused tab's reader, when it is a library PDF or a saved web page: the panel beside
+   *  it (details, references, …) can take a plugin's tab (the agent's). */
+  reader?: { viewId: string; kind: "pdf" | "webpage" };
   close(): void;
 }
 
@@ -68,7 +71,7 @@ export function usePanelOpenState() {
 let windowContext: Omit<PanelContext, "close"> | undefined;
 const contextListeners = new Set<() => void>();
 const publishContext = (cx: Omit<PanelContext, "close">) => {
-  const same = windowContext && windowContext.workspaceId === cx.workspaceId && windowContext.content === cx.content && windowContext.documentViewId === cx.documentViewId && windowContext.selection.join() === cx.selection.join();
+  const same = windowContext && windowContext.workspaceId === cx.workspaceId && windowContext.content === cx.content && windowContext.documentViewId === cx.documentViewId && windowContext.selection.join() === cx.selection.join() && windowContext.reader?.viewId === cx.reader?.viewId;
   if (same) return;
   windowContext = cx;
   contextListeners.forEach((listener) => listener());
