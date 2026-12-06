@@ -83,6 +83,16 @@ describe("OfficeActions", () => {
     expect(calls).toEqual([]);
   });
 
+  it("runs the add-in actions, which name an app and no document", async () => {
+    const { calls } = fake();
+    const status = { app: "word", state: "not-installed" };
+    const actions = new OfficeActions({ office: async () => ({ result: {} }), library: async () => ({}) as never, addins: { status: () => status, install: async () => status, setup: async () => status } } as never);
+    await expect(actions.run("addins.status", { app: "word" })).resolves.toBe(status);
+    await expect(actions.run("addins.setup", { app: "word" })).resolves.toBe(status);
+    await expect(actions.run("citations.refresh", { workspaceId: "ws", doc: "1" })).rejects.toThrow("`doc` must be a document id");
+    expect(calls).toEqual([]);
+  });
+
   it("scans plain-text citations: looks the named authors up, matches, and converts one in place", async () => {
     const calls: { action: string; params: Record<string, unknown> }[] = [];
     const library: { command: string; args: Record<string, unknown> }[] = [];

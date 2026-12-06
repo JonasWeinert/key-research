@@ -230,7 +230,7 @@ function checked(spec: ActionSpec, params: Params): Params {
   const props = (spec.params.properties ?? {}) as Record<string, unknown>;
   for (const key of (spec.params.required ?? []) as string[]) if (params[key] === undefined || params[key] === null) throw Error(`${spec.name}: \`${key}\` is required`);
   for (const key of Object.keys(params)) if (!(key in props)) throw Error(`${spec.name}: \`${key}\` is not a parameter here`);
-  if (typeof params.doc !== "number") throw Error(`${spec.name}: \`doc\` must be a document id`);
+  if ("doc" in props && typeof params.doc !== "number") throw Error(`${spec.name}: \`doc\` must be a document id`);
   if (params.items !== undefined && !Array.isArray(params.items)) throw Error(`${spec.name}: \`items\` must be a list of works`);
   return params;
 }
