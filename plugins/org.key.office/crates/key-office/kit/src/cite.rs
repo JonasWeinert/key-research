@@ -9,6 +9,48 @@ use serde::{Deserialize, Serialize};
 // too: no library store or CSL engine in the office host, and no second parser.
 use key_citation_links as public_links;
 
+/// A citation as pieces, one link per work, and how a document's links are read back into
+/// citations: the kernel's (key-citation-links), shared with notes, the extension and the add-ins.
+pub use public_links::pieces::{self, Piece};
+
+/// One citation in a run of text (a paragraph, a text body): where its links start and end
+/// (offsets into the text), their addresses, and the citation they make.
+#[derive(Clone, Debug)]
+pub struct LinkGroup {
+    pub start: usize,
+    pub end: usize,
+    pub hrefs: Vec<String>,
+    pub group: pieces::Group,
+}
+
+/// A run of text's Key citation links, `(start, end, href)` in order, as citations: adjacent
+/// links of one group are one citation, the older one-link form one each (see `pieces::reconcile`).
+pub fn link_groups(text: &str, links: &[(usize, usize, String)]) -> Vec<LinkGroup> {
+    let seen: Vec<pieces::Seen> = links
+        .iter()
+        .enumerate()
+        .map(|(i, (a, b, h))| pieces::Seen {
+            href: h.clone(),
+            text: text.get(*a..*b).unwrap_or("").to_string(),
+            between: if i == 0 { None } else { text.get(links[i - 1].1..*a).map(str::to_string) },
+        })
+        .collect();
+    pieces::reconcile(&seen)
+        .into_iter()
+        .map(|g| LinkGroup {
+            start: links[g.links[0]].0,
+            end: links[*g.links.last().unwrap_or(&g.links[0])].1,
+            hrefs: g.links.iter().map(|i| links[*i].2.clone()).collect(),
+            group: g,
+        })
+        .collect()
+}
+
+/// A group's works in the kit's shape.
+pub fn group_items(g: &pieces::Group) -> Vec<CiteItemRef> {
+    g.items.iter().filter_map(|v| serde_json::from_value(v.clone()).ok()).collect()
+}
+
 fn public_link(href: &str) -> Option<public_links::CitationLink> {
     if !href.starts_with("https://") { return None; }
     let u = url::Url::parse(href).ok()?;
@@ -225,6 +267,22 @@ mod tests {
         let odd = cite_href(&[CiteItemRef { id: "a(b)".into(), prefix: Some("see ".into()), ..Default::default() }]).unwrap();
         assert!(odd.starts_with("key://source/a(b)?cite=%5B%7B%22id%22%3A%22a%28b%29%22"), "{odd}");
         assert!(cite_href(&[]).is_err());
+    }
+
+    #[test]
+    fn a_paragraphs_links_are_read_as_citations() {
+        let items = [serde_json::json!({"id": "doe"}), serde_json::json!({"id": "roe", "locator": "4"})];
+        let ps = pieces::build_key(&items, "g1", &[], "(Doe; Roe)").unwrap();
+        assert_eq!(ps.len(), 1, "no parts: one link for both");
+        let a = pieces::key_href(&items, "g1", &[0]).unwrap();
+        let b = pieces::key_href(&items, "g1", &[1]).unwrap();
+        let text = "See (Doe; Roe) and (Abc).";
+        let old = cite_href(&[CiteItemRef { id: "abc".into(), ..Default::default() }]).unwrap();
+        let groups = link_groups(text, &[(4, 10, a), (10, 14, b), (19, 24, old)]);
+        assert_eq!(groups.len(), 2);
+        assert_eq!((groups[0].start, groups[0].end, groups[0].hrefs.len()), (4, 14, 2));
+        assert_eq!(group_items(&groups[0].group)[1].locator.as_deref(), Some("4"));
+        assert!(groups[1].group.legacy);
     }
 
     #[test]

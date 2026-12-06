@@ -200,7 +200,7 @@ export function citationProvider(context: Pick<IntegrationContext, "invoke" | "w
       (await sources.searchItems(query)).filter((r) => (r.itemKind ?? "source") === "source" && !r.anchor).map((r) => ({ id: r.id, title: r.title, detail: r.detail ?? "" })),
     format: async (citations, options): Promise<CitationFormatResult> => {
       const out = await requireCitations().renderCitations(workspaceId, {
-        citations: citations.map((c) => ({ items: c.items, ...(c.noteIndex > 0 ? { noteNumber: c.noteIndex } : {}) })),
+        citations: citations.map((c) => ({ items: c.items, ...(c.noteIndex > 0 ? { noteNumber: c.noteIndex } : {}), ...(c.group ? { group: c.group } : {}) })),
         bibliography: options.bibliography,
         style: options.style || undefined,
         locale: options.locale || undefined,
@@ -208,7 +208,7 @@ export function citationProvider(context: Pick<IntegrationContext, "invoke" | "w
         ...(options.items?.length ? { cslItems: options.items } : {}),
       });
       return {
-        citations: out.citations.map((c,i) => ({ text: c.text, html: c.html, ...(out.hrefs?.[i] ? { href: out.hrefs[i] } : {}) })),
+        citations: out.citations.map((c,i) => ({ text: c.text, html: c.html, ...(out.hrefs?.[i] ? { href: out.hrefs[i] } : {}), ...(c.pieces?.length ? { pieces: c.pieces, group: c.group } : {}) })),
         bibliography: out.bibliography && { entries: out.bibliography.entries.map((e) => ({ id: e.id, html: e.html, text: e.text })), hangingIndent: out.bibliography.hangingIndent },
         missing: out.missing,
       };

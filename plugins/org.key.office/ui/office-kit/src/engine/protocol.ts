@@ -241,6 +241,19 @@ export interface DocCitation {
   slide?: number;
   /** Decks: it is in the slide's speaker notes. */
   notes?: boolean;
+  /** Key citations with one link per work: the group id their links carry (kept when written again). */
+  group?: string;
+  /** The older one-link form: written as one link per work when next written. */
+  legacy?: boolean;
+  /** Its links no longer match it (works deleted, split or edited by hand): rewrite them. */
+  repair?: boolean;
+}
+
+/** One piece of a written citation, as Rust (key-citation-links) cuts it: one link per work. */
+export interface CitationPiece {
+  text: string;
+  href?: string;
+  works?: number[];
 }
 
 /** Same shape as Key's note `CiteItem` (renderer/cite.ts). */
@@ -362,11 +375,11 @@ export interface HostCommands {
   "cite.at": { args: { doc: DocId }; result: DocCitation | null };
   /** Rewrites citation texts in one undo step (after a batch format), optionally their addresses.
    *  `mergeUndo`: join the previous undo step (the insert or edit this render follows). */
-  "cite.apply": { args: { doc: DocId; updates: { id: string; text: string; href?: string }[]; bibliography?: BibliographyUpdate; mergeUndo?: boolean }; result: { patch: Patch } };
+  "cite.apply": { args: { doc: DocId; updates: { id: string; text: string; href?: string; pieces?: CitationPiece[] }[]; bibliography?: BibliographyUpdate; mergeUndo?: boolean }; result: { patch: Patch } };
   /** Inserts the bibliography block at the selection (one per document; anchored by bookmark `_Key_Bibliography`). */
   "cite.insertBibliography": { args: { doc: DocId; entries: BibliographyEntry[]; hangingIndent: boolean }; result: { patch: Patch } };
   /** Replaces foreign citations with Key citations (ids from `cite.list`). */
-  "cite.convert": { args: { doc: DocId; conversions: { id: string; href: string; text: string }[] }; result: { patch: Patch; skipped?: string[] } };
+  "cite.convert": { args: { doc: DocId; conversions: { id: string; href: string; text: string; pieces?: CitationPiece[] }[] }; result: { patch: Patch; skipped?: string[] } };
   /** Stores Key's document citation data (style, locale, CSL-JSON of cited works) in a custom XML part. */
   "cite.setData": { args: { doc: DocId; data: CiteData }; result: {} };
   "cite.getData": { args: { doc: DocId }; result: CiteData | null };

@@ -226,6 +226,16 @@ pub struct DocCitation {
     pub before: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub after: Option<String>,
+    /// A Key citation with one link per work: its group id, kept when it is written again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+    /// The older one-link form (written as one link per work when next written).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub legacy: bool,
+    /// Its links no longer match it (works deleted, split or edited by hand): the next render
+    /// rewrites them.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub repair: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

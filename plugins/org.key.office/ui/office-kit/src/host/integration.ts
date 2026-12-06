@@ -2,13 +2,13 @@
 // the citation picker, key-cite formatting, file dialogs, the design system — comes through
 // here, so the editor never imports Key's app code directly.
 import type { ComponentType } from "react";
-import type { CiteItemRef, DocCitation } from "../engine/protocol";
+import type { CitationPiece, CiteItemRef, DocCitation } from "../engine/protocol";
 import type { CitationsApi } from "../citations/api";
 import type { EditorController } from "../state/editor";
 
 export interface CitationFormatResult {
-  /** One per citation, in the order asked. */
-  citations: { text: string; html: string; href?: string }[];
+  /** One per citation, in the order asked: its pieces are one link per work (cut in Rust). */
+  citations: { text: string; html: string; href?: string; pieces?: CitationPiece[]; group?: string }[];
   bibliography?: { entries: { id: string; html: string; text: string }[]; hangingIndent: boolean };
   /** Ids neither the library nor `options.items` could format (the citations keep their text). */
   missing?: string[];
@@ -97,7 +97,7 @@ export interface CitationProvider {
   /** Formats every citation of a document in one call (numbering, ibid, disambiguation).
    *  `options.items`: the CSL-JSON the document carries (`cite.getData`), for works not in this
    *  library (a document from a colleague); library works win over them. */
-  format(citations: { items: CiteItemRef[]; noteIndex: number }[], options: { style?: string; locale?: string; bibliography: boolean; items?: unknown[] }): Promise<CitationFormatResult>;
+  format(citations: { items: CiteItemRef[]; noteIndex: number; group?: string }[], options: { style?: string; locale?: string; bibliography: boolean; items?: unknown[] }): Promise<CitationFormatResult>;
   /** The link address Key uses for these works (same as in notes). */
   href(items: CiteItemRef[], cslItems?: unknown[]): string | Promise<string>;
   /** Parses a Key citation address back into works. */

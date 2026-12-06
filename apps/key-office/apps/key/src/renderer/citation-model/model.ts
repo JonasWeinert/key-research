@@ -2,9 +2,11 @@
 // `CitationTarget` — the document's citations and a way to rewrite them — so the same logic can
 // serve DOCX today and the shared key-text-model later (notes, LaTeX). `CiteItemRef` is Key's
 // note `CiteItem`; the address is the notes' `key://source/<id>?cite=<items>`.
-import type { BibliographyUpdate, CiteData, CiteItemRef, DocCitation } from "@key/office-kit/engine/protocol";
+import type { BibliographyUpdate, CitationPiece, CiteData, CiteItemRef, DocCitation } from "@key/office-kit/engine/protocol";
 
-export type { CiteItemRef, DocCitation };
+export type { CitationPiece, CiteItemRef, DocCitation };
+/** A citation written again: its text, and its pieces (one link per work) or one address. */
+export type CitationUpdate = { id: string; text: string; href?: string; pieces?: CitationPiece[] };
 export type NotePlacement = 0 | 1 | 2;
 
 /** Key's per-document citation data (style, language, CSL-JSON of the works cited). */
@@ -17,11 +19,11 @@ export interface CitationTarget {
   list(): Promise<DocCitation[]>;
   /** Rewrites texts (and optionally addresses) and the bibliography in one undo step
    *  (`merge`: joined to the previous one). */
-  apply(updates: { id: string; text: string; href?: string }[], bibliography?: BibliographyUpdate, options?: { merge?: boolean }): Promise<void>;
+  apply(updates: CitationUpdate[], bibliography?: BibliographyUpdate, options?: { merge?: boolean }): Promise<void>;
   insert(href: string, text: string, note: NotePlacement): Promise<string>;
   insertBibliography(bibliography: BibliographyUpdate): Promise<void>;
   /** Returns the ids it left as they were (no text to give them), if any. */
-  convert(conversions: { id: string; href: string; text: string }[]): Promise<string[] | void>;
+  convert(conversions: { id: string; href: string; text: string; pieces?: CitationPiece[] }[]): Promise<string[] | void>;
   /** Moves citations into notes (1 footnote, 2 endnote) or back into the text (0). */
   place(ids: string[], note: NotePlacement): Promise<void>;
   select(id: string): Promise<void>;
@@ -90,12 +92,24 @@ export function publicCitationSource(href: string | null | undefined): string | 
     const publicId = decodeURIComponent(u.pathname.slice(3));
     if (!(publicId === "-" || /^(doi|isbn|arxiv|pmid|pmcid|url):.+$/s.test(publicId))) return null;
     const cited = citeParamItems(href);
-    if (u.searchParams.getAll("cite").length > 1 || (u.searchParams.has("cite") && !cited) || (cited && cited[0].id !== u.searchParams.get("k"))) return null;
+    // One link per work: `n` names the works it stands for, its source the first (default 0).
+    const own = linkWorks(href);
+    if (u.searchParams.getAll("cite").length > 1 || (u.searchParams.has("cite") && !cited) || own === null || (cited && cited[own[0]]?.id !== u.searchParams.get("k"))) return null;
     if (cited && (cited.length > 64 || cited.some(item =>
       (["locator", "label", "prefix", "suffix"] as const).some(key => item[key] != null && typeof item[key] !== "string") ||
       (["suppressAuthor", "authorOnly", "narrative"] as const).some(key => item[key] != null && typeof item[key] !== "boolean")))) return null;
     return u.searchParams.get("k");
   } catch { return null; }
+}
+
+/** The works a per-work link stands for (`n=0,2`; default the first); null when malformed. */
+export function linkWorks(href: string): number[] | null {
+  const query = href.split("#")[0].split("?")[1] ?? "";
+  const all = query.split("&").filter((p) => p.startsWith("n="));
+  if (!all.length) return [0];
+  if (all.length > 1) return null;
+  const out = decodeURIComponent(all[0].slice(2)).split(",").map((s) => (/^\d{1,2}$/.test(s) ? Number(s) : NaN));
+  return out.some((n) => Number.isNaN(n)) ? null : out;
 }
 
 /** The works a Key citation address names (its `cite` parameter, or the source and page). */
@@ -116,6 +130,8 @@ export function parseCiteHref(href: string | null | undefined): CiteItemRef[] | 
 /** A Key citation's works: what the provider parses, else what the host found. */
 export function itemsOf(citation: DocCitation, parse?: (href: string) => CiteItemRef[] | null): CiteItemRef[] {
   if (citation.kind !== "key") return citation.items ?? [];
+  // One link per work: the host read the citation from all its links (a deleted work's link gone).
+  if (citation.group && citation.items?.length) return citation.items;
   const parsed = citation.href ? (parse?.(citation.href) ?? parseCiteHref(citation.href)) : null;
   return parsed ?? citation.items ?? [];
 }
