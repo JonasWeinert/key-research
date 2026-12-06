@@ -159,6 +159,11 @@ pub enum DatabaseOp {
         #[serde(default)]
         fields: std::collections::BTreeMap<String, String>,
     },
+    /// Makes a template's rows for each new row of this database (B4), or stops (`None`).
+    SetAddTemplate {
+        #[serde(default)]
+        template_id: Option<String>,
+    },
     AddColumn {
         column: Column,
         #[serde(default)]
@@ -585,6 +590,342 @@ fn save_schema_in(db: &rusqlite::Connection, id: &str, schema: &Schema) -> Resul
     Ok(revision)
 }
 
+/// What one database's batch did: its revision, the rows it changed, those it deleted,
+/// whether relations changed, and the other databases it wrote.
+type Applied = (i64, Vec<DatabaseRow>, Vec<String>, bool, Vec<(String, i64)>);
+
+/// A batch of operations on one database inside a journaled transaction. With `templates`,
+/// each new row of a database with an add-template rule (B4) makes the template's rows in the
+/// same transaction, journaled with it, so one undo takes back both.
+fn apply_ops_in(db: &rusqlite::Connection, recorder: &mut crate::journal::Recorder, database_id: &str, base_revision: i64, ops: &[DatabaseOp], actor: Option<&str>, templates: bool) -> Result<Applied> {
+            let (schema_json, revision): (String, i64) = db.query_row("SELECT schema,revision FROM db_databases WHERE id=?", [database_id], |r| Ok((r.get(0)?, r.get(1)?))).map_err(e)?;
+            if base_revision < 1 || base_revision > revision { return Err("Invalid database base revision".into()); }
+            let mut schema: Schema = serde_json::from_str(&schema_json).map_err(e)?;
+            let old_relations: Vec<Column> = schema.columns.iter().filter(|column| column.kind == "relation").cloned().collect();
+            let mut deleted = HashSet::new();
+            for row_id in ops.iter().filter_map(|op| match op { DatabaseOp::DeleteRow { row_id } => Some(row_id), _ => None }) {
+                deleted.extend(subtree_ids(db, database_id, row_id)?);
+                deleted.insert(row_id.clone());
+            }
+            if !deleted.is_empty() {
+                // A batch may move a subtree before deleting its new parent.
+                // Capture those rows and links before any operation changes them.
+                for row_id in ops.iter().filter_map(|op| match op {
+                    DatabaseOp::SetParent { row_id, .. } | DatabaseOp::Indent { row_id } | DatabaseOp::Outdent { row_id } => Some(row_id),
+                    _ => None,
+                }) {
+                    deleted.extend(subtree_ids(db, database_id, row_id)?);
+                }
+                let ids = serde_json::to_string(&deleted).map_err(e)?;
+                let anchors = serde_json::to_string(&deleted.iter().map(|id| format!("row:{id}")).collect::<Vec<_>>()).map_err(e)?;
+                recorder.watch(db, "db_rows", "database_id=?1 AND id IN (SELECT value FROM json_each(?2))", vec![database_id.to_string().into(), ids.clone().into()])?;
+                recorder.watch(db, "links", "(owner_kind='row' AND owner_id IN (SELECT value FROM json_each(?1))) OR (to_kind='record' AND to_id=?2 AND to_anchor IN (SELECT value FROM json_each(?3)))", vec![ids.into(), database_id.to_string().into(), anchors.into()])?;
+            }
+            watch_cell_edits(db, recorder, database_id, &schema, ops, &deleted)?;
+            // The task index (B2): the rows the batch names, or all of it when it adds rows
+            // without ids or changes the columns.
+            let whole_index = ops.iter().any(|op| matches!(op, DatabaseOp::AddRow { row_id: None, .. } | DatabaseOp::SetDoneColumn { .. } | DatabaseOp::SetRole { .. } | DatabaseOp::AddColumn { .. } | DatabaseOp::UpdateColumn { .. } | DatabaseOp::DeleteColumn { .. }));
+            let mut named: Vec<String> = ops.iter().filter_map(op_row).collect();
+            named.extend(deleted.iter().cloned());
+            super::tasks::watch(db, recorder, database_id, if whole_index { None } else { Some(&named) })?;
+            let mut changed = std::collections::BTreeSet::new();
+            let mut removed = std::collections::BTreeSet::new();
+            let mut added: Vec<String> = Vec::new();
+            let mut touched = false;
+            let rows_audited = schema.columns.iter().any(audited);
+            let now = now_ms();
+            let mut pending_two_way: Vec<(String, (String, String), Vec<ItemRef>, Vec<ItemRef>)> = Vec::new();
+            let mut also_changed: Vec<(String, i64)> = Vec::new();
+            for op in ops {
+                if !matches!(op, DatabaseOp::Indent { .. } | DatabaseOp::Outdent { .. }) { touched = true; }
+                match op {
+                    DatabaseOp::SetCell { row_id, column_id, .. } | DatabaseOp::AddCellRefs { row_id, column_id, .. } => {
+                        let col = schema.columns.iter().find(|col| col.id == *column_id).ok_or_else(|| format!("Unknown column: {column_id}"))?;
+                        let kind = column_type(&col.kind).ok_or("Unknown column type")?;
+                        let mut current = read_row_in(db, database_id, row_id)?;
+                        let value = match op {
+                            DatabaseOp::AddCellRefs { refs, .. } => {
+                                if col.kind != "relation" { return Err(format!("{} is not a relation", col.name)); }
+                                let mut list = refs_of(current.cells.get(column_id));
+                                for r in refs { if !list.contains(r) { list.push(r.clone()); } }
+                                serde_json::to_value(&list).map_err(e)?
+                            }
+                            DatabaseOp::SetCell { value, .. } => value.clone(),
+                            _ => unreachable!(),
+                        };
+                        let value = &value;
+                        if !kind.editable() || !kind.valid(value, &col.config) { return Err(format!("Invalid value for {}", col.name)); }
+                        retain_cells(&mut current.cells, &schema);
+                        let before = current.cells.get(column_id).cloned();
+                        current.cells.insert(column_id.clone(), kind.normalize(value));
+                        if audited(col) {
+                            record_history(db, database_id, row_id, column_id, None, actor, before.as_ref(), current.cells.get(column_id), now)?;
+                        }
+                        if let Some(partner) = two_way_partner(col) {
+                            let after = current.cells.get(column_id).cloned();
+                            pending_two_way.push((row_id.clone(), partner, refs_of(before.as_ref()), refs_of(after.as_ref())));
+                        }
+                        super::relations::sync_row(db, database_id, row_id, &schema, current.subject.as_ref(), &current.cells)?;
+                        db.execute("UPDATE db_rows SET cells=?3,revision=revision+1,updated_at=?4 WHERE database_id=?1 AND id=?2", params![database_id,row_id,Json::Object(current.cells).to_string(),now]).map_err(e)?;
+                        changed.insert(row_id.clone());
+                    }
+                    DatabaseOp::SetPersonCell { row_id, column_id, person, value } => {
+                        let col = schema.columns.iter().find(|col| col.id == *column_id).ok_or_else(|| format!("Unknown column: {column_id}"))?;
+                        if col.kind != "personCell" || person.is_empty() || person.starts_with('$') { return Err(format!("{} does not take entries per person", col.name)); }
+                        let mut current = read_row_in(db, database_id, row_id)?;
+                        retain_cells(&mut current.cells, &schema);
+                        let before = current.cells.get(column_id).cloned();
+                        let after = super::person_cells::set_person_entry(before.as_ref(), person, value);
+                        let kind = column_type(&col.kind).ok_or("Unknown column type")?;
+                        if !kind.valid(&after, &col.config) { return Err(format!("Invalid value for {}", col.name)); }
+                        if after.is_null() { current.cells.remove(column_id); } else { current.cells.insert(column_id.clone(), after); }
+                        if audited(col) {
+                            let entry = |v: Option<&Json>| v.and_then(|v| v.get(person.as_str())).cloned();
+                            record_history(db, database_id, row_id, column_id, Some(person), actor.or(Some(person)), entry(before.as_ref()).as_ref(), entry(current.cells.get(column_id)).as_ref(), now)?;
+                        }
+                        db.execute("UPDATE db_rows SET cells=?3,revision=revision+1,updated_at=?4 WHERE database_id=?1 AND id=?2", params![database_id,row_id,Json::Object(current.cells).to_string(),now]).map_err(e)?;
+                        changed.insert(row_id.clone());
+                    }
+                    DatabaseOp::AddRow { row_id, rank, subject, cells, body, parent_id } => {
+                        rank_between(Some(rank), None)?;
+                        if subject.as_ref().is_some_and(|s| s.kind.is_empty() || s.id.is_empty() || s.anchor.is_some()) { return Err("Invalid subject".into()); }
+                        let mut clean = Map::new();
+                        for (id, value) in cells {
+                            let col = schema.columns.iter().find(|c| c.id == *id).ok_or_else(|| format!("Unknown column: {id}"))?;
+                            let kind = column_type(&col.kind).ok_or("Unknown column type")?;
+                            if !kind.editable() || !kind.valid(value, &col.config) { return Err(format!("Invalid value for {}", col.name)); }
+                            clean.insert(id.clone(), kind.normalize(value));
+                        }
+                        let id = row_id.clone().unwrap_or_else(new_id);
+                        for col in schema.columns.iter() {
+                            if let (Some(partner), Some(value)) = (two_way_partner(col), clean.get(&col.id)) {
+                                pending_two_way.push((id.clone(), partner, Vec::new(), refs_of(Some(value))));
+                            }
+                        }
+                        db.prepare_cached("INSERT INTO db_rows(id,database_id,rank,subject_kind,subject_id,cells,body,created_at,updated_at,parent_id) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?8,?9)").map_err(e)?
+                            .execute(params![id,database_id,rank,subject.as_ref().map(|s| &s.kind),subject.as_ref().map(|s| &s.id),Json::Object(clean.clone()).to_string(),body,now,parent_id]).map_err(e)?;
+                        if rows_audited {
+                            record_history(db, database_id, &id, ROW_HISTORY, None, actor, None, Some(&serde_json::json!({"parent": parent_id, "cells": clean})), now)?;
+                        }
+                        super::relations::sync_row(db, database_id, &id, &schema, subject.as_ref(), &clean)?;
+                        db.prepare_cached("UPDATE links SET broken_at=NULL WHERE to_kind='record' AND to_id=?1 AND to_anchor=?2").map_err(e)?
+                            .execute(params![database_id,format!("row:{id}")]).map_err(e)?;
+                        removed.remove(&id);
+                        added.push(id.clone());
+                        changed.insert(id);
+                    }
+                    DatabaseOp::SetSubject { row_id, subject } => {
+                        if subject.as_ref().is_some_and(|s| s.kind.is_empty() || s.id.is_empty() || s.anchor.is_some()) { return Err("Invalid subject".into()); }
+                        let current = read_row_in(db, database_id, row_id)?;
+                        let taken: Option<String> = match subject {
+                            Some(s) => db.query_row("SELECT id FROM db_rows WHERE database_id=?1 AND subject_kind=?2 AND subject_id=?3 AND id<>?4", params![database_id, s.kind, s.id, row_id], |r| r.get(0)).optional().map_err(e)?,
+                            None => None,
+                        };
+                        if taken.is_some() { return Err("Another row is already bound to that item".into()); }
+                        db.execute("UPDATE db_rows SET subject_kind=?3,subject_id=?4,revision=revision+1,updated_at=?5 WHERE database_id=?1 AND id=?2", params![database_id,row_id,subject.as_ref().map(|s| &s.kind),subject.as_ref().map(|s| &s.id),now]).map_err(e)?;
+                        super::relations::sync_row(db, database_id, row_id, &schema, subject.as_ref(), &current.cells)?;
+                        changed.insert(row_id.clone());
+                    }
+                    DatabaseOp::DeleteRow { row_id } => {
+                        if removed.contains(row_id) { continue; }
+                        read_row_in(db, database_id, row_id)?;
+                        let ids = subtree_ids(db, database_id, row_id)?;
+                        for id in &ids {
+                            let row = read_row_in(db, database_id, id)?;
+                            if rows_audited {
+                                record_history(db, database_id, id, ROW_HISTORY, None, actor, Some(&serde_json::json!({"parent": row.parent_id, "cells": row.cells})), None, now)?;
+                            }
+                            for col in schema.columns.iter() {
+                                if let Some(partner) = two_way_partner(col) {
+                                    let refs = refs_of(row.cells.get(&col.id));
+                                    if !refs.is_empty() { pending_two_way.push((id.clone(), partner, refs, Vec::new())); }
+                                }
+                            }
+                        }
+                        delete_row_set(db, database_id, &ids)?;
+                        for id in ids { changed.remove(&id); removed.insert(id); }
+                    }
+                    DatabaseOp::MoveRow { row_id, rank } => {
+                        rank_between(Some(rank), None)?;
+                        let n = db.execute("UPDATE db_rows SET rank=?3,revision=revision+1,updated_at=?4 WHERE database_id=?1 AND id=?2", params![database_id,row_id,rank,now]).map_err(e)?;
+                        if n == 0 { return Err("Unknown database row".into()); }
+                        changed.insert(row_id.clone());
+                    }
+                    DatabaseOp::SetParent { row_id, parent_id, after } => {
+                        move_under(db, database_id, row_id, parent_id.as_deref(), after.as_deref(), now, &mut changed)?;
+                    }
+                    DatabaseOp::Indent { row_id } => {
+                        let row = read_row_in(db, database_id, row_id)?;
+                        let siblings = sibling_rows(db, database_id, row.parent_id.as_deref())?;
+                        if let Some(index) = siblings.iter().position(|(id, _)| id == row_id) {
+                            if let Some((previous, _)) = index.checked_sub(1).and_then(|i| siblings.get(i)) {
+                                let children = sibling_rows(db, database_id, Some(previous))?;
+                                move_under(db, database_id, row_id, Some(previous), children.last().map(|(id, _)| id.as_str()), now, &mut changed)?;
+                                touched = true;
+                            }
+                        }
+                    }
+                    DatabaseOp::Outdent { row_id } => {
+                        let row = read_row_in(db, database_id, row_id)?;
+                        if let Some(parent_id) = row.parent_id {
+                            let parent = read_row_in(db, database_id, &parent_id)?;
+                            move_under(db, database_id, row_id, parent.parent_id.as_deref(), Some(&parent_id), now, &mut changed)?;
+                            touched = true;
+                        }
+                    }
+                    DatabaseOp::SetBody { row_id, body } => {
+                        let n = db.execute("UPDATE db_rows SET body=?3,revision=revision+1,updated_at=?4 WHERE database_id=?1 AND id=?2", params![database_id,row_id,body,now]).map_err(e)?;
+                        if n == 0 { return Err("Unknown database row".into()); }
+                        changed.insert(row_id.clone());
+                    }
+                    DatabaseOp::AddColumn { column, index } => {
+                        if schema.columns.iter().any(|col| col.id == column.id) { return Err("Duplicate database column".into()); }
+                        let mut column = column.clone();
+                        link_two_way(db, database_id, &mut schema, &mut column, None, now, &mut also_changed)?;
+                        let column = &column;
+                        schema.columns.insert(index.unwrap_or(schema.columns.len()).min(schema.columns.len()), column.clone());
+                        if column.kind == "checkbox" && schema.done_column.is_none() { schema.done_column = Some(column.id.clone()); }
+                        save_schema_in(db, database_id, &schema)?;
+                    }
+                    DatabaseOp::UpdateColumn { column } => {
+                        let index = schema.columns.iter().position(|col| col.id == column.id).ok_or("Unknown database column")?;
+                        let was_checkbox = schema.columns[index].kind == "checkbox";
+                        let previous = schema.columns[index].clone();
+                        let mut column = column.clone();
+                        link_two_way(db, database_id, &mut schema, &mut column, Some(&previous), now, &mut also_changed)?;
+                        let column = &column;
+                        let index = schema.columns.iter().position(|col| col.id == column.id).ok_or("Unknown database column")?;
+                        if column.kind != "checkbox" && schema.done_column.as_deref() == Some(&column.id) { schema.done_column = None; }
+                        if column.kind == "checkbox" && !was_checkbox && schema.done_column.is_none() { schema.done_column = Some(column.id.clone()); }
+                        schema.columns[index] = column.clone();
+                        save_schema_in(db, database_id, &schema)?;
+                    }
+                    DatabaseOp::DeleteColumn { column_id } => {
+                        let index = schema.columns.iter().position(|col| col.id == *column_id).ok_or("Unknown database column")?;
+                        let previous = schema.columns[index].clone();
+                        unlink_two_way(db, database_id, &mut schema, &previous, now, &mut also_changed)?;
+                        let index = schema.columns.iter().position(|col| col.id == *column_id).ok_or("Unknown database column")?;
+                        if schema.done_column.as_deref() == Some(column_id) { schema.done_column = None; }
+                        schema.columns.remove(index); save_schema_in(db, database_id, &schema)?;
+                    }
+                    DatabaseOp::SetDoneColumn { column_id } => {
+                        schema.done_column = column_id.clone();
+                        save_schema_in(db, database_id, &schema)?;
+                    }
+                    DatabaseOp::SetRole { role, column_id } => {
+                        schema.set_role(role, column_id.as_deref())?;
+                        save_schema_in(db, database_id, &schema)?;
+                    }
+                    DatabaseOp::SetAddTemplate { template_id } => {
+                        if let Some(id) = template_id {
+                            super::templates::read_template(db, id)?.ok_or("No such template")?;
+                        }
+                        schema.add_template = template_id.clone();
+                        save_schema_in(db, database_id, &schema)?;
+                    }
+                    DatabaseOp::AdoptType { type_id, fields } => {
+                        schema.adopts = match type_id {
+                            Some(type_id) => {
+                                let adoption = Adoption { type_id: type_id.clone(), fields: fields.clone() };
+                                super::types::check_adoption(db, &schema, &adoption)?;
+                                Some(adoption)
+                            }
+                            None => None,
+                        };
+                        save_schema_in(db, database_id, &schema)?;
+                    }
+                    DatabaseOp::ReorderColumns { column_ids } => {
+                        if column_ids.len() != schema.columns.len() || column_ids.iter().collect::<HashSet<_>>().len() != column_ids.len() { return Err("Invalid column order".into()); }
+                        let mut reordered = Vec::with_capacity(column_ids.len());
+                        for id in column_ids { reordered.push(schema.columns.iter().find(|col| col.id == *id).ok_or("Invalid column order")?.clone()); }
+                        schema.columns = reordered; save_schema_in(db, database_id, &schema)?;
+                    }
+                    DatabaseOp::AddView { view } => {
+                        let id = view_id(view)?;
+                        if schema.views.iter().any(|old| old.get("id").and_then(Json::as_str) == Some(id)) { return Err("Duplicate database view".into()); }
+                        schema.views.push(view.clone()); save_schema_in(db, database_id, &schema)?;
+                    }
+                    DatabaseOp::UpdateView { view } => {
+                        let id = view_id(view)?;
+                        let index = schema.views.iter().position(|old| old.get("id").and_then(Json::as_str) == Some(id)).ok_or("Unknown database view")?;
+                        schema.views[index] = view.clone(); save_schema_in(db, database_id, &schema)?;
+                    }
+                    DatabaseOp::DeleteView { view_id } => {
+                        let index = schema.views.iter().position(|old| old.get("id").and_then(Json::as_str) == Some(view_id)).ok_or("Unknown database view")?;
+                        schema.views.remove(index); save_schema_in(db, database_id, &schema)?;
+                    }
+                    DatabaseOp::SetCellLinks { row_id, column_id, refs } => {
+                        let col = schema.columns.iter().find(|col| col.id == *column_id).ok_or_else(|| format!("Unknown column: {column_id}"))?;
+                        if col.kind == "relation" { return Err("A relation column holds its links as its value".into()); }
+                        if refs.iter().any(|r| r.kind.trim().is_empty() || r.id.trim().is_empty()) { return Err("Invalid link".into()); }
+                        let mut unique: Vec<ItemRef> = Vec::new();
+                        for r in refs { if !unique.contains(r) { unique.push(r.clone()); } }
+                        let mut current = read_row_in(db, database_id, row_id)?;
+                        let mut attached = current.cells.get(CELL_LINKS).and_then(Json::as_object).cloned().unwrap_or_default();
+                        attached.insert(column_id.clone(), serde_json::to_value(&unique).map_err(e)?);
+                        current.cells.insert(CELL_LINKS.into(), Json::Object(attached));
+                        retain_cells(&mut current.cells, &schema);
+                        super::relations::sync_row(db, database_id, row_id, &schema, current.subject.as_ref(), &current.cells)?;
+                        db.execute("UPDATE db_rows SET cells=?3,revision=revision+1,updated_at=?4 WHERE database_id=?1 AND id=?2", params![database_id,row_id,Json::Object(current.cells).to_string(),now]).map_err(e)?;
+                        changed.insert(row_id.clone());
+                    }
+                }
+            }
+            // One pass per partner column, so each partner row is written once.
+            let mut pairs: Vec<(String, String)> = Vec::new();
+            for (_, pair, _, _) in &pending_two_way { if !pairs.contains(pair) { pairs.push(pair.clone()); } }
+            for (target, partner) in pairs {
+                let changes: Vec<(&str, &[ItemRef], &[ItemRef])> = pending_two_way.iter()
+                    .filter(|(row_id, pair, _, after)| pair.0 == target && pair.1 == partner && !(removed.contains(row_id) && !after.is_empty()))
+                    .map(|(row_id, _, before, after)| (row_id.as_str(), before.as_slice(), after.as_slice()))
+                    .collect();
+                let mirrored = sync_two_way_many(db, database_id, &target, &partner, &changes, now)?;
+                if target == database_id { changed.extend(mirrored.into_iter().filter(|id| !removed.contains(id))); }
+                else if !mirrored.is_empty() && !also_changed.iter().any(|(id, _)| *id == target) { also_changed.push((target.clone(), 0)); }
+            }
+            for (id, revision) in &mut also_changed {
+                if id == database_id { continue; }
+                db.execute("UPDATE db_databases SET revision=revision+1,updated_at=?2 WHERE id=?1", params![&*id, now]).map_err(e)?;
+                *revision = db.query_row("SELECT revision FROM db_databases WHERE id=?", [&*id], |r| r.get(0)).map_err(e)?;
+            }
+            also_changed.retain(|(id, _)| id != database_id);
+            // B4: each new row makes its database's template, in this transaction. The made rows
+            // and the new row's links are journaled, so one undo takes back what was made.
+            if templates && let Some(template) = schema.add_template.clone() {
+                for row_id in &added {
+                    let parent = read_row_in(db, database_id, row_id)?.cells;
+                    let Some((target, revision, made)) = super::templates::ops_for(db, &template, database_id, &schema, row_id, &parent)? else { continue };
+                    let ids = serde_json::to_string(&made.iter().filter_map(op_row).collect::<Vec<_>>()).map_err(e)?;
+                    recorder.watch(db, "db_rows", "database_id=?1 AND id IN (SELECT value FROM json_each(?2))", vec![target.clone().into(), ids.clone().into()])?;
+                    recorder.watch(db, "links", "owner_kind='row' AND owner_id IN (SELECT value FROM json_each(?1))", vec![ids.into()])?;
+                    recorder.watch(db, "db_rows", "database_id=?1 AND id=?2", vec![database_id.to_string().into(), row_id.clone().into()])?;
+                    recorder.watch(db, "links", "owner_kind='row' AND owner_id=?1", vec![row_id.clone().into()])?;
+                    let (target_revision, made_rows, _, _, others) = apply_ops_in(db, recorder, &target, revision, &made, actor, false)?;
+                    if target == database_id {
+                        changed.extend(made_rows.into_iter().map(|r| r.id));
+                    } else {
+                        also_changed.retain(|(id, _)| *id != target);
+                        also_changed.push((target.clone(), target_revision));
+                    }
+                    for (other, other_revision) in others {
+                        if other != database_id && !also_changed.iter().any(|(id, _)| *id == other) {
+                            also_changed.push((other, other_revision));
+                        }
+                    }
+                }
+            }
+            if touched { check_unique(db, database_id)?; }
+            if touched {
+                named.extend(changed.iter().cloned());
+                named.extend(removed.iter().cloned());
+                super::tasks::sync(db, database_id, if whole_index { None } else { Some(&named) })?;
+            }
+            if touched { db.execute("UPDATE db_databases SET revision=revision+1,updated_at=?2 WHERE id=?1", params![database_id,now]).map_err(e)?; }
+            let revision = db.query_row("SELECT revision FROM db_databases WHERE id=?", [database_id], |r|r.get(0)).map_err(e)?;
+            let rows = changed.into_iter().map(|id| read_row_in(db, database_id, &id)).collect::<Result<Vec<_>>>()?;
+            let new_relations: Vec<Column> = schema.columns.iter().filter(|column| column.kind == "relation").cloned().collect();
+            Ok((revision, rows, removed.into_iter().collect(), old_relations != new_relations, also_changed))
+}
 /// The row an operation names, if any.
 fn op_row(op: &DatabaseOp) -> Option<String> {
     match op {
@@ -950,299 +1291,7 @@ impl Store {
         let bulk = ops.len() >= crate::BULK_OPS;
         let applied = self.journaled("database-row", "Edit database", &[], |db, recorder| {
             if bulk { crate::bulk_write_begin(db)?; }
-            let (schema_json, revision): (String, i64) = db.query_row("SELECT schema,revision FROM db_databases WHERE id=?", [database_id], |r| Ok((r.get(0)?, r.get(1)?))).map_err(e)?;
-            if base_revision < 1 || base_revision > revision { return Err("Invalid database base revision".into()); }
-            let mut schema: Schema = serde_json::from_str(&schema_json).map_err(e)?;
-            let old_relations: Vec<Column> = schema.columns.iter().filter(|column| column.kind == "relation").cloned().collect();
-            let mut deleted = HashSet::new();
-            for row_id in ops.iter().filter_map(|op| match op { DatabaseOp::DeleteRow { row_id } => Some(row_id), _ => None }) {
-                deleted.extend(subtree_ids(db, database_id, row_id)?);
-                deleted.insert(row_id.clone());
-            }
-            if !deleted.is_empty() {
-                // A batch may move a subtree before deleting its new parent.
-                // Capture those rows and links before any operation changes them.
-                for row_id in ops.iter().filter_map(|op| match op {
-                    DatabaseOp::SetParent { row_id, .. } | DatabaseOp::Indent { row_id } | DatabaseOp::Outdent { row_id } => Some(row_id),
-                    _ => None,
-                }) {
-                    deleted.extend(subtree_ids(db, database_id, row_id)?);
-                }
-                let ids = serde_json::to_string(&deleted).map_err(e)?;
-                let anchors = serde_json::to_string(&deleted.iter().map(|id| format!("row:{id}")).collect::<Vec<_>>()).map_err(e)?;
-                recorder.watch(db, "db_rows", "database_id=?1 AND id IN (SELECT value FROM json_each(?2))", vec![database_id.to_string().into(), ids.clone().into()])?;
-                recorder.watch(db, "links", "(owner_kind='row' AND owner_id IN (SELECT value FROM json_each(?1))) OR (to_kind='record' AND to_id=?2 AND to_anchor IN (SELECT value FROM json_each(?3)))", vec![ids.into(), database_id.to_string().into(), anchors.into()])?;
-            }
-            watch_cell_edits(db, recorder, database_id, &schema, ops, &deleted)?;
-            // The task index (B2): the rows the batch names, or all of it when it adds rows
-            // without ids or changes the columns.
-            let whole_index = ops.iter().any(|op| matches!(op, DatabaseOp::AddRow { row_id: None, .. } | DatabaseOp::SetDoneColumn { .. } | DatabaseOp::SetRole { .. } | DatabaseOp::AddColumn { .. } | DatabaseOp::UpdateColumn { .. } | DatabaseOp::DeleteColumn { .. }));
-            let mut named: Vec<String> = ops.iter().filter_map(op_row).collect();
-            named.extend(deleted.iter().cloned());
-            super::tasks::watch(db, recorder, database_id, if whole_index { None } else { Some(&named) })?;
-            let mut changed = std::collections::BTreeSet::new();
-            let mut removed = std::collections::BTreeSet::new();
-            let mut touched = false;
-            let rows_audited = schema.columns.iter().any(audited);
-            let now = now_ms();
-            let mut pending_two_way: Vec<(String, (String, String), Vec<ItemRef>, Vec<ItemRef>)> = Vec::new();
-            let mut also_changed: Vec<(String, i64)> = Vec::new();
-            for op in ops {
-                if !matches!(op, DatabaseOp::Indent { .. } | DatabaseOp::Outdent { .. }) { touched = true; }
-                match op {
-                    DatabaseOp::SetCell { row_id, column_id, .. } | DatabaseOp::AddCellRefs { row_id, column_id, .. } => {
-                        let col = schema.columns.iter().find(|col| col.id == *column_id).ok_or_else(|| format!("Unknown column: {column_id}"))?;
-                        let kind = column_type(&col.kind).ok_or("Unknown column type")?;
-                        let mut current = read_row_in(db, database_id, row_id)?;
-                        let value = match op {
-                            DatabaseOp::AddCellRefs { refs, .. } => {
-                                if col.kind != "relation" { return Err(format!("{} is not a relation", col.name)); }
-                                let mut list = refs_of(current.cells.get(column_id));
-                                for r in refs { if !list.contains(r) { list.push(r.clone()); } }
-                                serde_json::to_value(&list).map_err(e)?
-                            }
-                            DatabaseOp::SetCell { value, .. } => value.clone(),
-                            _ => unreachable!(),
-                        };
-                        let value = &value;
-                        if !kind.editable() || !kind.valid(value, &col.config) { return Err(format!("Invalid value for {}", col.name)); }
-                        retain_cells(&mut current.cells, &schema);
-                        let before = current.cells.get(column_id).cloned();
-                        current.cells.insert(column_id.clone(), kind.normalize(value));
-                        if audited(col) {
-                            record_history(db, database_id, row_id, column_id, None, actor, before.as_ref(), current.cells.get(column_id), now)?;
-                        }
-                        if let Some(partner) = two_way_partner(col) {
-                            let after = current.cells.get(column_id).cloned();
-                            pending_two_way.push((row_id.clone(), partner, refs_of(before.as_ref()), refs_of(after.as_ref())));
-                        }
-                        super::relations::sync_row(db, database_id, row_id, &schema, current.subject.as_ref(), &current.cells)?;
-                        db.execute("UPDATE db_rows SET cells=?3,revision=revision+1,updated_at=?4 WHERE database_id=?1 AND id=?2", params![database_id,row_id,Json::Object(current.cells).to_string(),now]).map_err(e)?;
-                        changed.insert(row_id.clone());
-                    }
-                    DatabaseOp::SetPersonCell { row_id, column_id, person, value } => {
-                        let col = schema.columns.iter().find(|col| col.id == *column_id).ok_or_else(|| format!("Unknown column: {column_id}"))?;
-                        if col.kind != "personCell" || person.is_empty() || person.starts_with('$') { return Err(format!("{} does not take entries per person", col.name)); }
-                        let mut current = read_row_in(db, database_id, row_id)?;
-                        retain_cells(&mut current.cells, &schema);
-                        let before = current.cells.get(column_id).cloned();
-                        let after = super::person_cells::set_person_entry(before.as_ref(), person, value);
-                        let kind = column_type(&col.kind).ok_or("Unknown column type")?;
-                        if !kind.valid(&after, &col.config) { return Err(format!("Invalid value for {}", col.name)); }
-                        if after.is_null() { current.cells.remove(column_id); } else { current.cells.insert(column_id.clone(), after); }
-                        if audited(col) {
-                            let entry = |v: Option<&Json>| v.and_then(|v| v.get(person.as_str())).cloned();
-                            record_history(db, database_id, row_id, column_id, Some(person), actor.or(Some(person)), entry(before.as_ref()).as_ref(), entry(current.cells.get(column_id)).as_ref(), now)?;
-                        }
-                        db.execute("UPDATE db_rows SET cells=?3,revision=revision+1,updated_at=?4 WHERE database_id=?1 AND id=?2", params![database_id,row_id,Json::Object(current.cells).to_string(),now]).map_err(e)?;
-                        changed.insert(row_id.clone());
-                    }
-                    DatabaseOp::AddRow { row_id, rank, subject, cells, body, parent_id } => {
-                        rank_between(Some(rank), None)?;
-                        if subject.as_ref().is_some_and(|s| s.kind.is_empty() || s.id.is_empty() || s.anchor.is_some()) { return Err("Invalid subject".into()); }
-                        let mut clean = Map::new();
-                        for (id, value) in cells {
-                            let col = schema.columns.iter().find(|c| c.id == *id).ok_or_else(|| format!("Unknown column: {id}"))?;
-                            let kind = column_type(&col.kind).ok_or("Unknown column type")?;
-                            if !kind.editable() || !kind.valid(value, &col.config) { return Err(format!("Invalid value for {}", col.name)); }
-                            clean.insert(id.clone(), kind.normalize(value));
-                        }
-                        let id = row_id.clone().unwrap_or_else(new_id);
-                        for col in schema.columns.iter() {
-                            if let (Some(partner), Some(value)) = (two_way_partner(col), clean.get(&col.id)) {
-                                pending_two_way.push((id.clone(), partner, Vec::new(), refs_of(Some(value))));
-                            }
-                        }
-                        db.prepare_cached("INSERT INTO db_rows(id,database_id,rank,subject_kind,subject_id,cells,body,created_at,updated_at,parent_id) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?8,?9)").map_err(e)?
-                            .execute(params![id,database_id,rank,subject.as_ref().map(|s| &s.kind),subject.as_ref().map(|s| &s.id),Json::Object(clean.clone()).to_string(),body,now,parent_id]).map_err(e)?;
-                        if rows_audited {
-                            record_history(db, database_id, &id, ROW_HISTORY, None, actor, None, Some(&serde_json::json!({"parent": parent_id, "cells": clean})), now)?;
-                        }
-                        super::relations::sync_row(db, database_id, &id, &schema, subject.as_ref(), &clean)?;
-                        db.prepare_cached("UPDATE links SET broken_at=NULL WHERE to_kind='record' AND to_id=?1 AND to_anchor=?2").map_err(e)?
-                            .execute(params![database_id,format!("row:{id}")]).map_err(e)?;
-                        removed.remove(&id);
-                        changed.insert(id);
-                    }
-                    DatabaseOp::SetSubject { row_id, subject } => {
-                        if subject.as_ref().is_some_and(|s| s.kind.is_empty() || s.id.is_empty() || s.anchor.is_some()) { return Err("Invalid subject".into()); }
-                        let current = read_row_in(db, database_id, row_id)?;
-                        let taken: Option<String> = match subject {
-                            Some(s) => db.query_row("SELECT id FROM db_rows WHERE database_id=?1 AND subject_kind=?2 AND subject_id=?3 AND id<>?4", params![database_id, s.kind, s.id, row_id], |r| r.get(0)).optional().map_err(e)?,
-                            None => None,
-                        };
-                        if taken.is_some() { return Err("Another row is already bound to that item".into()); }
-                        db.execute("UPDATE db_rows SET subject_kind=?3,subject_id=?4,revision=revision+1,updated_at=?5 WHERE database_id=?1 AND id=?2", params![database_id,row_id,subject.as_ref().map(|s| &s.kind),subject.as_ref().map(|s| &s.id),now]).map_err(e)?;
-                        super::relations::sync_row(db, database_id, row_id, &schema, subject.as_ref(), &current.cells)?;
-                        changed.insert(row_id.clone());
-                    }
-                    DatabaseOp::DeleteRow { row_id } => {
-                        if removed.contains(row_id) { continue; }
-                        read_row_in(db, database_id, row_id)?;
-                        let ids = subtree_ids(db, database_id, row_id)?;
-                        for id in &ids {
-                            let row = read_row_in(db, database_id, id)?;
-                            if rows_audited {
-                                record_history(db, database_id, id, ROW_HISTORY, None, actor, Some(&serde_json::json!({"parent": row.parent_id, "cells": row.cells})), None, now)?;
-                            }
-                            for col in schema.columns.iter() {
-                                if let Some(partner) = two_way_partner(col) {
-                                    let refs = refs_of(row.cells.get(&col.id));
-                                    if !refs.is_empty() { pending_two_way.push((id.clone(), partner, refs, Vec::new())); }
-                                }
-                            }
-                        }
-                        delete_row_set(db, database_id, &ids)?;
-                        for id in ids { changed.remove(&id); removed.insert(id); }
-                    }
-                    DatabaseOp::MoveRow { row_id, rank } => {
-                        rank_between(Some(rank), None)?;
-                        let n = db.execute("UPDATE db_rows SET rank=?3,revision=revision+1,updated_at=?4 WHERE database_id=?1 AND id=?2", params![database_id,row_id,rank,now]).map_err(e)?;
-                        if n == 0 { return Err("Unknown database row".into()); }
-                        changed.insert(row_id.clone());
-                    }
-                    DatabaseOp::SetParent { row_id, parent_id, after } => {
-                        move_under(db, database_id, row_id, parent_id.as_deref(), after.as_deref(), now, &mut changed)?;
-                    }
-                    DatabaseOp::Indent { row_id } => {
-                        let row = read_row_in(db, database_id, row_id)?;
-                        let siblings = sibling_rows(db, database_id, row.parent_id.as_deref())?;
-                        if let Some(index) = siblings.iter().position(|(id, _)| id == row_id) {
-                            if let Some((previous, _)) = index.checked_sub(1).and_then(|i| siblings.get(i)) {
-                                let children = sibling_rows(db, database_id, Some(previous))?;
-                                move_under(db, database_id, row_id, Some(previous), children.last().map(|(id, _)| id.as_str()), now, &mut changed)?;
-                                touched = true;
-                            }
-                        }
-                    }
-                    DatabaseOp::Outdent { row_id } => {
-                        let row = read_row_in(db, database_id, row_id)?;
-                        if let Some(parent_id) = row.parent_id {
-                            let parent = read_row_in(db, database_id, &parent_id)?;
-                            move_under(db, database_id, row_id, parent.parent_id.as_deref(), Some(&parent_id), now, &mut changed)?;
-                            touched = true;
-                        }
-                    }
-                    DatabaseOp::SetBody { row_id, body } => {
-                        let n = db.execute("UPDATE db_rows SET body=?3,revision=revision+1,updated_at=?4 WHERE database_id=?1 AND id=?2", params![database_id,row_id,body,now]).map_err(e)?;
-                        if n == 0 { return Err("Unknown database row".into()); }
-                        changed.insert(row_id.clone());
-                    }
-                    DatabaseOp::AddColumn { column, index } => {
-                        if schema.columns.iter().any(|col| col.id == column.id) { return Err("Duplicate database column".into()); }
-                        let mut column = column.clone();
-                        link_two_way(db, database_id, &mut schema, &mut column, None, now, &mut also_changed)?;
-                        let column = &column;
-                        schema.columns.insert(index.unwrap_or(schema.columns.len()).min(schema.columns.len()), column.clone());
-                        if column.kind == "checkbox" && schema.done_column.is_none() { schema.done_column = Some(column.id.clone()); }
-                        save_schema_in(db, database_id, &schema)?;
-                    }
-                    DatabaseOp::UpdateColumn { column } => {
-                        let index = schema.columns.iter().position(|col| col.id == column.id).ok_or("Unknown database column")?;
-                        let was_checkbox = schema.columns[index].kind == "checkbox";
-                        let previous = schema.columns[index].clone();
-                        let mut column = column.clone();
-                        link_two_way(db, database_id, &mut schema, &mut column, Some(&previous), now, &mut also_changed)?;
-                        let column = &column;
-                        let index = schema.columns.iter().position(|col| col.id == column.id).ok_or("Unknown database column")?;
-                        if column.kind != "checkbox" && schema.done_column.as_deref() == Some(&column.id) { schema.done_column = None; }
-                        if column.kind == "checkbox" && !was_checkbox && schema.done_column.is_none() { schema.done_column = Some(column.id.clone()); }
-                        schema.columns[index] = column.clone();
-                        save_schema_in(db, database_id, &schema)?;
-                    }
-                    DatabaseOp::DeleteColumn { column_id } => {
-                        let index = schema.columns.iter().position(|col| col.id == *column_id).ok_or("Unknown database column")?;
-                        let previous = schema.columns[index].clone();
-                        unlink_two_way(db, database_id, &mut schema, &previous, now, &mut also_changed)?;
-                        let index = schema.columns.iter().position(|col| col.id == *column_id).ok_or("Unknown database column")?;
-                        if schema.done_column.as_deref() == Some(column_id) { schema.done_column = None; }
-                        schema.columns.remove(index); save_schema_in(db, database_id, &schema)?;
-                    }
-                    DatabaseOp::SetDoneColumn { column_id } => {
-                        schema.done_column = column_id.clone();
-                        save_schema_in(db, database_id, &schema)?;
-                    }
-                    DatabaseOp::SetRole { role, column_id } => {
-                        schema.set_role(role, column_id.as_deref())?;
-                        save_schema_in(db, database_id, &schema)?;
-                    }
-                    DatabaseOp::AdoptType { type_id, fields } => {
-                        schema.adopts = match type_id {
-                            Some(type_id) => {
-                                let adoption = Adoption { type_id: type_id.clone(), fields: fields.clone() };
-                                super::types::check_adoption(db, &schema, &adoption)?;
-                                Some(adoption)
-                            }
-                            None => None,
-                        };
-                        save_schema_in(db, database_id, &schema)?;
-                    }
-                    DatabaseOp::ReorderColumns { column_ids } => {
-                        if column_ids.len() != schema.columns.len() || column_ids.iter().collect::<HashSet<_>>().len() != column_ids.len() { return Err("Invalid column order".into()); }
-                        let mut reordered = Vec::with_capacity(column_ids.len());
-                        for id in column_ids { reordered.push(schema.columns.iter().find(|col| col.id == *id).ok_or("Invalid column order")?.clone()); }
-                        schema.columns = reordered; save_schema_in(db, database_id, &schema)?;
-                    }
-                    DatabaseOp::AddView { view } => {
-                        let id = view_id(view)?;
-                        if schema.views.iter().any(|old| old.get("id").and_then(Json::as_str) == Some(id)) { return Err("Duplicate database view".into()); }
-                        schema.views.push(view.clone()); save_schema_in(db, database_id, &schema)?;
-                    }
-                    DatabaseOp::UpdateView { view } => {
-                        let id = view_id(view)?;
-                        let index = schema.views.iter().position(|old| old.get("id").and_then(Json::as_str) == Some(id)).ok_or("Unknown database view")?;
-                        schema.views[index] = view.clone(); save_schema_in(db, database_id, &schema)?;
-                    }
-                    DatabaseOp::DeleteView { view_id } => {
-                        let index = schema.views.iter().position(|old| old.get("id").and_then(Json::as_str) == Some(view_id)).ok_or("Unknown database view")?;
-                        schema.views.remove(index); save_schema_in(db, database_id, &schema)?;
-                    }
-                    DatabaseOp::SetCellLinks { row_id, column_id, refs } => {
-                        let col = schema.columns.iter().find(|col| col.id == *column_id).ok_or_else(|| format!("Unknown column: {column_id}"))?;
-                        if col.kind == "relation" { return Err("A relation column holds its links as its value".into()); }
-                        if refs.iter().any(|r| r.kind.trim().is_empty() || r.id.trim().is_empty()) { return Err("Invalid link".into()); }
-                        let mut unique: Vec<ItemRef> = Vec::new();
-                        for r in refs { if !unique.contains(r) { unique.push(r.clone()); } }
-                        let mut current = read_row_in(db, database_id, row_id)?;
-                        let mut attached = current.cells.get(CELL_LINKS).and_then(Json::as_object).cloned().unwrap_or_default();
-                        attached.insert(column_id.clone(), serde_json::to_value(&unique).map_err(e)?);
-                        current.cells.insert(CELL_LINKS.into(), Json::Object(attached));
-                        retain_cells(&mut current.cells, &schema);
-                        super::relations::sync_row(db, database_id, row_id, &schema, current.subject.as_ref(), &current.cells)?;
-                        db.execute("UPDATE db_rows SET cells=?3,revision=revision+1,updated_at=?4 WHERE database_id=?1 AND id=?2", params![database_id,row_id,Json::Object(current.cells).to_string(),now]).map_err(e)?;
-                        changed.insert(row_id.clone());
-                    }
-                }
-            }
-            // One pass per partner column, so each partner row is written once.
-            let mut pairs: Vec<(String, String)> = Vec::new();
-            for (_, pair, _, _) in &pending_two_way { if !pairs.contains(pair) { pairs.push(pair.clone()); } }
-            for (target, partner) in pairs {
-                let changes: Vec<(&str, &[ItemRef], &[ItemRef])> = pending_two_way.iter()
-                    .filter(|(row_id, pair, _, after)| pair.0 == target && pair.1 == partner && !(removed.contains(row_id) && !after.is_empty()))
-                    .map(|(row_id, _, before, after)| (row_id.as_str(), before.as_slice(), after.as_slice()))
-                    .collect();
-                let mirrored = sync_two_way_many(db, database_id, &target, &partner, &changes, now)?;
-                if target == database_id { changed.extend(mirrored.into_iter().filter(|id| !removed.contains(id))); }
-                else if !mirrored.is_empty() && !also_changed.iter().any(|(id, _)| *id == target) { also_changed.push((target.clone(), 0)); }
-            }
-            for (id, revision) in &mut also_changed {
-                if id == database_id { continue; }
-                db.execute("UPDATE db_databases SET revision=revision+1,updated_at=?2 WHERE id=?1", params![&*id, now]).map_err(e)?;
-                *revision = db.query_row("SELECT revision FROM db_databases WHERE id=?", [&*id], |r| r.get(0)).map_err(e)?;
-            }
-            also_changed.retain(|(id, _)| id != database_id);
-            if touched { check_unique(db, database_id)?; }
-            if touched {
-                named.extend(changed.iter().cloned());
-                named.extend(removed.iter().cloned());
-                super::tasks::sync(db, database_id, if whole_index { None } else { Some(&named) })?;
-            }
-            if touched { db.execute("UPDATE db_databases SET revision=revision+1,updated_at=?2 WHERE id=?1", params![database_id,now]).map_err(e)?; }
-            let revision = db.query_row("SELECT revision FROM db_databases WHERE id=?", [database_id], |r|r.get(0)).map_err(e)?;
-            let rows = changed.into_iter().map(|id| read_row_in(db, database_id, &id)).collect::<Result<Vec<_>>>()?;
-            let new_relations: Vec<Column> = schema.columns.iter().filter(|column| column.kind == "relation").cloned().collect();
-            Ok((revision, rows, removed.into_iter().collect(), old_relations != new_relations, also_changed))
+            apply_ops_in(db, recorder, database_id, base_revision, ops, actor, true)
         });
         if bulk { self.bulk_write_end(); }
         let ((revision, rows, deleted_row_ids, needs_link_repair, also_changed), entry) = applied?;

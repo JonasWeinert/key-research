@@ -186,7 +186,7 @@ fn default_schema() -> Schema {
             config: serde_json::json!({}),
         }],
         title_column: "title".into(),
-        done_column: None, roles: Default::default(), container: None, adopts: None,
+        done_column: None, roles: Default::default(), container: None, adopts: None, add_template: None,
         views: vec![
             serde_json::json!({"id":"all","name":"All","layout":"table","filter":null,"sorts":[],"group":null,"columns":[{"id":"title","width":240,"hidden":false,"pinned":false}]}),
         ],

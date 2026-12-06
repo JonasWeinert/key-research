@@ -21,6 +21,8 @@ mod schema;
 mod store;
 mod tasks;
 mod types;
+mod templates;
+pub use templates::{Template, TemplateRow, Templates};
 pub use types::{SharedType, TypeField, Types};
 pub use tasks::{Task, TaskFilter, Tasks, declaration as task_declaration};
 mod tree;

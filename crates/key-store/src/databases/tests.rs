@@ -33,7 +33,7 @@ mod store_tests {
                 },
             ],
             title_column: "title".into(),
-            done_column: None, roles: Default::default(), container: None, adopts: None,
+            done_column: None, roles: Default::default(), container: None, adopts: None, add_template: None,
             views: vec![],
         }
     }
@@ -1236,7 +1236,7 @@ mod view_tests {
                 },
             ],
             title_column: "title".into(),
-            done_column: None, roles: Default::default(), container: None, adopts: None,
+            done_column: None, roles: Default::default(), container: None, adopts: None, add_template: None,
             views: vec![],
         }
     }
@@ -2546,7 +2546,7 @@ fn empty_sorts_last_and_cache_is_bounded() {
             },
         ],
         title_column: "t".into(),
-        done_column: None, roles: Default::default(), container: None, adopts: None,
+        done_column: None, roles: Default::default(), container: None, adopts: None, add_template: None,
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();
@@ -2622,7 +2622,7 @@ fn relations_bound_lookups_backlinks_and_undo() {
             },
         ],
         title_column: "t".into(),
-        done_column: None, roles: Default::default(), container: None, adopts: None,
+        done_column: None, roles: Default::default(), container: None, adopts: None, add_template: None,
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();
@@ -2774,7 +2774,7 @@ fn missing_relation_and_note_deletion_are_resolved() {
             },
         ],
         title_column: "t".into(),
-        done_column: None, roles: Default::default(), container: None, adopts: None,
+        done_column: None, roles: Default::default(), container: None, adopts: None, add_template: None,
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();
@@ -2859,7 +2859,7 @@ fn option_order_drives_grouping_and_descending_sort() {
             },
         ],
         title_column: "t".into(),
-        done_column: None, roles: Default::default(), container: None, adopts: None,
+        done_column: None, roles: Default::default(), container: None, adopts: None, add_template: None,
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();
@@ -2936,7 +2936,7 @@ fn deleting_a_database_drops_owned_links_and_breaks_incoming_row_links() {
             },
         ],
         title_column: "t".into(),
-        done_column: None, roles: Default::default(), container: None, adopts: None,
+        done_column: None, roles: Default::default(), container: None, adopts: None, add_template: None,
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();
@@ -3004,7 +3004,7 @@ fn bound_topic_lookup_reads_subject_fields() {
             },
         ],
         title_column: "t".into(),
-        done_column: None, roles: Default::default(), container: None, adopts: None,
+        done_column: None, roles: Default::default(), container: None, adopts: None, add_template: None,
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();

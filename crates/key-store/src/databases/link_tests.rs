@@ -284,3 +284,45 @@ fn back_references_alone_leave_a_rows_search_entries_alone() {
     apply(&store, "people", json!([{"type":"setCell","rowId":"p0","columnId":"title","value":"Ada King"}]));
     assert_eq!(entries(&store).iter().map(|(_, t)| t.as_str()).collect::<Vec<_>>(), ["Ada King"]);
 }
+
+/// B4: a project's new row makes its template's tasks in the Tasks database, in the same
+/// write: placeholders filled, each task pointing at the project through a two-way relation,
+/// and one undo takes the tasks back.
+#[test]
+fn a_new_row_makes_its_template_rows_in_another_database_in_one_undoable_write() {
+    use super::{Template, TemplateRow, Templates, templates::fill};
+    let (_dir, store) = store();
+    table(&store, "projects");
+    table(&store, "tasks");
+    apply(&store, "tasks", json!([
+        {"type":"addColumn","column":{"id":"due","name":"Due","type":"date","config":{}}},
+        {"type":"addColumn","column":{"id":"project","name":"Project","type":"relation","config":{"targetDatabase":"projects","kinds":["record"],"twoWay":true,"reverseName":"Tasks"}}}
+    ]));
+    let partner = store.database("tasks").unwrap().unwrap().schema.columns.iter().find(|c| c.id == "project").unwrap().config["twoWay"].as_str().unwrap().to_string();
+    let row = |cells: serde_json::Value| TemplateRow { cells: serde_json::from_value(cells).unwrap() };
+    let templates = Templates(&store);
+    assert!(templates.save(&Template { id: String::new(), name: "Kickoff".into(), database: "tasks".into(), relation: Some("due".into()), rows: vec![row(json!({}))], revision: 0 }, None).is_err(), "the link column must be a relation");
+    let kickoff = templates.save(&Template { id: String::new(), name: "Kickoff".into(), database: "tasks".into(), relation: Some("project".into()), rows: vec![
+        row(json!({"title": "Plan {{parent.title}}", "due": "{{today+7}}"})),
+        row(json!({"title": "Review {{parent.title}}", "due": "{{nothing}}"})),
+    ], revision: 0 }, None).unwrap();
+    apply(&store, "projects", json!([{"type":"setAddTemplate","templateId": kickoff.id}]));
+    let result = apply(&store, "projects", json!([{"type":"addRow","rowId":"heron","rank":"A","cells":{"title":"Heron survey"}}]));
+    assert!(result.also_changed.iter().any(|(id, _)| id == "tasks"), "the tasks database changed too");
+    let made: Vec<(String, Json)> = {
+        let mut snapshot = store.database_snapshot("tasks").unwrap();
+        snapshot.window(&Default::default(), 0, 10).unwrap().rows.into_iter().map(|r| (r.cells["title"].as_str().unwrap().to_string(), r.cells.get("due").cloned().unwrap_or(Json::Null))).collect()
+    };
+    let in_a_week = super::column_types::civil_date(crate::now_ms().div_euclid(86_400_000) + 7);
+    assert_eq!(made, [("Plan Heron survey".to_string(), json!(in_a_week)), ("Review Heron survey".to_string(), Json::Null)], "a value its column cannot hold is left out");
+    let tasks = refs_of(store.database_row("projects", "heron").unwrap().unwrap().cells.get(&partner));
+    assert_eq!(tasks.len(), 2, "the project lists both tasks");
+    // One undo: the made tasks go, the project's list empties; the project row stays.
+    store.undo().unwrap();
+    assert_eq!(store.database_snapshot("tasks").unwrap().len(), 0);
+    assert!(refs_of(store.database_row("projects", "heron").unwrap().unwrap().cells.get(&partner)).is_empty());
+    assert!(templates.delete(&kickoff.id).is_err(), "a rule uses it");
+    // Placeholders: parent cells, the title, and days from today.
+    let parent: serde_json::Map<String, Json> = serde_json::from_value(json!({"name": "Ibis", "n": 3})).unwrap();
+    assert_eq!(fill(&json!("{{parent.title}} #{{parent.n}} by {{ today-1 }}"), &parent, "name", 20_000), json!(format!("Ibis #3 by {}", super::column_types::civil_date(19_999))));
+}
