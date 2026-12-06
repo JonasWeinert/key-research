@@ -166,3 +166,21 @@ describe("database cells", () => {
     expect(result.commit).not.toHaveBeenCalled();
   });
 });
+
+describe("F4b: text selected in a text cell", () => {
+  it("draws the shared text/selection menu and runs an entry with the cell's selection", async () => {
+    const { contributeMenu } = await import("../../../apps/key-office/apps/key/src/renderer/contributions/menus");
+    const run = vi.fn();
+    const off = contributeMenu("org.key.search", { menu: "text/selection", action: "test.look", title: "Look up", when: "text.surface == 'database'" }, { run, shortcut: false });
+    await render("text", "working memory");
+    await act(async () => { keyboard(host.querySelector("button")!, "Enter"); });
+    const input = host.querySelector("input")!;
+    expect(document.querySelector(".key-db-selection-menu")).toBeNull();
+    await act(async () => { input.focus(); input.setSelectionRange(0, 7); input.dispatchEvent(new KeyboardEvent("keyup", { key: "ArrowLeft", shiftKey: true, bubbles: true })); });
+    const look = [...document.querySelectorAll<HTMLButtonElement>(".key-db-selection-menu button")].find(b => b.textContent === "Look up")!;
+    expect(look).toBeTruthy();
+    await act(async () => { look.click(); });
+    expect(run).toHaveBeenCalledWith(expect.objectContaining({ text: "working", surface: "database", workspaceId: "w" }));
+    off();
+  });
+});

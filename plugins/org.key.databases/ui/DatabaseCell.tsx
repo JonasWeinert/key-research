@@ -17,6 +17,7 @@ import { DatabaseRelationChips, openDatabaseReference } from "./DatabaseRelation
 import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { DatabaseProgress, databaseProgress } from "./DatabaseProgress";
 import { useContributionPoint } from "../../../apps/key-office/apps/key/src/renderer/contributions/registry";
+import { useTextSelectionMenu, type TextSelectionContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/menus";
 import { columnTypeFor, columnTypes, pluginCellText, type ColumnCellContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/column-types";
 
 type CellAnchor = { contextElement: Element; getBoundingClientRect(): DOMRect };
@@ -78,6 +79,9 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
 }) {
   const [editing, setEditing] = useState(false);
   const [linking, setLinking] = useState(false);
+  // F4b: the text selected in a text cell's editor, for the shared text/selection menu.
+  const [selection, setSelection] = useState("");
+  useEffect(() => { if (!editing) setSelection(""); }, [editing]);
   const links = column.type === "relation" ? [] : cellLinks(row.cells, column.id);
   const canLink = !!onLinks && column.type !== "relation";
   const linkButton = useRef<HTMLButtonElement>(null);
@@ -197,7 +201,10 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
     </CellPopup>;
   }
   if (editing && ["title", "text", "number", "url"].includes(column.type)) return <span className="key-db-cell-editor" onKeyDown={key} onPaste={pasteCite}>
-    <Input ref={input as React.RefObject<HTMLInputElement>} aria-label={`Edit ${column.name}`} value={draft} onChange={event => setDraft(event.target.value)} onBlur={event => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) save(undefined, false); }} />
+    <Input ref={input as React.RefObject<HTMLInputElement>} aria-label={`Edit ${column.name}`} value={draft} onChange={event => setDraft(event.target.value)}
+      onSelect={event => { if (column.type === "title" || column.type === "text") setSelection(selectedText(event.currentTarget)); }}
+      onBlur={event => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) save(undefined, false); }} />
+    {selection && <CellSelectionMenu cx={{ text: selection, surface: "database", workspaceId, anchor: { databaseId, rowId: row.id, columnId: column.id } }} at={input.current} />}
   </span>;
   const body = column.type === "checkbox" ? <span tabIndex={0} role="gridcell" className="key-db-checkbox-cell" data-db-row={position.row} data-db-column={position.column} onFocus={onSelect} onKeyDown={key}>
     <ListCheckbox label={`${column.name}: ${value ? "Checked" : "Unchecked"}`} checked={!!value} disabled={!editable} tabIndex={-1} onChange={checked => void onCommit(checked).catch(() => toast("Could not save this cell. Try again."))} />
@@ -231,4 +238,23 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
       // Holds the button's place until the row is pointed at or focused (see RowHot).
       : <span className="key-db-link-add" aria-hidden="true" />)}
   </span>;
+}
+
+/** The text selected in a cell's editor, or "". */
+export function selectedText(field: HTMLInputElement | HTMLTextAreaElement): string {
+  const { selectionStart: from, selectionEnd: to, value } = field;
+  return from === null || to === null || from === to ? "" : value.slice(from, to);
+}
+
+/** F4b: the shared `text/selection` menu under a text cell's editor while text is selected in it.
+ *  Its rows keep the editor's focus (mouse-down does not take it), so the cell stays in editing. */
+function CellSelectionMenu({ cx, at }: { cx: TextSelectionContext; at: HTMLElement | null }) {
+  const rows = useTextSelectionMenu(cx);
+  if (!rows.length || !at) return null;
+  const rect = at.getBoundingClientRect();
+  return createPortal(<div className="key-db-selection-menu" role="toolbar" aria-label="Selected text" style={{ left: rect.left, top: rect.bottom + 4 }}>
+    {rows.map(row => <button key={row.label} type="button" disabled={row.disabled} title={row.shortcut} onMouseDown={event => event.preventDefault()} onClick={() => void row.run()}>
+      {row.icon && <Icon name={row.icon} size={13} />}{row.label}
+    </button>)}
+  </div>, document.body);
 }
