@@ -30,6 +30,10 @@
       "label": "Short title"
     },
     {
+      "key": "originalTitle",
+      "label": "Original title"
+    },
+    {
       "key": "containerShort",
       "label": "Journal abbr."
     },

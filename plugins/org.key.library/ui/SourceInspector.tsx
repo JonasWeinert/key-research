@@ -13,12 +13,12 @@ import type { Facet, Source } from "../../../apps/key-office/apps/key/src/render
 import itemTypeRegistry from "../../../crates/key-store/item-types.json";
 
 export type FieldSpec = [key: keyof Source & string, label: string, kind?: "url" | "doi" | "number" | "long"];
-type RegistryField = { key: string; label: string; kind?: string };
-const spec = (f: RegistryField): FieldSpec => (f.kind ? [f.key as FieldSpec[0], f.label, f.kind as FieldSpec[2]] : [f.key as FieldSpec[0], f.label]);
+export type RegistryField = { key: string; label: string; kind?: string };
+export const fieldSpec = (f: RegistryField): FieldSpec => (f.kind ? [f.key as FieldSpec[0], f.label, f.kind as FieldSpec[2]] : [f.key as FieldSpec[0], f.label]);
 /** Each item type's fields, in order (Key's table: crates/key-store/src/item_types.rs); a type without its own uses DEFAULT_FIELDS. */
-export const FIELDS: Record<string, FieldSpec[]> = Object.fromEntries(itemTypeRegistry.types.filter((t) => t.fields.length).map((t) => [t.id, t.fields.map(spec)]));
-export const DEFAULT_FIELDS: FieldSpec[] = itemTypeRegistry.defaultFields.map(spec);
-export const MORE_FIELDS: FieldSpec[] = itemTypeRegistry.moreFields.map(spec);
+export const FIELDS: Record<string, FieldSpec[]> = Object.fromEntries(itemTypeRegistry.types.filter((t) => t.fields.length).map((t) => [t.id, t.fields.map(fieldSpec)]));
+export const DEFAULT_FIELDS: FieldSpec[] = itemTypeRegistry.defaultFields.map(fieldSpec);
+export const MORE_FIELDS: FieldSpec[] = itemTypeRegistry.moreFields.map(fieldSpec);
 const ROLES = ["author", "editor", "translator", "container-author", "contributor"];
 
 export function indexLabel(source: Source): { tone: string; label: string } {
@@ -81,14 +81,36 @@ export function AutoText({ value, onCommit, className, placeholder, label }: { v
   );
 }
 
-export function FieldRow({ label, value, kind, onCommit, filter, entity, icon }: { label: string; value?: string | number; kind?: string; onCommit: (v: string) => void; filter?: SearchFilter; entity?: EntityRef; icon?: ReactNode }) {
+/** Moving a field among a type's fields: dragged by its label, or Alt+Up/Down in its box. */
+export type FieldMove = { field: string; onMove: (field: string, to: string | -1 | 1) => void };
+const FIELD_DRAG = "application/x-key-field";
+
+export function FieldRow({ label, value, kind, onCommit, filter, entity, icon, move }: { label: string; value?: string | number; kind?: string; onCommit: (v: string) => void; filter?: SearchFilter; entity?: EntityRef; icon?: ReactNode; move?: FieldMove }) {
   const text = value === undefined || value === null ? "" : String(value);
   const [draft, setDraft] = useState(text);
   useEffect(() => setDraft(text), [text]);
   const link = kind === "doi" && text ? `https://doi.org/${text}` : kind === "url" && /^https?:/.test(text) ? text : "";
   return (
-    <label className="kx-field-row" data-icon={icon ? "" : undefined}>
-      <span>{label}</span>
+    <label
+      className="kx-field-row"
+      data-icon={icon ? "" : undefined}
+      onDragOver={move ? (e) => e.dataTransfer.types.includes(FIELD_DRAG) && e.preventDefault() : undefined}
+      onDrop={
+        move
+          ? (e) => {
+              const from = e.dataTransfer.getData(FIELD_DRAG);
+              if (!from) return;
+              e.preventDefault();
+              move.onMove(from, move.field);
+            }
+          : undefined
+      }>
+      <span
+        draggable={!!move}
+        title={move ? "Drag to reorder, or Alt+Up/Down" : undefined}
+        onDragStart={move ? (e) => { e.dataTransfer.setData(FIELD_DRAG, move.field); e.dataTransfer.effectAllowed = "move"; } : undefined}>
+        {label}
+      </span>
       {icon}
       <input
         value={draft}
@@ -97,6 +119,11 @@ export function FieldRow({ label, value, kind, onCommit, filter, entity, icon }:
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => draft !== text && onCommit(draft)}
         onKeyDown={(e) => {
+          if (move && e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+            e.preventDefault();
+            move.onMove(move.field, e.key === "ArrowUp" ? -1 : 1);
+            return;
+          }
           if (e.key === "Enter") e.currentTarget.blur();
           if (e.key === "Escape") {
             setDraft(text);

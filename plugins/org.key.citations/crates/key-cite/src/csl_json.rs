@@ -172,6 +172,7 @@ pub fn from_source(source: &Source) -> Json {
     };
     put("title", field("title"));
     put("title-short", field("shortTitle"));
+    put("original-title", field("originalTitle"));
     put("container-title", field("containerTitle"));
     put("container-title-short", field("containerShort"));
     put("volume", field("volume"));

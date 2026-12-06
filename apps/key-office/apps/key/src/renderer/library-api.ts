@@ -33,6 +33,8 @@ export interface Source extends CitableSource {
   /** The page header: icon and cover. */
   appearance?: Record<string, unknown>;
   shortTitle?: string;
+  /** The title in the work's first language (a translation's original). */
+  originalTitle?: string;
   containerShort?: string;
   series?: string;
   pmid?: string;

@@ -53,6 +53,8 @@ export type AgentChanges = { actor: string; seqs: number[]; at: number };
 /** `fields` keys are the source's (`title`, `creators`, `properties.<name>`). */
 export type SourceAgentProvenance = { fields: Record<string, AgentMark>; tags: Record<string, AgentMark>; changes: AgentChanges[] };
 
+/** A field the source page shows for an item type. */
+export type ItemTypeField = { key: string; label: string; kind?: string };
 export interface LibraryActionContract {
   "fill.property.apply": [{ hash: string; name: string; value: string | number | boolean; expectedValue: unknown; provenance: unknown }, null];
   "fill.property.copyKnown": [{ hashes: string[]; name: string; input: string }, { filled: number; skipped: number; method: string }];
@@ -158,6 +160,9 @@ export interface LibraryActionContract {
   "library.property.option.rename": [{ name: string; from: string; to: string }, number];
   "library.source.get": [Id, Source | null];
   "library.summary.get": [Empty, { sources: number; notes: number }];
+  /** Key's item types (crates/key-store/src/item_types.rs), with the workspace's field orders. */
+  "library.itemType.list": [Empty, { types: Array<{ id: string; label: string; listed: boolean; csl: string; kind: string; fields: ItemTypeField[]; ordered?: boolean }>; defaultFields: ItemTypeField[]; moreFields: ItemTypeField[] }];
+  "library.itemType.fields.set": [{ itemType: string; fields: string[] | null }, { fields: ItemTypeField[] }];
   "library.source.selection": [Ids, SelectionOverview];
   "library.source.list": [LibraryQuery, SourcePage];
   "library.source.facets": [LibraryQuery, Facets];

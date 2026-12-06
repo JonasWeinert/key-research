@@ -704,7 +704,7 @@ fn completeness(source: &Source) -> i64 {
 
 /// Fields compared side by side when merging, in the inspector's order.
 const MERGE_FIELDS: &[&str] = &[
-    "title", "shortTitle", "itemType", "date", "year", "containerTitle", "volume", "issue", "pages", "edition", "series", "publisher", "place", "institution", "doi", "isbn", "issn", "pmid", "pmcid",
+    "title", "shortTitle", "originalTitle", "itemType", "date", "year", "containerTitle", "volume", "issue", "pages", "edition", "series", "publisher", "place", "institution", "doi", "isbn", "issn", "pmid", "pmcid",
     "arxivId", "url", "abstract", "language", "citationKey", "extra", "section", "version",
 ];
 

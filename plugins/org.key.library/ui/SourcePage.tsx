@@ -44,7 +44,7 @@ import type { FindPdfResult } from "../../org.key.pdf/ui/api";
 import { PropertySheet, usePropertyDefinitions, type PropertySheetState } from "../../../apps/key-office/apps/key/src/renderer/PropertySheets";
 import { ZoteroMark, ZoteroSourceLine, isZoteroCollection, isZoteroSource, useZoteroMarks, useZoteroSync } from "./zotero-marks";
 import type { FillUi } from "../../org.key.fill/ui/api";
-import { AutoText, Creators, DEFAULT_FIELDS, FIELDS, FieldRow, MORE_FIELDS, TagEditor, TypedProperties, indexLabel } from "./SourceInspector";
+import { AutoText, Creators, DEFAULT_FIELDS, FIELDS, FieldRow, MORE_FIELDS, TagEditor, TypedProperties, fieldSpec, indexLabel, type FieldSpec } from "./SourceInspector";
 import MetadataUpdateSheet from "./MetadataUpdateSheet";
 import { ConflictsLine, RetractionNotice, VersionsLine } from "./source-notices";
 import { Explain, FirstUseTip } from "../../../apps/key-office/apps/key/src/renderer/explain";
@@ -128,6 +128,15 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const filterBy = libraryFilter ?? ((filter: Parameters<typeof showInLibrary>[1]) => showInLibrary(workspaceId, filter));
   const [collections, setCollections] = useState<Collection[]>([]);
   const [tagSuggestions, setTagSuggestions] = useState<Facet[]>([]);
+  /** The item types whose fields this workspace reordered (library.itemType.list). */
+  const [typeFields, setTypeFields] = useState<Record<string, FieldSpec[]>>({});
+  useEffect(() => {
+    void libraryAction("library.itemType.list", { workspaceId })
+      .then((table) =>
+        setTypeFields(Object.fromEntries(table.types.filter((t) => t.ordered).map((t) => [t.id, t.fields.map(fieldSpec)]))),
+      )
+      .catch(() => undefined);
+  }, [workspaceId]);
   const [moreFields, setMoreFields] = useState(false);
   // Filled cells' marks, while org.key.fill is on.
   const FillCellsProvider = useSeam<FillUi>("org.key.fill.ui")?.CellsProvider ?? Passthrough;
@@ -509,9 +518,27 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   if (!source) return <div className="kx-source-page" aria-busy="true" />;
   // Like a Notion page: filled fields show, empty ones wait behind "N empty fields".
   // A source with no details yet shows its type's main fields to fill in.
-  const all = [...(FIELDS[source.itemType || ""] ?? DEFAULT_FIELDS), ...MORE_FIELDS];
+  // The type's fields in the workspace's order, then the rest of "more fields".
+  const typeId = source.itemType || "document";
+  const main = typeFields[typeId] ?? FIELDS[source.itemType || ""] ?? DEFAULT_FIELDS;
+  const all = [...main, ...MORE_FIELDS.filter(([key]) => !main.some(([k]) => k === key))];
   const filled = all.filter(([key]) => source[key] !== undefined && source[key] !== null && source[key] !== "");
-  const shown = moreFields ? all : filled.length ? filled : (FIELDS[source.itemType || ""] ?? DEFAULT_FIELDS);
+  const shown = moreFields ? all : filled.length ? filled : main;
+  /** Moves a field before another (a "more" field dropped beside the type's own joins them), or a step up or down. */
+  const moveField = (from: string, to: string | -1 | 1) => {
+    const keys: string[] = all.map(([k]) => k);
+    const own: string[] = main.map(([k]) => k);
+    const at = keys.indexOf(from);
+    const target = typeof to === "number" ? at + to : keys.indexOf(to);
+    if (at < 0 || target < 0 || target >= keys.length || target === at) return;
+    keys.splice(at, 1);
+    keys.splice(target, 0, from);
+    const joins = own.includes(from) || own.includes(keys[target - 1]) || own.includes(keys[target + 1]);
+    const order = keys.filter((k) => own.includes(k) || (k === from && joins));
+    void libraryAction("library.itemType.fields.set", { workspaceId, itemType: typeId, fields: order }).then((r) =>
+      setTypeFields((t) => ({ ...t, [typeId]: r.fields.map(fieldSpec) })),
+    );
+  };
   const hidden = all.length - shown.length;
   const names = new Map(collections.map((c) => [c.id, c.name]));
   const managed = !!source.filePath && MANAGED_FILE.test(source.filePath);
@@ -563,6 +590,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
               key={key}
               label={label}
               kind={kind}
+              move={{ field: key, onMove: moveField }}
               value={source[key] as string | number | undefined}
               filter={fieldFilter(key, source[key])}
               entity={key === "containerTitle" && graph?.venue ? { kind: "venue", id: graph.venue.id, name: graph.venue.name } : undefined}

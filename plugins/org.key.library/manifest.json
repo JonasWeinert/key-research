@@ -49,6 +49,10 @@
         "class": "interactive"
       },
       {
+        "command": "store_item_type_fields",
+        "class": "interactive"
+      },
+      {
         "command": "store_facets",
         "class": "interactive",
         "keepsGeneration": true
@@ -786,7 +790,7 @@
       {
         "name": "library.itemType.list",
         "title": "Item types",
-        "description": "Read the item types Key knows: id, label, whether the pickers offer it, CSL type, source kind, Zotero, BibTeX, RIS and EndNote names, and the fields the source page shows for each.",
+        "description": "Read the item types Key knows: id, label, whether the pickers offer it, CSL type, source kind, Zotero, BibTeX, RIS and EndNote names, and the fields the source page shows for each, in the workspace's order (`ordered` marks a type someone reordered).",
         "mutates": false,
         "params": {
           "additionalProperties": false,
@@ -896,6 +900,9 @@
                         "label"
                       ]
                     }
+                  },
+                  "ordered": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -965,6 +972,81 @@
             "types",
             "defaultFields",
             "moreFields"
+          ]
+        }
+      },
+      {
+        "name": "library.itemType.fields.set",
+        "title": "Order an item type's fields",
+        "description": "Set the order of the fields the source page shows for one item type in this workspace. Keys listed come first, in that order, and a field from \"more fields\" listed here joins them; the type's other fields follow. null or an empty list restores Key's order.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "itemType": {
+              "type": "string",
+              "pattern": "\\S",
+              "description": "An item type id from library.itemType.list"
+            },
+            "fields": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 64,
+              "description": "Field keys in order"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "itemType",
+            "fields"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "fields": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "url",
+                      "doi",
+                      "number",
+                      "long"
+                    ]
+                  }
+                },
+                "required": [
+                  "key",
+                  "label"
+                ]
+              }
+            }
+          },
+          "required": [
+            "fields"
           ]
         }
       },
@@ -5795,6 +5877,18 @@
         "explain": "library.what",
         "keywords": "library sources collections tags inbox highlights duplicates people venues relation map trash",
         "order": 5
+      }
+    ]
+  },
+  "data": {
+    "version": 1,
+    "collections": [
+      {
+        "name": "fieldOrder",
+        "scope": "plugin",
+        "schema": {
+          "type": "object"
+        }
       }
     ]
   },

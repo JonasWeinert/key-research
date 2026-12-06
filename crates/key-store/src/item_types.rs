@@ -293,6 +293,7 @@ pub const DEFAULT_FIELDS: &[Field] = &[f("containerTitle", "Published in"), f("p
 /// The fields "More fields" adds to any type.
 pub const MORE_FIELDS: &[Field] = &[
     f("shortTitle", "Short title"),
+    f("originalTitle", "Original title"),
     f("containerShort", "Journal abbr."),
     f("language", "Language"),
     f("citationKey", "Citation key"),
@@ -381,6 +382,102 @@ pub fn registry() -> serde_json::Value {
     serde_json::json!({ "types": TYPES, "defaultFields": DEFAULT_FIELDS, "moreFields": MORE_FIELDS })
 }
 
+/// A field any type may show, by its key: the type's own label first.
+pub fn field(type_id: &str, key: &str) -> Option<Field> {
+    let own = get(type_id).map_or(DEFAULT_FIELDS, |t| if t.fields.is_empty() { DEFAULT_FIELDS } else { t.fields });
+    own.iter().chain(DEFAULT_FIELDS).chain(MORE_FIELDS).chain(TYPES.iter().flat_map(|t| t.fields)).find(|f| f.key == key).copied()
+}
+
+/// A type's main fields in a workspace's order (L2): the ordered keys first, then the type's
+/// other main fields as Key orders them. A "more" field placed in the order joins the main ones.
+pub fn ordered_fields(type_id: &str, order: &[String]) -> Vec<Field> {
+    let own = get(type_id).map_or(DEFAULT_FIELDS, |t| if t.fields.is_empty() { DEFAULT_FIELDS } else { t.fields });
+    let mut out: Vec<Field> = Vec::new();
+    for key in order {
+        if let Some(f) = field(type_id, key).filter(|f| !out.iter().any(|o| o.key == f.key)) {
+            out.push(f);
+        }
+    }
+    out.extend(own.iter().filter(|f| !out.iter().any(|o| o.key == f.key)).copied().collect::<Vec<_>>());
+    out
+}
+
+const ORDER_PLUGIN: &str = "org.key.library";
+const ORDER_COLLECTION: &str = "fieldOrder";
+
+/// The workspace's field orders, one plugin record of org.key.library per item type.
+pub struct FieldOrder<'a>(pub &'a crate::Store);
+
+impl FieldOrder<'_> {
+    fn plugin() -> crate::plugin_data::PluginId {
+        crate::plugin_data::PluginId::new(ORDER_PLUGIN).expect("the library's plugin id")
+    }
+
+    /// org.key.library's `data` section (its manifest says the same).
+    pub fn declaration() -> crate::plugin_data::Declaration {
+        serde_json::from_value(serde_json::json!({ "version": 1, "collections": [{ "name": ORDER_COLLECTION, "scope": "plugin", "schema": { "type": "object" } }] }))
+            .expect("the library's data declaration")
+    }
+
+    fn ensure(&self) -> crate::Result<()> {
+        let current = self.0.plugin_data_declaration(&Self::plugin())?;
+        if current.as_ref().is_none_or(|(state, d)| state != "active" || *d != Self::declaration()) {
+            self.0.declare_plugin_data(&Self::plugin(), &Self::declaration())?;
+        }
+        Ok(())
+    }
+
+    /// Each reordered type's keys.
+    pub fn all(&self) -> crate::Result<std::collections::BTreeMap<String, Vec<String>>> {
+        self.ensure()?;
+        let mut out = std::collections::BTreeMap::new();
+        let mut cursor: Option<String> = None;
+        loop {
+            let page = self.0.list_plugin_records(&Self::plugin(), ORDER_COLLECTION, None, Some(200), cursor.as_deref(), &crate::plugin_data::NoUpgrader)?;
+            for record in page.records {
+                let keys: Vec<String> = serde_json::from_value(record.data["fields"].clone()).unwrap_or_default();
+                if !keys.is_empty() {
+                    out.insert(record.id, keys);
+                }
+            }
+            match page.cursor {
+                Some(next) => cursor = Some(next),
+                None => break,
+            }
+        }
+        Ok(out)
+    }
+
+    /// Sets a type's order (`None` or empty: Key's order again); answers its fields as they now are.
+    pub fn set(&self, type_id: &str, keys: Option<Vec<String>>) -> crate::Result<Vec<Field>> {
+        if get(type_id).is_none() {
+            return Err(format!("Unknown item type: {type_id}"));
+        }
+        let keys = keys.unwrap_or_default();
+        if let Some(unknown) = keys.iter().find(|k| field(type_id, k).is_none()) {
+            return Err(format!("Unknown field: {unknown}"));
+        }
+        self.ensure()?;
+        let write = crate::plugin_data::RecordWrite { collection: ORDER_COLLECTION.into(), id: Some(type_id.into()), item: None, data: serde_json::json!({ "fields": keys }), expected_revision: None };
+        self.0.put_plugin_records(&Self::plugin(), &[write], true)?;
+        Ok(ordered_fields(type_id, &keys))
+    }
+
+    /// The table with the workspace's orders applied (`ordered` marks a reordered type).
+    pub fn registry(&self) -> crate::Result<serde_json::Value> {
+        let orders = self.all()?;
+        let mut table = registry();
+        for t in table["types"].as_array_mut().into_iter().flatten() {
+            let id = t["id"].as_str().unwrap_or_default().to_string();
+            if let Some(order) = orders.get(&id) {
+                t["fields"] = serde_json::json!(ordered_fields(&id, order));
+                t["ordered"] = serde_json::json!(true);
+            }
+        }
+        Ok(table)
+    }
+}
+
 /// `item-types.json`, as written.
 pub fn registry_json() -> String {
     serde_json::to_string_pretty(&registry()).unwrap() + "\n"
@@ -407,6 +504,22 @@ mod tests {
         assert_eq!(std::fs::read_to_string(root.join("item-types.json")).unwrap_or_default(), registry_json(), "item-types.json is {regenerate}");
         let js = root.join("../../apps/key-office/extensions/key-browser/src/item-types.js");
         assert_eq!(std::fs::read_to_string(js).unwrap_or_default(), extension_js(), "the extension's item-types.js is {regenerate}");
+    }
+
+    #[test]
+    fn a_workspace_reorders_a_types_fields_and_can_pull_in_a_more_field() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = crate::Store::open(dir.path()).unwrap();
+        let order = FieldOrder(&store);
+        let keys = |fields: &[Field]| fields.iter().map(|f| f.key).collect::<Vec<_>>();
+        let set = order.set("book", Some(vec!["originalTitle".into(), "year".into(), "publisher".into()])).unwrap();
+        assert_eq!(keys(&set), ["originalTitle", "year", "publisher", "place", "edition", "series", "isbn", "doi", "url"]);
+        let table = order.registry().unwrap();
+        let book = table["types"].as_array().unwrap().iter().find(|t| t["id"] == "book").unwrap();
+        assert_eq!((book["ordered"].as_bool(), book["fields"][0]["label"].as_str()), (Some(true), Some("Original title")));
+        assert!(order.set("book", Some(vec!["nonsense".into()])).is_err());
+        assert_eq!(keys(&order.set("book", None).unwrap()), keys(get("book").unwrap().fields));
+        assert!(order.all().unwrap().is_empty());
     }
 
     #[test]

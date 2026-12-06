@@ -490,6 +490,7 @@ pub fn map_item(zotero_type: &str, fields: Option<&Vec<(String, String)>>) -> So
             "firstPage" | "codePages" => put(&mut input.fields, "pages", value),
             "section" => put(&mut input.fields, "section", value),
             "shortTitle" => put(&mut input.fields, "shortTitle", value),
+            "originalTitle" => put(&mut input.fields, "originalTitle", value),
             "date" => {
                 put(&mut input.fields, "date", value);
                 if let Some(year) = year_of(value) {

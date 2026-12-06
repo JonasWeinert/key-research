@@ -421,6 +421,7 @@ const VERBATIM: &[&str] = &["url", "doi", "eprint", "file", "pdf", "local-url", 
 /// Plain field → column, applied to every entry.
 const FIELD_MAP: &[(&str, &str)] = &[
     ("shorttitle", "shortTitle"),
+    ("origtitle", "originalTitle"),
     ("volume", "volume"),
     ("pages", "pages"),
     ("edition", "edition"),
@@ -739,6 +740,7 @@ pub fn entry_fields(item: &ExportItem, biblatex: bool, options: &ExportOptions) 
     }
     push("title", text("title").map(|t| latex::protect_case(&enc(&t))));
     push("shorttitle", text("shortTitle").map(|t| enc(&t)));
+    push("origtitle", text("originalTitle").map(|t| enc(&t)));
     let container = text("containerTitle").map(|t| enc(&t));
     match kind.as_str() {
         "article" | "periodical" => push(if biblatex { "journaltitle" } else { "journal" }, container),

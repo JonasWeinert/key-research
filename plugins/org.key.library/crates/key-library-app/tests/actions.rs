@@ -38,6 +38,8 @@ fn library_actions_prepare_exact_existing_commands_and_arguments() {
         ("library.source.get", json!({"id":"merged-id"}), "store_source"),
         ("library.summary.get", json!({}), "store_summary"),
         ("library.itemType.list", json!({}), "store_item_types"),
+        ("library.itemType.fields.set", json!({"itemType":"book","fields":["year"]}), "store_item_type_fields"),
+        ("library.itemType.fields.set", json!({"itemType":"book","fields":null}), "store_item_type_fields"),
         ("library.source.selection", json!({"ids":["second","first","second"]}), "store_selection_overview"),
         ("library.source.selection", json!({"ids":[]}), "store_selection_overview"),
         ("library.source.trash", json!({"ids":["s"]}), "store_trash"),
@@ -89,7 +91,7 @@ fn library_actions_reject_missing_wrong_extra_and_aggregate_inputs_before_dispat
 #[test]
 fn library_specs_close_the_workspace_envelope_and_mark_what_destroys() {
     let specs = key_library_app::plugin().specs();
-    assert_eq!(specs.len(), 99);
+    assert_eq!(specs.len(), 100);
     for spec in &specs {
         assert_eq!(spec["params"]["additionalProperties"], false, "{}", spec["name"]);
         assert!(spec["params"]["required"].as_array().unwrap().contains(&json!("workspaceId")), "{}", spec["name"]);
@@ -120,6 +122,9 @@ fn the_commands_run_in_the_package_as_they_did_in_the_host() {
     assert_eq!(run("store_summary", json!({}))["sources"], 1);
     let types = run("store_item_types", json!({}));
     assert_eq!((types["types"][0]["id"].as_str(), types["types"][0]["csl"].as_str()), (Some("article"), Some("article-journal")));
+    let set = run("store_item_type_fields", json!({"itemType": "article", "fields": ["year", "originalTitle"]}));
+    assert_eq!((set["fields"][0]["key"].as_str(), set["fields"][1]["key"].as_str()), (Some("year"), Some("originalTitle")));
+    assert_eq!(run("store_item_types", json!({}))["types"][0]["ordered"], true);
     let edited = run("store_update", json!({"id": id, "patch": {"title": "A better paper"}, "byHand": true}));
     assert_eq!(edited["title"], "A better paper");
     let collection = run("store_collection_create", json!({"name": "Reading"}));
