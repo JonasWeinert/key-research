@@ -3,3 +3,7 @@
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+/addin/*
+  Cache-Control: public, max-age=86400
+  Access-Control-Allow-Origin: *
