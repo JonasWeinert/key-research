@@ -522,6 +522,14 @@
 .kx-row .kui-row-title {
   font-size: var(--kx-font-size-body);
 }
+/* S5: the title over two lines (the row is taller; see wrappedRowHeight). */
+.kx-row.is-wrapped .kui-row-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .kx-row .kui-row-title > strong {
   font-weight: var(--kx-weight-medium);
 }
