@@ -1,10 +1,19 @@
 # Key Cite for LibreOffice
 
-A Writer extension that cites works from a Key library. It inserts each citation as Zotero's own
-LibreOffice form, a reference mark named `ZOTERO_ITEM CSL_CITATION {…} RND…` over the citation's
-text, so Zotero's LibreOffice plugin and Key (round-trip mode,
-`plugins/org.key.office/crates/key-office/docx/src/roundtrip.rs`, which also saves the marks back
-as reference marks) both read and update it. Key builds the name (`office.citation.zoteroField`).
+A Writer extension that cites works from a Key library, in the document's citation format, chosen
+in the Insert Citation dialog and kept in the document (a custom property, `KeyCiteFormat`):
+
+- **Key** (the default): one link per cited work, each carrying the citation's group and works, so
+  Key reads the links back as one citation and updates them.
+- **Zotero**: Zotero's own LibreOffice form, a reference mark named `ZOTERO_ITEM CSL_CITATION {…}
+  RND…` over the citation's text, so Zotero's LibreOffice plugin and Key (round-trip mode,
+  `plugins/org.key.office/crates/key-office/docx/src/roundtrip.rs`, which also saves the marks back
+  as reference marks) both read and update it.
+
+EndNote reads its citations from Word documents only, so it is not offered here (the dialog says
+so). Key builds each citation (`office.citation.field`). A document with no format chosen takes the
+one its citations already have: the macro gathers its links and reference marks and Key reads them
+(`office.citation.read`), so a document holding Zotero's citations keeps Zotero's format.
 
 Key › Insert from Key… takes review outputs (tables, figures, text) sent from Key: in Key, insert
 an output into "LibreOffice (Key Cite)"; it waits in Key's outbox (`review.output.outbox`), and

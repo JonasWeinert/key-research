@@ -1599,6 +1599,37 @@ pub fn citation_field_command(a: &Value) -> Result<Value, String> {
     }
 }
 
+/// The citations an app Key does not edit found in its document (Key's Word and LibreOffice
+/// add-ins), and the document's format: `links` are its Key links in order (`{href, text,
+/// between?}`: `between` is the text since the link before, absent at a paragraph's start), read
+/// back as one citation per group; `fields` are its citation field codes (Word's, or LibreOffice's
+/// reference mark names), Zotero's and EndNote's. A document holding Zotero or EndNote citations
+/// keeps that format; one with Key links is Key's; otherwise there is none yet.
+pub fn citation_read_command(a: &Value) -> Result<Value, String> {
+    use key_office_kit::cite::{group_items, pieces};
+    let seen: Vec<pieces::Seen> = serde_json::from_value(a.get("links").cloned().filter(|v| !v.is_null()).unwrap_or(json!([]))).map_err(|e| format!("links: {e}"))?;
+    let mut citations = Vec::new();
+    let mut kinds: Vec<&str> = Vec::new();
+    for code in a.get("fields").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str) {
+        let instr = if code.trim_start().to_ascii_uppercase().starts_with("ZOTERO_ITEM") { format!(" ADDIN {}", code.trim_start()) } else { code.to_string() };
+        let kind = match cite::field_kind(&instr) {
+            Some("zotero") => "zotero",
+            Some("endnote") => "endnote",
+            _ => continue,
+        };
+        let (items, _) = if kind == "zotero" { cite::json_in(&instr).map(|v| cite::csl_items(&v)).unwrap_or_default() } else { cite::endnote_items(&instr) };
+        kinds.push(kind);
+        citations.push(json!({"format": kind, "items": items}));
+    }
+    for g in pieces::reconcile(&seen) {
+        let items = group_items(&g);
+        kinds.push("key");
+        citations.push(json!({"format": "key", "items": items, "group": g.group, "text": g.text, "links": g.links, "legacy": g.legacy, "repair": g.repair}));
+    }
+    let format = ["zotero", "endnote", "key"].into_iter().find(|f| kinds.contains(f));
+    Ok(json!({"format": format, "citations": citations}))
+}
+
 /// A new EndNote citation of `items` shown as `text`: Word's field code (`ADDIN EN.CITE
 /// <EndNote>…</EndNote>`), each work's record written from its CSL-JSON, no record numbers.
 pub fn endnote_field(items: &[CiteItemRef], csl: &HashMap<String, Value>, text: &str) -> String {

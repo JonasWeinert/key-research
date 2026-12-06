@@ -136,3 +136,29 @@ fn the_add_ins_fields_open_as_zoteros_and_an_edit_goes_back_into_the_reference_m
     assert_eq!(only(&mut c, again), ("zotero".into(), "(Doe, 2020, p. 99)".into(), vec!["Sleep and memory".into()], vec!["99".into()]));
     let _ = std::fs::remove_dir_all(&d);
 }
+
+#[test]
+fn the_add_ins_read_their_documents_citations_and_format() {
+    let (mut c, _r) = core();
+    let csl = json!([{"id": "a", "title": "A"}, {"id": "b", "title": "B"}]);
+    // Key's format: one link per work, read back as one citation by its group.
+    let key = call(&mut c, "cite.field", json!({"format": "key", "items": [{"id": "a"}, {"id": "b", "locator": "4"}], "csl": csl, "text": "(A; B, p. 4)", "parts": [{"text": "("}, {"text": "A", "item": 0}, {"text": "; "}, {"text": "B, p. 4", "item": 1}, {"text": ")"}]}));
+    let pieces = key["pieces"].as_array().unwrap().clone();
+    assert_eq!(pieces.len(), 2, "{key}");
+    let links: Vec<Value> = pieces.iter().enumerate().map(|(i, p)| json!({"href": p["href"], "text": p["text"], "between": if i == 0 { Value::Null } else { json!("") }})).collect();
+    let read = call(&mut c, "cite.read", json!({"links": links}));
+    assert_eq!(read["format"], "key");
+    let one = &read["citations"][0];
+    assert_eq!(read["citations"].as_array().unwrap().len(), 1);
+    assert_eq!((one["group"].as_str(), one["text"].as_str(), one["repair"].as_bool()), (key["group"].as_str(), Some("(A; B, p. 4)"), Some(false)));
+    assert_eq!(one["items"][1], json!({"id": "b", "locator": "4"}));
+
+    // Zotero's field (and LibreOffice's mark name) win: the document keeps Zotero's format.
+    let z = call(&mut c, "cite.field", json!({"format": "zotero", "items": [{"id": "a", "locator": "9"}], "csl": csl, "text": "(A, p. 9)"}));
+    let read = call(&mut c, "cite.read", json!({"links": links, "fields": [z["mark"]]}));
+    assert_eq!(read["format"], "zotero");
+    assert_eq!(read["citations"][0]["items"][0]["locator"], "9");
+    let e = call(&mut c, "cite.field", json!({"format": "endnote", "items": [{"id": "b"}], "csl": csl, "text": "(B)"}));
+    assert_eq!(call(&mut c, "cite.read", json!({"fields": [e["code"]]}))["format"], "endnote");
+    assert!(call(&mut c, "cite.read", json!({}))["format"].is_null());
+}

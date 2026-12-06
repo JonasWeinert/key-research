@@ -137,7 +137,7 @@ fn s_of(v: Option<&Value>) -> Option<String> {
 }
 
 /// Items and embedded CSL-JSON of a Zotero or Mendeley field.
-fn csl_items(v: &Value) -> (Vec<CiteItemRef>, Vec<Value>) {
+pub(crate) fn csl_items(v: &Value) -> (Vec<CiteItemRef>, Vec<Value>) {
     let mut items = Vec::new();
     let mut embedded = Vec::new();
     for it in v.get("citationItems").and_then(Value::as_array).into_iter().flatten() {

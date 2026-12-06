@@ -1,5 +1,6 @@
-"""Key Cite for LibreOffice without LibreOffice: finding Key, pairing as an add-in, searching, and a
-citation built as Zotero's reference mark by Key (office.citation.zoteroField).
+"""Key Cite for LibreOffice without LibreOffice: finding Key, pairing as an add-in, searching, a
+citation in the document's format built by Key (office.citation.field: Key's links or Zotero's
+reference mark), and the document's format read back by Key (office.citation.read).
 
     python3 -I -m unittest discover -s integrations/libreoffice-key-cite/test
 """
@@ -55,7 +56,7 @@ class CoreTest(unittest.TestCase):
             "/v1/actions/library.source.search": lambda b: {"ok": True, "result": {"hits": [{"sourceId": "s1", "source": {"title": "Sleep and memory", "year": 2020, "creators": [{"family": "Doe"}, {"family": "Roe"}]}}]}},
             "/v1/actions/library.cite.items": lambda b: {"ok": True, "result": csl},
             "/v1/actions/library.cite.render": lambda b: {"ok": True, "result": {"citations": [{"text": "(Doe & Roe, 2020, p. 12)"}]}},
-            "/v1/actions/office.citation.zoteroField": lambda b: {"ok": True, "result": {"code": " ADDIN ZOTERO_ITEM CSL_CITATION {} ", "mark": "ZOTERO_ITEM CSL_CITATION {} RND1"}},
+            "/v1/actions/office.citation.field": lambda b: {"ok": True, "result": {"format": "zotero", "code": " ADDIN ZOTERO_ITEM CSL_CITATION {} ", "mark": "ZOTERO_ITEM CSL_CITATION {} RND1"}},
         })
         origin = "http://127.0.0.1:47616"
         token, workspace = core.pair(origin, "123-456", post=stub)
@@ -63,12 +64,36 @@ class CoreTest(unittest.TestCase):
         key = core.Client(origin, token, workspace, post=stub)
         self.assertEqual(core.search(key, "sleep"), [{"id": "s1", "label": "Doe, Roe · 2020 · Sleep and memory"}])
         self.assertEqual((stub.calls[1]["query"], stub.calls[1]["token"]), ("workspaceId=w1", "key_t"))
-        cited = core.cite(key, [{"id": "s1", "locator": "12"}])
+        cited = core.cite(key, [{"id": "s1", "locator": "12"}], fmt="zotero")
         self.assertEqual(cited["mark"], "ZOTERO_ITEM CSL_CITATION {} RND1")
         self.assertEqual(cited["text"], "(Doe & Roe, 2020, p. 12)")
-        self.assertEqual(stub.calls[-1]["body"], {"items": [{"id": "s1", "locator": "12"}], "csl": csl, "text": "(Doe & Roe, 2020, p. 12)"})
+        self.assertEqual(stub.calls[-2]["body"]["links"], True)
+        self.assertEqual(stub.calls[-1]["body"], {"items": [{"id": "s1", "locator": "12"}], "csl": csl, "text": "(Doe & Roe, 2020, p. 12)", "format": "zotero", "target": "libreoffice"})
         with self.assertRaises(core.KeyCiteError):
             core.cite(key, [])
+        with self.assertRaises(core.KeyCiteError) as endnote:
+            core.cite(key, [{"id": "s1"}], fmt="endnote")
+        self.assertEqual(str(endnote.exception), core.ENDNOTE_NOTE)
+
+    def test_cites_in_keys_format_and_reads_the_documents_format(self):
+        pieces = [{"text": "(Doe, ", "href": "key://source/s1?g=g1&n=0", "works": [0]}, {"text": "Roe)", "href": "key://source/s2?g=g1&n=1", "works": [1]}]
+        stub = Stub({
+            "/v1/actions/library.cite.items": lambda b: {"ok": True, "result": []},
+            "/v1/actions/library.cite.render": lambda b: {"ok": True, "result": {"citations": [{"text": "(Doe, Roe)", "pieces": pieces, "group": "g1"}]}},
+            "/v1/actions/office.citation.field": lambda b: {"ok": True, "result": {"format": "key", "text": "(Doe, Roe)", "pieces": b["pieces"], "group": b["group"]}},
+            "/v1/actions/office.citation.read": lambda b: {"ok": True, "result": {"format": "zotero" if b["fields"] else "key", "citations": []}},
+        })
+        key = core.Client("http://127.0.0.1:47616", "key_t", "w1", post=stub)
+        cited = core.cite(key, [{"id": "s1"}, {"id": "s2"}])
+        self.assertEqual(cited, {"format": "key", "text": "(Doe, Roe)", "pieces": pieces, "group": "g1"})
+        self.assertEqual(stub.calls[-1]["body"]["pieces"], pieces)
+        links = [{"href": "key://source/s1?g=g1&n=0", "text": "(Doe, "}, {"href": "mailto:x@y", "text": "mail", "between": ""}]
+        self.assertEqual(core.read(key, links, []), {"format": "key", "citations": []})
+        self.assertEqual(stub.calls[-1]["body"], {"links": links[:1], "fields": []})
+        found = core.read(key, [], ["ZOTERO_ITEM CSL_CITATION {} RND1"])
+        self.assertEqual(core.document_format(None, found), "zotero")
+        self.assertEqual(core.document_format("key", found), "key")
+        self.assertEqual(core.document_format(None, {}), "key")
 
     def test_keys_refusals_carry_their_code_and_status(self):
         class Response:

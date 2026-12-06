@@ -1,6 +1,8 @@
 """Key Cite's logic without LibreOffice: finding Key's local API, pairing with it as an add-in,
-searching the library, and a citation as Zotero writes it in LibreOffice (a reference mark whose
-name Key builds: office.citation.zoteroField), so Zotero and Key both read it. key_cite.py adds
+searching the library, and a citation in the document's format, which Key builds
+(office.citation.field): Key's, one link per work (the default), or Zotero's reference mark, so
+Zotero and Key both read it. EndNote reads its citations from Word documents only. Reading the
+document's citations back, and so its format, is Key's too (office.citation.read). key_cite.py adds
 LibreOffice; test/test_core.py runs this module with plain Python."""
 
 import json
@@ -136,22 +138,52 @@ def search(key, text, limit=20):
     return [{"id": h["sourceId"], "label": describe(h.get("source") or {"title": h.get("title")})} for h in (found or {}).get("hits") or []]
 
 
-def cite(key, picks, note_index=0):
-    """One citation of picks ([{id, locator?}]): its text as Key formats it, Word's field code and
-    the reference-mark name LibreOffice's Zotero plugin reads."""
+# The formats a LibreOffice document's citations can take, and why EndNote is not one of them.
+FORMATS = ("key", "zotero")
+FORMAT_NAMES = {"key": "Key", "zotero": "Zotero"}
+ENDNOTE_NOTE = "EndNote reads its citations from Word documents only."
+
+
+def cite(key, picks, note_index=0, fmt="key"):
+    """One citation of picks ([{id, locator?}]) in the document's format: its text as Key formats
+    it and, for Key's format, its pieces (one link per work: {text, href?}), for Zotero's the
+    reference-mark name LibreOffice's Zotero plugin reads."""
+    if fmt not in FORMATS:
+        raise KeyCiteError("bad_format", ENDNOTE_NOTE if fmt == "endnote" else "No citation format %s." % fmt)
     items = [{"id": p["id"], "locator": str(p["locator"])} if p.get("locator") else {"id": p["id"]} for p in picks if p and p.get("id")]
     if not items:
         raise KeyCiteError("nothing_picked", "Pick a work to cite.")
     csl = key.run("library.cite.items", {"workspaceId": key.workspace_id, "ids": [i["id"] for i in items]})
-    rendered = key.run("library.cite.render", {"workspaceId": key.workspace_id, "citations": [{"items": items}]})
-    text = ((rendered or {}).get("citations") or [{}])[0].get("text") or ""
+    rendered = key.run("library.cite.render", {"workspaceId": key.workspace_id, "links": True, "citations": [{"items": items}]})
+    first = ((rendered or {}).get("citations") or [{}])[0]
+    text = first.get("text") or ""
     if not text:
         raise KeyCiteError("not_formatted", "Key could not format this citation.")
-    params = {"items": items, "csl": csl.get("items", csl) if isinstance(csl, dict) else csl, "text": text}
+    params = {"items": items, "csl": csl.get("items", csl) if isinstance(csl, dict) else csl, "text": text, "format": fmt, "target": "libreoffice"}
+    if fmt == "key" and first.get("pieces"):
+        params["pieces"] = first["pieces"]
+        if first.get("group"):
+            params["group"] = first["group"]
     if note_index:
         params["noteIndex"] = note_index
-    field = key.run("office.citation.zoteroField", params)
-    return {"text": text, "code": field["code"], "mark": field["mark"]}
+    field = key.run("office.citation.field", params)
+    if field.get("format") == "key":
+        return {"format": "key", "text": field.get("text") or text, "pieces": field.get("pieces") or [], "group": field.get("group")}
+    return {"format": field.get("format", fmt), "text": text, "code": field.get("code"), "mark": field.get("mark")}
+
+
+def read(key, links, fields):
+    """The document's citations and format as Key reads them ({format?, citations}): `links` its Key
+    links in order ({href, text, between?}), `fields` its reference marks' names."""
+    keyed = [link for link in links if link.get("href", "").startswith(("key://source/", "https://"))]
+    return key.run("office.citation.read", {"links": keyed, "fields": list(fields)}) or {}
+
+
+def document_format(chosen, found):
+    """The format new citations take: the one chosen for the document, else its citations'."""
+    if chosen in FORMATS:
+        return chosen
+    return found.get("format") if found.get("format") in FORMATS else "key"
 
 
 def waiting(key, placed=()):

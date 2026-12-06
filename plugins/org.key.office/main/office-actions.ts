@@ -104,7 +104,7 @@ const KEY_ACTIONS: (ActionSpec & { run(r: OfficeActions, p: Params): Promise<unk
   {
     name: "addins.install",
     title: "Install Key Cite",
-    description: "Installs (or updates) Key Cite in Word (its manifest in Word's add-in folder, pointing at the local API) or LibreOffice (LibreOffice's own unopkg, once LibreOffice has closed). Key Cite inserts citations as Zotero writes them, which Key builds (citations.zoteroField). The app picks it up when it next starts.",
+    description: "Installs (or updates) Key Cite in Word (its manifest in Word's add-in folder, pointing at the local API) or LibreOffice (LibreOffice's own unopkg, once LibreOffice has closed). Key Cite inserts citations in the document's format (Key's, Zotero's, or in Word EndNote's), which Key builds (citations.field). The app picks it up when it next starts.",
     kinds: ["docx"],
     mutates: true,
     params: { type: "object", properties: { app: addinApp }, required: ["app"], additionalProperties: false },

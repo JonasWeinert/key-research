@@ -1,8 +1,8 @@
 // Key Cite, the add-ins Key installs into Word and LibreOffice (integrations/word-key-cite,
 // integrations/libreoffice-key-cite), through the shared installer (integrations/installer):
 // where each app keeps its add-ins, how to put Key Cite there, and the sheets that offer it
-// (`office.addin.setup`). Both insert citations in Zotero's form, which Key builds
-// (`office.citation.zoteroField`), so Zotero and Key's round-trip mode read them.
+// (`office.addin.setup`). Both insert citations in the document's format, which Key builds
+// (`office.citation.field`): Key's links, one per work, or Zotero's (and in Word EndNote's) field.
 //
 // Word: Key writes the manifest into Word's sideload folder with the local API's address, which
 // serves the task pane. LibreOffice: Key runs LibreOffice's own `unopkg add` while it is closed;
@@ -177,7 +177,7 @@ export class OfficeAddins {
       const verb = status.state === "outdated" ? "Update" : "Install";
       const answer = await ask({
         message: `${verb} Key Cite in ${title}?`,
-        detail: `Key Cite searches your Key library from ${title} and inserts citations the way Zotero writes them, so Zotero and Key both read and update them. ${where}${apiNote}`,
+        detail: `Key Cite searches your Key library from ${title} and inserts citations in Key's format or Zotero's (in Word also EndNote's), chosen per document. ${where}${apiNote}`,
         buttons: [verb, "Cancel"], defaultId: 0, cancelId: 1,
       });
       if (answer !== 0) return status;

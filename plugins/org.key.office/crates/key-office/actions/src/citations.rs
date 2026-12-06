@@ -235,6 +235,32 @@ pub fn specs() -> Vec<Spec> {
                 c.call("cite.field", p.clone())
             },
         },
+        Spec {
+            name: "citations.read",
+            title: "Read an app's citations",
+            description: "The citations in a document Key does not edit (Key's Word and LibreOffice add-ins read their document with it), and its citation format. `links`: the document's Key links in order, each `{href, text, between?}` (`between`: the text since the link before; absent at a paragraph's start); adjacent links of one group are one citation, a lone or older one-link citation its own, and a citation whose links no longer match it is marked `repair`. `fields`: its citation field codes (Word's, or LibreOffice's reference mark names), Zotero's and EndNote's. `format` is zotero or endnote when the document holds those, key when it holds Key's links, else absent.",
+            kinds: BOTH,
+            mutates: false,
+            params: || {
+                object(
+                    json!({
+                        "links": array(any("{href, text, between?}"), "The document's Key links in order"),
+                        "fields": array(string("A field code or reference mark name"), "The document's Zotero and EndNote citation fields"),
+                    }),
+                    &[],
+                )
+            },
+            result: || {
+                object(
+                    json!({
+                        "format": one_of(&["key", "zotero", "endnote"], "The document's citation format; absent when it has no citations yet"),
+                        "citations": array(any("{format, items, group?, text?, links?, legacy?, repair?}"), "Its citations: fields first, then Key's"),
+                    }),
+                    &["citations"],
+                )
+            },
+            run: |c, p| c.call("cite.read", p.clone()),
+        },
     ]
 }
 

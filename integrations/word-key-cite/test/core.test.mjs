@@ -1,12 +1,13 @@
 // node --test integrations/word-key-cite/test
-// Key Cite's logic against a stand-in for Key's local API: pairing as an add-in, searching, and a
-// citation built as Zotero's field (Key's office.citation.zoteroField) in the package Word inserts.
+// Key Cite's logic against a stand-in for Key's local API: pairing as an add-in, searching, a
+// citation in the document's format (Key's office.citation.field: Key's links, Zotero's or
+// EndNote's field) in the package Word inserts, and the document's citations gathered for Key to read.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { pairCode, pair, client, search, cite, fieldOoxml, describe, waiting, KeyCiteError } = require("../src/key-cite-core.js");
+const { pairCode, pair, client, search, cite, gather, read, fieldOoxml, linksOoxml, citationOoxml, describe, waiting, KeyCiteError } = require("../src/key-cite-core.js");
 
 function stub(routes) {
   const calls = [];
@@ -34,23 +35,61 @@ test("pairs as an add-in and runs actions in the paired workspace", async () => 
   assert.equal(describe({ title: "Untitled" }), "Untitled");
 });
 
-test("a citation is formatted by Key and comes back as Zotero's field", async () => {
+test("a citation is formatted by Key and comes back in the document's format", async () => {
   const csl = [{ id: "s1", type: "article-journal", title: "Sleep and memory" }];
+  const pieces = [{ text: "(Doe, 2020, p. 12)", href: "https://cite.example/r/p1?k=s1&g=g1&n=0", works: [0] }];
   const { fetch, calls } = stub({
     "/v1/actions/library.cite.items": () => [200, { ok: true, result: csl }],
-    "/v1/actions/library.cite.render": () => [200, { ok: true, result: { citations: [{ text: "(Doe, 2020, p. 12)" }] } }],
-    "/v1/actions/office.citation.zoteroField": (b) => [200, { ok: true, result: { code: ` ADDIN ZOTERO_ITEM CSL_CITATION {"n":${b.items.length}} `, mark: "ZOTERO_ITEM CSL_CITATION {} RND1" } }],
+    "/v1/actions/library.cite.render": () => [200, { ok: true, result: { citations: [{ text: "(Doe, 2020, p. 12)", pieces, group: "g1" }] } }],
+    "/v1/actions/office.citation.field": (b) =>
+      b.format === "key"
+        ? [200, { ok: true, result: { format: "key", text: "(Doe, 2020, p. 12)", pieces: b.pieces, group: b.group } }]
+        : b.format === "endnote"
+          ? [200, { ok: true, result: { format: "endnote", code: " ADDIN EN.CITE <EndNote/> ", notice: "No record numbers." } }]
+          : [200, { ok: true, result: { format: "zotero", code: ` ADDIN ZOTERO_ITEM CSL_CITATION {"n":${b.items.length}} `, mark: "ZOTERO_ITEM CSL_CITATION {} RND1" } }],
   });
   const key = client(fetch, "http://127.0.0.1:1", "key_t", "w1");
-  const cited = await cite(key, [{ id: "s1", locator: "12" }]);
-  assert.deepEqual(cited, { text: "(Doe, 2020, p. 12)", code: ' ADDIN ZOTERO_ITEM CSL_CITATION {"n":1} ', mark: "ZOTERO_ITEM CSL_CITATION {} RND1" });
-  assert.deepEqual(calls[1].body, { workspaceId: "w1", citations: [{ items: [{ id: "s1", locator: "12" }] }] });
-  assert.deepEqual(calls[2].body, { items: [{ id: "s1", locator: "12" }], csl, text: "(Doe, 2020, p. 12)" });
+
+  // Key's format (the default): one link per work, from the render's pieces.
+  const keyed = await cite(key, [{ id: "s1", locator: "12" }]);
+  assert.deepEqual(keyed, { format: "key", text: "(Doe, 2020, p. 12)", pieces, group: "g1" });
+  assert.deepEqual(calls[1].body, { workspaceId: "w1", links: true, citations: [{ items: [{ id: "s1", locator: "12" }] }] });
+  assert.deepEqual(calls[2].body, { items: [{ id: "s1", locator: "12" }], csl, text: "(Doe, 2020, p. 12)", format: "key", target: "word", pieces, group: "g1" });
+  const links = citationOoxml(keyed);
+  assert.match(links, /<Relationship Id="rIdKey1" Type="[^"]*\/hyperlink" Target="https:\/\/cite.example\/r\/p1\?k=s1&amp;g=g1&amp;n=0" TargetMode="External"\/>/);
+  assert.match(links, /<w:hyperlink r:id="rIdKey1"><w:r><w:t xml:space="preserve">\(Doe, 2020, p. 12\)<\/w:t><\/w:r><\/w:hyperlink>/);
+  assert.equal(linksOoxml([{ text: "A & B" }]).includes("<w:hyperlink"), false);
+
+  const cited = await cite(key, [{ id: "s1", locator: "12" }], { format: "zotero" });
+  assert.deepEqual(cited, { format: "zotero", text: "(Doe, 2020, p. 12)", code: ' ADDIN ZOTERO_ITEM CSL_CITATION {"n":1} ', mark: "ZOTERO_ITEM CSL_CITATION {} RND1" });
+  assert.deepEqual(calls[5].body, { items: [{ id: "s1", locator: "12" }], csl, text: "(Doe, 2020, p. 12)", format: "zotero", target: "word" });
+  const noted = await cite(key, [{ id: "s1" }], { format: "endnote" });
+  assert.equal(noted.notice, "No record numbers.");
   await assert.rejects(cite(key, []), (e) => e instanceof KeyCiteError && e.code === "nothing_picked");
+  await assert.rejects(cite(key, [{ id: "s1" }], { format: "bibtex" }), (e) => e.code === "bad_format");
 
   const ooxml = fieldOoxml(cited.code, "A & B");
   assert.match(ooxml, /<w:fldChar w:fldCharType="begin"\/><\/w:r><w:r><w:instrText xml:space="preserve"> ADDIN ZOTERO_ITEM CSL_CITATION \{&quot;n&quot;:1\} <\/w:instrText>/);
   assert.match(ooxml, /<w:t xml:space="preserve">A &amp; B<\/w:t><\/w:r><w:r><w:fldChar w:fldCharType="end"\/>/);
+  assert.equal(citationOoxml(cited), fieldOoxml(cited.code, cited.text));
+});
+
+test("the document's links and fields are gathered for Key to read its citations", async () => {
+  const rels = '<Relationships><Relationship Id="rId7" Type="hyperlink" Target="key://source/a?cite=x&amp;g=g1&amp;n=0" TargetMode="External"/><Relationship Id="rId8" Type="hyperlink" Target="key://source/b?g=g1&amp;n=1"/><Relationship Id="rId9" Type="hyperlink" Target="mailto:x@y"/></Relationships>';
+  const doc =
+    '<w:body><w:p><w:r><w:t>See </w:t></w:r><w:hyperlink r:id="rId7"><w:r><w:t>(A; </w:t></w:r></w:hyperlink><w:hyperlink r:id="rId8"><w:r><w:t>B)</w:t></w:r></w:hyperlink><w:r><w:t>.</w:t></w:r></w:p>' +
+    '<w:p><w:hyperlink r:id="rId9"><w:r><w:t>mail</w:t></w:r></w:hyperlink><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> ADDIN ZOTERO_ITEM </w:instrText></w:r><w:r><w:instrText>CSL_CITATION {} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>(C)</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:body>';
+  const gathered = gather(rels + doc);
+  assert.deepEqual(gathered, {
+    links: [
+      { href: "key://source/a?cite=x&g=g1&n=0", text: "(A; " },
+      { href: "key://source/b?g=g1&n=1", text: "B)", between: "" },
+    ],
+    fields: [" ADDIN ZOTERO_ITEM CSL_CITATION {} "],
+  });
+  const { fetch, calls } = stub({ "/v1/actions/office.citation.read": () => [200, { ok: true, result: { format: "zotero", citations: [] } }] });
+  assert.equal((await read(client(fetch, "http://127.0.0.1:1", "key_t", "w1"), rels + doc)).format, "zotero");
+  assert.deepEqual(calls[0].body, gathered);
 });
 
 test("Key's refusals come back as errors with their code and status", async () => {

@@ -1,6 +1,7 @@
 """Key Cite in LibreOffice Writer: Key › Insert Citation… searches the Key library and inserts the
-picked work as a Zotero reference mark (name and text from Key), so Zotero's LibreOffice plugin and
-Key both read it; Key › Insert from Key… places a review output Key sent to LibreOffice in a section
+picked work in the document's citation format, chosen in the dialog and kept in the document: Key's
+(one link per work) or Zotero's reference mark, so Zotero's LibreOffice plugin and Key both read it
+(Key builds both, and reads the document's citations back to find its format); Key › Insert from Key… places a review output Key sent to LibreOffice in a section
 named for it (sending it again replaces it); Key › Connect to Key… pairs the add-in, Key › Disconnect forgets the token.
 The logic is key_cite_core (pythonpath/); this module is LibreOffice's half."""
 
@@ -68,18 +69,109 @@ def _add(model, kind, name, x, y, width, height, **props):
     return control
 
 
-def _pick(key):
-    """The citation dialog: a search field, the results, a page. Answers (work, page) or None."""
+FORMAT_PROPERTY = "KeyCiteFormat"
+
+
+def _stored_format(doc):
+    """The citation format chosen for this document (a custom document property), if any."""
+    props = doc.getDocumentProperties().getUserDefinedProperties()
+    if props.getPropertySetInfo().hasPropertyByName(FORMAT_PROPERTY):
+        return props.getPropertyValue(FORMAT_PROPERTY)
+    return None
+
+
+def _store_format(doc, fmt):
+    props = doc.getDocumentProperties().getUserDefinedProperties()
+    if props.getPropertySetInfo().hasPropertyByName(FORMAT_PROPERTY):
+        props.setPropertyValue(FORMAT_PROPERTY, fmt)
+    else:
+        props.addProperty(FORMAT_PROPERTY, 128, fmt)  # PropertyAttribute.REMOVEABLE
+
+
+def _gather(doc):
+    """The document's links in order ({href, text, between?}; `between` is the text since the link
+    before in the paragraph) and its reference marks' names, for Key to read its citations."""
+    links = []
+    paragraphs = doc.getText().createEnumeration()
+    while paragraphs.hasMoreElements():
+        para = paragraphs.nextElement()
+        if not para.supportsService("com.sun.star.text.Paragraph"):
+            continue
+        between, link = None, None
+        portions = para.createEnumeration()
+        while portions.hasMoreElements():
+            portion = portions.nextElement()
+            href = portion.getPropertyValue("HyperLinkURL") if portion.getPropertySetInfo().hasPropertyByName("HyperLinkURL") else ""
+            text = portion.getString()
+            if href and link is not None and link["href"] == href:
+                link["text"] += text
+            elif href:
+                link = {"href": href, "text": text}
+                if between is not None:
+                    link["between"] = between
+                links.append(link)
+                between = ""
+            else:
+                link = None
+                if between is not None:
+                    between += text
+    return links, list(doc.getReferenceMarks().getElementNames())
+
+
+def _document_format(doc, key):
+    found = {}
+    if _stored_format(doc) not in core.FORMATS:
+        links, marks = _gather(doc)
+        found = core.read(key, links, marks)
+    return core.document_format(_stored_format(doc), found)
+
+
+def _units(text):
+    """The text's length as Writer counts characters (UTF-16)."""
+    return len(text.encode("utf-16-le")) // 2
+
+
+def _insert(doc, cited):
+    """The citation at the selection: Key's links, one per work, or Zotero's reference mark."""
+    view = doc.getCurrentController().getViewCursor()
+    text = view.getText()
+    cursor = text.createTextCursorByRange(view)
+    if cited["format"] == "key":
+        cursor.setString("")
+        cursor.collapseToStart()
+        for piece in cited["pieces"]:
+            part = piece.get("text") or ""
+            if not part:
+                continue
+            text.insertString(cursor, part, False)
+            cursor.goLeft(_units(part), True)
+            cursor.setPropertyValue("HyperLinkURL", piece.get("href") or "")
+            cursor.collapseToEnd()
+        view.gotoRange(cursor, False)
+        return
+    cursor.setString(cited["text"])
+    mark = doc.createInstance("com.sun.star.text.ReferenceMark")
+    mark.setName(cited["mark"])
+    text.insertTextContent(cursor, mark, True)
+    view.gotoRange(cursor.getEnd(), False)
+
+
+def _pick(key, fmt):
+    """The citation dialog: a search field, the results, a page and the document's citation
+    format. Answers (work, page, format) or None."""
     model = _create("com.sun.star.awt.UnoControlDialogModel")
-    model.Title, model.Width, model.Height = "Insert Citation", 260, 190
+    model.Title, model.Width, model.Height = "Insert Citation", 260, 226
     _add(model, "FixedText", "searchLabel", 8, 8, 244, 10, Label="Search your library")
     _add(model, "Edit", "search", 8, 20, 190, 14)
     _add(model, "Button", "find", 202, 20, 50, 14, Label="Search", DefaultButton=True)
     _add(model, "ListBox", "results", 8, 40, 244, 100)
     _add(model, "FixedText", "pageLabel", 8, 148, 40, 10, Label="Page")
     _add(model, "Edit", "page", 44, 146, 60, 14)
-    _add(model, "Button", "insert", 146, 168, 60, 14, Label="Insert", PushButtonType=1)
-    _add(model, "Button", "cancel", 210, 168, 42, 14, Label="Cancel", PushButtonType=2)
+    _add(model, "FixedText", "formatLabel", 8, 168, 70, 10, Label="Citation format")
+    _add(model, "ListBox", "format", 80, 166, 80, 14, Dropdown=True, StringItemList=tuple(core.FORMAT_NAMES[f] for f in core.FORMATS))
+    _add(model, "FixedText", "formatNote", 8, 184, 244, 10, Label=core.ENDNOTE_NOTE)
+    _add(model, "Button", "insert", 146, 204, 60, 14, Label="Insert", PushButtonType=1)
+    _add(model, "Button", "cancel", 210, 204, 42, 14, Label="Cancel", PushButtonType=2)
     dialog = _create("com.sun.star.awt.UnoControlDialog")
     dialog.setModel(model)
     found = []
@@ -110,17 +202,19 @@ def _pick(key):
 
     dialog.getControl("find").addActionListener(Find())
     dialog.createPeer(_create("com.sun.star.awt.Toolkit"), None)
+    dialog.getControl("format").selectItemPos(core.FORMATS.index(fmt), True)
     chosen = None
     if dialog.execute() == 1:
         pos = dialog.getControl("results").getSelectedItemPos()
+        at = dialog.getControl("format").getSelectedItemPos()
         if 0 <= pos < len(found):
-            chosen = (found[pos], dialog.getControl("page").getText().strip())
+            chosen = (found[pos], dialog.getControl("page").getText().strip(), core.FORMATS[at] if 0 <= at < len(core.FORMATS) else fmt)
     dialog.dispose()
     return chosen
 
 
 def insert_citation(*_args):
-    """Key › Insert Citation…: the picked work as a Zotero reference mark at the selection."""
+    """Key › Insert Citation…: the picked work at the selection, in the document's format."""
     doc = _desktop().getCurrentComponent()
     if not doc or not doc.supportsService("com.sun.star.text.TextDocument"):
         _message("Open a Writer document to cite in it.", ERRORBOX)
@@ -130,11 +224,13 @@ def insert_citation(*_args):
         if key is None:
             _message("Connect Key Cite to Key first: Key › Connect to Key…", ERRORBOX)
             return
-        chosen = _pick(key)
+        chosen = _pick(key, _document_format(doc, key))
         if not chosen:
             return
-        work, page = chosen
-        cited = core.cite(key, [{"id": work["id"], "locator": page}])
+        work, page, fmt = chosen
+        if fmt != _stored_format(doc):
+            _store_format(doc, fmt)
+        cited = core.cite(key, [{"id": work["id"], "locator": page}], fmt=fmt)
     except core.KeyCiteError as e:
         if e.status == 401:
             core.forget_token(core.token_file())
@@ -142,14 +238,7 @@ def insert_citation(*_args):
         else:
             _message(str(e), ERRORBOX)
         return
-    view = doc.getCurrentController().getViewCursor()
-    text = view.getText()
-    cursor = text.createTextCursorByRange(view)
-    cursor.setString(cited["text"])
-    mark = doc.createInstance("com.sun.star.text.ReferenceMark")
-    mark.setName(cited["mark"])
-    text.insertTextContent(cursor, mark, True)
-    view.gotoRange(cursor.getEnd(), False)
+    _insert(doc, cited)
 
 
 def _choose(items):

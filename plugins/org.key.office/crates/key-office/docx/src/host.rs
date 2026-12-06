@@ -1081,6 +1081,7 @@ impl Core {
             // What Key's Word and LibreOffice add-ins insert: needs no open document.
             "cite.zoteroField" => j(crate::roundtrip::zotero_field_command(a)?),
             "cite.field" => j(crate::roundtrip::citation_field_command(a)?),
+            "cite.read" => j(crate::roundtrip::citation_read_command(a)?),
             c if c.starts_with("cite.") => {
                 let snaps = self.snaps.clone();
                 let e = self.entry(a)?;

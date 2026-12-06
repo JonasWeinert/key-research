@@ -250,6 +250,7 @@ pub const ALIASES: &[(&str, &str)] = &[
     ("citations.scan", "office.citation.scan"),
     ("citations.scanText", "office.citation.scanText"),
     ("citations.field", "office.citation.field"),
+    ("citations.read", "office.citation.read"),
     // One action for every citation format (Key's, Zotero's, EndNote's): the Zotero-only one
     // maps to it with `format: "zotero"`.
     ("citations.zoteroField", "office.citation.field"),

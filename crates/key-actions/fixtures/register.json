@@ -13,6 +13,7 @@
     "citations.getData": "office.citation.data.get",
     "citations.insert": "office.citation.insert",
     "citations.list": "office.citation.list",
+    "citations.read": "office.citation.read",
     "citations.refresh": "office.citation.refresh",
     "citations.remove": "office.citation.remove",
     "citations.scan": "office.citation.scan",

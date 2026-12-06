@@ -127,6 +127,7 @@ A bookmark takes inline text.
 | `citations.bibliography` | docx/pptx | yes | doc, entries, hangingIndent?, anchor?, position?, slide?, title? |
 | `citations.scanText` | docx |  | doc, library? |
 | `citations.field` | docx |  | items, csl?, text?, parts?, pieces?, group?, format? (key, zotero, endnote), target? (word, libreoffice), noteIndex? — replaces `citations.zoteroField` (`office.citation.zoteroField`, a deprecated alias with `format: zotero`) |
+| `citations.read` | docx |  | links? ({href, text, between?}), fields? — an add-in's document: its citations (Key's by group, Zotero's, EndNote's) and its format |
 | `engine.commands` | docx/pptx |  | doc?, kind?, filter? |
 | `engine.command` | docx/pptx | yes | doc, id, params? |
 | `engine.query` | docx/pptx |  | doc, name, params? |
