@@ -133,6 +133,9 @@ A bookmark takes inline text.
 | `citations.refresh` (Key) | docx/pptx | yes | doc, workspaceId, style?, locale?, bibliography? |
 | `citations.cite` (Key) | docx/pptx | yes | doc, workspaceId, items, anchor?, position?, slide?, shape?, notes?, replace?, style?, locale?, bibliography? |
 | `citations.scan` (Key) | docx |  | doc, workspaceId |
+| `addins.status` (Key) | — |  | app |
+| `addins.install` (Key) | — | yes | app |
+| `addins.setup` (Key) | — | yes | app |
 
 `key-office-host actions` prints every schema in full; the descriptions there are the reference.
 Notes on some:

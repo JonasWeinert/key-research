@@ -1,0 +1,42 @@
+# Key Cite for LibreOffice
+
+A Writer extension that cites works from a Key library. It inserts each citation as Zotero's own
+LibreOffice form, a reference mark named `ZOTERO_ITEM CSL_CITATION {…} RND…` over the citation's
+text, so Zotero's LibreOffice plugin and Key (round-trip mode,
+`plugins/org.key.office/crates/key-office/docx/src/roundtrip.rs`, which also saves the marks back
+as reference marks) both read and update it. Key builds the name (`office.citation.zoteroField`).
+
+## Install
+
+In Key: **Documents › Install Key Cite in LibreOffice…**. Key runs LibreOffice's own
+`unopkg add --force key-cite.oxt` while LibreOffice is closed; when it is open, Key keeps the
+package for the next restart and offers to restart LibreOffice (a normal quit, so it can ask to
+save). Writer then has a **Key** menu: **Insert Citation…**, **Connect to Key…**, **Disconnect**.
+The local API must be on (Settings › Local API).
+
+**Connect to Key…** finds the API in the file Key writes while it listens
+(`<Key user data>/plugins/org.key.api/connection.json`) and asks Key to allow the add-in
+(`POST /v1/pair` with `addin: true`). The read-only token, limited to `office.citation.*`,
+`library.source.search`, `library.cite.items`, `library.cite.render` and `review.output.*`, is
+kept in `<Key user data>/addins/libreoffice-key-cite.json`, readable only by the user.
+
+## Files
+
+- `src/description.xml`, `src/META-INF/manifest.xml`, `src/Addons.xcu`: the extension and its menu.
+- `src/python/key_cite.py`: LibreOffice's half (the dialog, the reference mark).
+- `src/python/pythonpath/key_cite_core.py`: finding Key, pairing, search and the citation, with
+  plain Python; tested by `test/test_core.py`.
+- `build.mjs`: compiles the Python, checks the files and packs `dist/key-cite.oxt`, which Key
+  bundles (`addins/libreoffice-key-cite` in the app).
+
+```sh
+node integrations/libreoffice-key-cite/build.mjs
+python3 -I -m unittest discover -s integrations/libreoffice-key-cite/test
+```
+
+## Not yet checked in LibreOffice
+
+Nothing here has run inside LibreOffice: Key's rules for agents forbid launching it or installing
+into it. The reference-mark form is pinned by Key's Rust tests (`docx/tests/addin_fields.rs`), the
+logic by `test/`. The menu's script addresses (`vnd.sun.star.script:key-cite.oxt|python|…`) and
+the dialog are the first things to check by hand.

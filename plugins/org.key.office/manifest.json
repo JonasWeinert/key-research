@@ -22,11 +22,14 @@
       "office.slide.*",
       "office.style.apply",
       "office.citation.*",
+      "office.addin.*",
       "office.bibliography.*"
     ],
     "commands": [
       "docx.*",
-      "pptx.*"
+      "pptx.*",
+      "install-key-cite-word",
+      "install-key-cite-libreoffice"
     ],
     "crates": [
       "key-office"

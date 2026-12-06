@@ -249,6 +249,9 @@ pub const ALIASES: &[(&str, &str)] = &[
     ("citations.scan", "office.citation.scan"),
     ("citations.scanText", "office.citation.scanText"),
     ("citations.zoteroField", "office.citation.zoteroField"),
+    ("addins.status", "office.addin.status"),
+    ("addins.install", "office.addin.install"),
+    ("addins.setup", "office.addin.setup"),
 ];
 
 /// Aliases whose old parameters are rewritten for the new action: `ui.source.open` and

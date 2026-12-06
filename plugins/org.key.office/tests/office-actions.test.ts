@@ -40,7 +40,7 @@ describe("OfficeActions", () => {
   it("lists the host's actions and Key's beside them, in one shape", async () => {
     const { actions } = fake();
     const names = (await actions.list()).map((a) => a.name);
-    expect(names).toEqual(["document.info", "citations.refresh", "citations.cite", "citations.scan"]);
+    expect(names).toEqual(["document.info", "citations.refresh", "citations.cite", "citations.scan", "addins.status", "addins.install", "addins.setup"]);
     const cite = (await actions.list("pptx")).find((a) => a.name === "citations.cite")!;
     expect(cite.params).toMatchObject({ type: "object", required: ["doc", "workspaceId", "items"] });
   });

@@ -1,5 +1,7 @@
 // org.key.api in main: the local HTTP API and MCP server, activated by the kernel (app-plugins.ts).
+import { app } from "electron";
 import type { MainPlugin } from "../../../apps/key-office/apps/key/src/main/app-plugins";
+import { bundledAddin } from "../../../integrations/installer/external-addin";
 import { approvalDetails } from "./approval";
 import { LocalApiRuntime } from "./runtime";
 import { apiSettingsActions } from "./settings";
@@ -26,6 +28,8 @@ const plugin: MainPlugin = {
       directory: context.directory, catalogue: context.catalogue, workspaceExists: context.workspaceExists,
       officeOwner: context.officeDocumentOwner, officeInfo: context.officeDocumentInfo,
       version: context.appVersion, workspaces: () => context.workspaces(), ask: (workspaceId, prompt) => context.ask(workspaceId, prompt),
+      // Key Cite's Word task pane loads from the API, so its requests share the API's origin.
+      addinDirectory: (name) => bundledAddin(name, name, { packaged: app.isPackaged, resources: process.resourcesPath, appPath: app.getAppPath() }),
       confirm: async (client, spec, workspaceId, params) => {
         if (!await runtime?.credentials.current(client.id)) return false;
         return context.confirm(workspaceId, {

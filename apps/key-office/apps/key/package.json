@@ -160,6 +160,14 @@
         "to": "zotero/key-sync.xpi"
       },
       {
+        "from": "../../../../integrations/word-key-cite/dist",
+        "to": "addins/word-key-cite"
+      },
+      {
+        "from": "../../../../integrations/libreoffice-key-cite/dist",
+        "to": "addins/libreoffice-key-cite"
+      },
+      {
         "from": "../../../../vendor/craft-i18n/language-packs",
         "to": "language-packs"
       },

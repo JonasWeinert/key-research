@@ -10,7 +10,7 @@
 // one the person asked for in Key.
 import { execFile, execFileSync } from "node:child_process";
 import { copyFileSync, cpSync, existsSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 export type AddinState =
   /** The app (or its add-in folder) is not on this Mac. */
@@ -162,11 +162,24 @@ export async function openApp(app: ExternalApp, bundle: string | null): Promise<
 /** Quits a Mac app by bundle id through Apple Events, as its Quit menu item would. */
 export const quitByBundleId = (bundleId: string) => run("osascript", ["-e", `tell application id "${bundleId}" to quit`]);
 
-/** Where a bundled add-in is: in the packaged app's resources, else built in the checkout. */
-export function bundledFile(resourcesPath: string | undefined, packaged: string, checkout: string): string | null {
-  if (resourcesPath) {
-    const file = join(resourcesPath, packaged);
-    if (existsSync(file)) return file;
+/**
+ * A file of an add-in Key carries (`integrations/<name>`, built into its `dist/`): in the packaged
+ * app's resources (`addins/<name>/<file>`, from package.json's extraResources), else in the
+ * checkout, built on demand by the add-in's build.mjs.
+ */
+export function bundledAddin(name: string, file: string, where: { packaged: boolean; resources?: string; appPath: string }): string | null {
+  if (where.packaged) {
+    const packaged = join(where.resources ?? "", "addins", name, file);
+    return where.resources && existsSync(packaged) ? packaged : null;
   }
-  return existsSync(checkout) ? checkout : null;
+  const root = resolve(where.appPath, "../../../../integrations", name);
+  const built = join(root, "dist", file);
+  if (!existsSync(built) && existsSync(join(root, "build.mjs"))) {
+    try {
+      execFileSync(process.execPath, [join(root, "build.mjs")], { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" }, stdio: "ignore" });
+    } catch (e) {
+      console.warn(`Could not build ${name}:`, e);
+    }
+  }
+  return existsSync(built) ? built : null;
 }

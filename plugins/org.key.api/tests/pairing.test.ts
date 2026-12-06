@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import type { Server, createServer } from "node:http";
 import { EventEmitter } from "node:events";
 import { tmpdir } from "node:os";
@@ -8,6 +8,7 @@ import { ApiCredentials } from "../main/credentials";
 import { ApiHttpHandler } from "../main/http";
 import { ADDIN_ACTIONS, ApiPairing, addinGrant, pairingGrant, validatePairing, type PairingAnswer, type PairingPrompt } from "../main/pairing";
 import { LocalApiServer } from "../main/server";
+import { addinFile } from "../main/runtime";
 import { request, MemoryResponse } from "../main/http-testing";
 import { fixture } from "../main/testing";
 
@@ -112,6 +113,30 @@ describe("pairing a command-line client", () => {
     expect(() => validatePairing({ name: "x", code: "111-111", addin: "yes" })).toThrow();
     const off = new ApiPairing({ credentials: { issue: vi.fn() }, workspaces, ask: vi.fn(), enabled: async () => false, addinsEnabled: async () => false });
     await expect(off.pair({ name: "x", code: "111-111", addin: true }, new AbortController().signal)).rejects.toMatchObject({ status: 403, code: "plugin_disabled" });
+  });
+
+  it("serves a served add-in's files without a token, and nothing else", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "key-api-addin-")); dirs.push(dir);
+    await mkdir(join(dir, "word-key-cite"));
+    await writeFile(join(dir, "word-key-cite", "taskpane.html"), "<p>pane</p>");
+    await writeFile(join(dir, "secret.json"), "{}");
+    const at = (name: string) => join(dir, name);
+    expect(await addinFile(at, "word-key-cite", "taskpane.html")).toMatchObject({ type: "text/html; charset=utf-8" });
+    expect(await addinFile(at, "word-key-cite", "missing.js")).toBeUndefined();
+    expect(await addinFile(at, "word-key-cite", "taskpane.txt")).toBeUndefined();
+    expect(await addinFile(at, "other", "taskpane.html")).toBeUndefined();
+    const credentials = new ApiCredentials(join(dir, "clients.json"));
+    const handler = new ApiHttpHandler({ credentials, actions: fixture().api, addins: { file: (name, file) => addinFile(at, name, file) } });
+    const get = async (path: string, method = "GET") => {
+      const res = new MemoryResponse();
+      await handler.handle(request("", {}, path, method), res.response, 47616);
+      return res;
+    };
+    expect((await get("/addins/word-key-cite/taskpane.html")).statusCode).toBe(200);
+    expect((await get("/addins/word-key-cite/taskpane.html", "POST")).statusCode).toBe(405);
+    for (const bad of ["/addins/word-key-cite/../secret.json", "/addins/word-key-cite/..%2Fsecret.json", "/addins/word-key-cite/nope.js", "/addins/word-key-cite/taskpane.html?x=1"]) {
+      expect((await get(bad)).statusCode, bad).not.toBe(200);
+    }
   });
 
   it("reports and revokes the client's own session", async () => {

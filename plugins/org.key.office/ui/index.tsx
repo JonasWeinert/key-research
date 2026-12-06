@@ -5,6 +5,8 @@ import { lazyComponent } from "../../../apps/key-office/apps/key/src/renderer/la
 import { contributeView } from "../../../apps/key-office/apps/key/src/renderer/contributions/views";
 import type { ContentSpec } from "../../../apps/key-office/apps/key/src/renderer/WorkspaceContent";
 import { provideSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+import { contributeMenu, type PaletteContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/menus";
+import { bridge } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { documentEditors, onDocumentEditors } from "./editors";
 import { provideInsertTargets } from "../../../apps/key-office/apps/key/src/renderer/contributions/insert-targets";
 import { docxInsertTargets } from "./insert-targets";
@@ -47,6 +49,15 @@ export interface OfficeEditors {
 provideSeam<OfficeEditors>("org.key.office", "org.key.office.editors", { documentEditors, onDocumentEditors });
 // The open Word documents as places for outputs (`documents.insertTargets`).
 provideInsertTargets("org.key.office", "docx", docxInsertTargets, 0);
+
+// Key Cite, the add-in Key installs into Word and LibreOffice (main/addins.ts): the palette's
+// entries open Key's sheets, which explain it and install it (office.addin.setup).
+for (const [app, name, order] of [["word", "Word", 0], ["libreoffice", "LibreOffice", 1]] as const) {
+  contributeMenu<PaletteContext>("org.key.office", { menu: "palette", action: `install-key-cite-${app}`, title: `Install Key Cite in ${name}…`, icon: "puzzle", order }, {
+    keywords: "add-in addin plugin citations zotero word libreoffice writer cite",
+    run: () => bridge().officeAction("addins.setup", { app }),
+  });
+}
 
 /** `org.key.office.documents`: which files open in Key's document and presentation editors, and
  *  opening one where it is (a linked folder's document, org.key.files). */

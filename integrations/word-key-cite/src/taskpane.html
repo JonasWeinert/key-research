@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Key Cite</title>
+  <!-- Word's add-in runtime; Office requires it from Microsoft's own address. -->
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <script src="key-cite-core.js"></script>
+  <script src="taskpane.js" defer></script>
+  <link rel="stylesheet" href="taskpane.css">
+</head>
+<body>
+  <main>
+    <section id="pairing" hidden>
+      <h1>Connect to Key</h1>
+      <p>Key Cite searches your Key library and inserts citations that Zotero and Key both read.</p>
+      <button id="pair" type="button">Connect</button>
+      <p id="pair-code" class="note" hidden></p>
+    </section>
+    <section id="citing" hidden>
+      <form id="search-form">
+        <label for="search">Search your library</label>
+        <input id="search" type="search" autocomplete="off" placeholder="Author, title or year">
+      </form>
+      <ul id="results" role="listbox" aria-label="Works"></ul>
+      <label for="locator">Page</label>
+      <input id="locator" type="text" autocomplete="off" placeholder="Optional, e.g. 12">
+      <button id="insert" type="button" disabled>Insert citation</button>
+      <p class="note">The citation is saved as Zotero writes it.</p>
+      <button id="disconnect" type="button" class="quiet">Disconnect</button>
+    </section>
+    <p id="message" role="status" aria-live="polite"></p>
+  </main>
+</body>
+</html>

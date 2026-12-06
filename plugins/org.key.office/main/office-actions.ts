@@ -23,6 +23,8 @@ export interface ActionSpec {
 export interface ActionHosts {
   office(command: string, args: Record<string, unknown>): Promise<{ result: unknown; binary?: Uint8Array }>;
   library<T>(command: string, args: Record<string, unknown>, workspaceId: string): Promise<T>;
+  /** Key Cite for Word and LibreOffice (main/addins.ts). */
+  addins?: Pick<import("./addins").OfficeAddins, "status" | "install" | "setup">;
 }
 
 type Params = Record<string, unknown>;
@@ -36,6 +38,8 @@ const doc = { type: "integer", minimum: 1, description: "The open document" };
 const workspace = str("The library (workspace) whose works it cites and whose citation style it uses");
 const styleProps = { style: str("A citation style id (default: the library's, Settings › Citations)"), locale: str("A locale (default: the style's or the library's)") };
 const citeItem = { type: "object", properties: { id: str("The work's library id"), locator: str(""), label: str(""), prefix: str(""), suffix: str(""), suppressAuthor: { type: "boolean" }, authorOnly: { type: "boolean" }, narrative: { type: "boolean" } }, required: ["id"] };
+const addinApp = { type: "string", enum: ["word", "libreoffice"], description: "The app: word or libreoffice" };
+const addinResult = { type: "object", properties: { app: str(""), state: { type: "string", enum: ["no-app", "not-installed", "outdated", "pending", "installed", "disabled", "incompatible"] }, running: { type: "boolean" }, installedVersion: { type: ["string", "null"] }, bundledVersion: { type: ["string", "null"] }, localApi: { type: "object", properties: { enabled: { type: "boolean" }, port: { type: "integer" } } } }, required: ["app", "state"] };
 const bibliographyMode = { type: "string", enum: ["keep", "update", "ensure"], description: "keep: leave the bibliography; update (default): rewrite it when there is one; ensure: insert one when there is none" };
 
 /** The actions Key composes from the host's and its library's. */
@@ -87,6 +91,36 @@ const KEY_ACTIONS: (ActionSpec & { run(r: OfficeActions, p: Params): Promise<unk
     result: { type: "object", properties: { found: { type: "array", items: { type: "object" } }, references: { type: "array", items: { type: "object" } }, works: { type: "object", description: "The matched works by id: title, authors, year" } } },
     run: (r, p) => r.scan(p),
   },
+  {
+    name: "addins.status",
+    title: "Key Cite add-in status",
+    description: "Whether Key Cite, the add-in Key installs into Word or LibreOffice, is there: no-app, not-installed, outdated, pending (goes in when the app restarts), installed, disabled or incompatible; whether the app runs, the installed and bundled versions, and whether the local API it talks to is on.",
+    kinds: ["docx"],
+    mutates: false,
+    params: { type: "object", properties: { app: addinApp }, required: ["app"], additionalProperties: false },
+    result: addinResult,
+    run: async (r, p) => r.addins().status(p.app),
+  },
+  {
+    name: "addins.install",
+    title: "Install Key Cite",
+    description: "Installs (or updates) Key Cite in Word (its manifest in Word's add-in folder, pointing at the local API) or LibreOffice (LibreOffice's own unopkg, once LibreOffice has closed). Key Cite inserts citations as Zotero writes them, which Key builds (citations.zoteroField). The app picks it up when it next starts.",
+    kinds: ["docx"],
+    mutates: true,
+    params: { type: "object", properties: { app: addinApp }, required: ["app"], additionalProperties: false },
+    result: addinResult,
+    run: async (r, p) => r.addins().install(p.app),
+  },
+  {
+    name: "addins.setup",
+    title: "Set up Key Cite",
+    description: "Offers Key Cite for Word or LibreOffice in Key's sheets: what it does, Install or Update, then Restart the app (a normal quit, so it can ask to save) when it is open. Answers the status once the person is done.",
+    kinds: ["docx"],
+    mutates: true,
+    params: { type: "object", properties: { app: addinApp }, required: ["app"], additionalProperties: false },
+    result: addinResult,
+    run: (r, p) => r.addins().setup(p.app),
+  },
 ];
 
 export class OfficeActions {
@@ -108,6 +142,11 @@ export class OfficeActions {
     // `doc` beside the parameters too, as every request names its document.
     const { result } = await this.hosts.office("actions.run", { action: name, params, ...(typeof params.doc === "number" ? { doc: params.doc } : {}) });
     return result;
+  }
+
+  addins(): NonNullable<ActionHosts["addins"]> {
+    if (!this.hosts.addins) throw new Error("Key Cite cannot be installed from here");
+    return this.hosts.addins;
   }
 
   private render(workspaceId: string, request: Params): Promise<Rendered> {
