@@ -20100,6 +20100,22 @@ Downloaded from: https://huggingface.co/JonasWeinert/key-arctic-embed-xs-q (revi
   special_tokens_map.json  695 bytes  SHA-256 5d5b662e421ea9fac075174bb0688ee0d9431699900b90662acd44b2a350503a
 
 ------------------------------------------------------------------------
+Parakeet TDT 0.6B v3 (GGUF, Q8_0): CC-BY-4.0
+------------------------------------------------------------------------
+Transcribes speech in 25 European languages, finding the language itself.
+Original model: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+Downloaded from: https://huggingface.co/JonasWeinert/key-parakeet-tdt-0.6b-v3-gguf (revision main)
+  parakeet-tdt-0.6b-v3.q8_0.gguf  713975456 bytes  SHA-256 e3880d0aaaaf2c308ea2c35016b2b895c423eb3fda924c1b463d1c19b7f4d32e
+
+------------------------------------------------------------------------
+Nemotron 3.5 ASR Streaming 0.6B (GGUF, Q8_0): OpenMDW-1.1
+------------------------------------------------------------------------
+Transcribes speech in 40 languages, including Chinese, Japanese, Korean, Arabic and Hindi.
+Original model: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
+Downloaded from: https://huggingface.co/JonasWeinert/key-nemotron-3.5-asr-0.6b-gguf (revision main)
+  nemotron-3.5-asr-streaming-0.6b.q8_0.gguf  741548352 bytes  SHA-256 a5c435f294eea8f88ce68dd27b8c3bfea7f777cb2fbba04fcd30eaa555f429ae
+
+------------------------------------------------------------------------
 Apache License 2.0 (models above, and Apache-2.0 components without a text of their own)
 ------------------------------------------------------------------------
 Apache License
