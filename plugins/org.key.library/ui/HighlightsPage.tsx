@@ -68,7 +68,7 @@ async function loadAll(invoke: Invoke, workspaceId: string): Promise<Row[]> {
     const batch = await Promise.all(
       sources.slice(i, i + 8).map((source) =>
         (libraryAction("annotation.highlight.list", { workspaceId, hash: source.id }) as Promise<(Highlight & { createdAt?: string; updatedAt?: string })[]>)
-          .then((list) => list.filter((h) => h.text || h.comment).map((h): Row => ({ ...h, source, page: highlightPage(h), at: Date.parse(h.updatedAt ?? h.createdAt ?? "") || source.updatedAt })))
+          .then((list) => list.filter((h) => (h.text || h.comment) && (h as { kind?: string }).kind !== "bookmark").map((h): Row => ({ ...h, source, page: highlightPage(h), at: Date.parse(h.updatedAt ?? h.createdAt ?? "") || source.updatedAt })))
           .catch(() => []),
       ),
     );

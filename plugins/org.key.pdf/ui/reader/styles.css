@@ -3381,3 +3381,86 @@
 @media (prefers-reduced-motion: reduce) { .global-search-bar i { animation: none !important; } }
 
 .search-navigation-controls { max-width: calc(100vw - 32px); flex-wrap: wrap; justify-content: center; }
+
+/* Personal bookmarks (R6): "Bookmark this page", then each bookmark's page, name and remove. */
+.pdfjs-bookmarks {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+}
+.pdfjs-bookmarks-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--kx-radius-md, 8px);
+  color: var(--key-accent);
+  background: transparent;
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+}
+.pdfjs-bookmarks-add:hover:not(:disabled) {
+  background: var(--key-hover);
+}
+.pdfjs-bookmarks-add:disabled {
+  color: var(--key-text-secondary);
+  cursor: default;
+}
+.pdfjs-bookmark-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pdfjs-bookmark-list li {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 24px;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--kx-radius-md, 8px);
+}
+.pdfjs-bookmark-list li:hover {
+  background: var(--key-hover);
+}
+.pdfjs-bookmark-go,
+.pdfjs-bookmark-remove {
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--kx-radius-sm, 6px);
+  color: var(--key-text-secondary);
+  background: transparent;
+  cursor: pointer;
+}
+.pdfjs-bookmark-go small {
+  font-variant-numeric: tabular-nums;
+}
+.pdfjs-bookmark-go:hover,
+.pdfjs-bookmark-remove:hover {
+  color: var(--key-text);
+  background: var(--key-press);
+}
+.pdfjs-bookmark-list input {
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--kx-radius-sm, 6px);
+  color: var(--key-text);
+  background: transparent;
+  font: inherit;
+}
+.pdfjs-bookmark-list input::placeholder {
+  color: var(--key-text);
+}
+.pdfjs-bookmark-list input:focus {
+  outline: none;
+  border-color: var(--key-accent);
+  background: var(--kx-field-bg);
+}

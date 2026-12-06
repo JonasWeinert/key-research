@@ -15,6 +15,9 @@ import {
   registerManagedSource,
   searchReaderDocument,
   upsertAnnotationComment,
+  bookmarkPlace,
+  newBookmark,
+  splitAnnotations,
 } from '../../ui/reader/pdfjs/reader-model';
 
 function textPage(text: string): NativeTextPage {
@@ -314,4 +317,25 @@ it('maps Unicode search offsets back to PDF character indices', () => {
   const expanded = localMatches(new Map([[0, textPage('İx')]]), 'i');
   expect(expanded[0].start).toBe(0);
   expect(expanded[0].end).toBe(0);
+});
+
+describe('personal bookmarks', () => {
+  it('keeps bookmarks apart from the marks on the text, in page order, and names an unnamed one by its place', () => {
+    const range = { start: { page: 1, index: 0 }, end: { page: 1, index: 4 } };
+    const later = newBookmark('doc', 5, 0.4);
+    const earlier = newBookmark('doc', 2, 0.1, '  Methods  ');
+    const { marks, bookmarks } = splitAnnotations([
+      { id: 'h', documentId: 'doc', range, text: 'Some', color: 'blue', createdAt: '', updatedAt: '' },
+      { id: 'u', kind: 'underline', documentId: 'doc', range, text: 'Some', color: 'blue', createdAt: '', updatedAt: '' },
+      later,
+      { id: 'r', kind: 'region', anchor: { kind: 'region', page: 1, x: 0, y: 0, width: 1, height: 1 } },
+      earlier,
+    ]);
+    expect(marks.map(m => m.id)).toEqual(['h', 'u']);
+    expect(bookmarks.map(b => b.id)).toEqual([earlier.id, later.id]);
+    expect(earlier).toMatchObject({ kind: 'bookmark', title: 'Methods', anchor: { kind: 'region', page: 2, y: 0.1, height: 0 } });
+    const toc = [{ title: 'Introduction', page: 0 }, { title: 'Results', page: 4, destinationY: 0.2 }, { title: 'Discussion', page: 5, destinationY: 0.8 }];
+    expect(bookmarkPlace(later, toc)).toBe('Page 6 · Results');
+    expect(bookmarkPlace(later)).toBe('Page 6');
+  });
 });

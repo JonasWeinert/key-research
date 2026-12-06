@@ -37,6 +37,7 @@ const names = {
   retry: 'retry',
   inbox: 'inbox',
   checklist: 'checklist',
+  bookmark: 'bookmark',
 } as const satisfies Record<string, GlyphName>;
 
 export type IconName = keyof typeof names;

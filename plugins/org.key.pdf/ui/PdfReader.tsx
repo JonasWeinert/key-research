@@ -389,6 +389,7 @@ export default function PdfReader() {
   const showPanelRef = useRef(showPanel);
   showPanelRef.current = showPanel;
   const referencesShown = docks ? panelTab === "references" : chrome?.activePanel === "references";
+  const pageBookmarked = !!chrome?.bookmarks?.some((b) => b.page === page - 1);
   useEffect(() => {
     if (!document) return;
     bridge().setStatusItems?.([
@@ -494,6 +495,8 @@ export default function PdfReader() {
     { id: "pdf.previous-match", title: "Previous match", category: "PDF", keys: { mac: ["Mod+Shift+g"], windows: ["Mod+Shift+g"], linux: ["Mod+Shift+g"] }, allowInInput: true, run: () => reading ? readingRef.current?.step(-1) : reader.current?.previousSearchResult() },
     { id: "pdf.details", title: "Details & notes", category: "PDF", run: () => showPanel("details") },
     { id: "pdf.references", title: "References", category: "PDF", run: () => showPanel("references") },
+    { id: "pdf.bookmark", title: "Bookmark page", category: "PDF", enabled: () => inLibrary && !reading, run: () => reader.current?.toggleBookmark() },
+    { id: "pdf.bookmarks", title: "Bookmarks", category: "PDF", enabled: () => inLibrary && !reading, run: () => reader.current?.togglePanel("bookmarks") },
   ].map(spec => ({ ...spec, ownsDefaultKeys: true }));
   useCommands(pdfCommands);
   // Hover texts show each command's shortcut as the person has it, in the formatter's order.
@@ -610,6 +613,18 @@ export default function PdfReader() {
                 <Icon name="references" />
                 {chrome?.referenceCount ? <span className="key-pdf-count">{chrome.referenceCount}</span> : null}
               </button>
+              {inLibrary && !reading && (
+                <button
+                  className="key-pdf-tool"
+                  data-command-id="pdf.bookmarks"
+                  aria-label="Bookmarks"
+                  aria-pressed={chrome?.activePanel === "bookmarks"}
+                  title={pageBookmarked ? `Bookmarks (page ${page} is bookmarked)` : "Bookmarks"}
+                  onClick={() => reader.current?.togglePanel("bookmarks")}
+                >
+                  <Icon name="bookmark" filled={pageBookmarked} />
+                </button>
+              )}
               {docks && (
                 <button
                   className="key-pdf-tool"

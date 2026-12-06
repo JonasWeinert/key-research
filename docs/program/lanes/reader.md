@@ -14,7 +14,7 @@ Queue from `docs/program/roadmap-2026-12.md` §2.7, in order.
 - [x] R13 Dictionary lookup from a selection (macOS; its Annotate menu place comes with app S9)
 - [x] R4 Your own highlight colours (palette swatches in the PDF reader, reading mode, web reader and highlight card; editor in Settings › General › Highlight colours and the swatch menu's "Colours…"; shortcuts in the PDF reader; recolour bar in Highlights. Old per-Mac colour names move into palette meanings once)
 - [x] R5 Strikethrough and underline (a Highlight/Underline/Strikethrough toggle before the swatches in the PDF reader, reading mode and web reader, and on an open mark's card; the kind picked last is what the swatches make next. New app icon `underline`, the editor's drawing)
-- [ ] R6 Personal bookmarks
+- [x] R6 Personal bookmarks (a Bookmarks button in the PDF toolbar, filled when the page in view is bookmarked; a Bookmarks panel in the reader's own panels, beside Outline and Comments, rather than the shell's docked ReaderPanel, which is another view; commands `pdf.bookmark`, `pdf.bookmarks`, their Annotate menu place comes with app S9. Bookmarks are left out of Highlights and the inspector)
 - [ ] R7 Resize a highlight
 - [ ] R12 Editable outline
 - [ ] R14 Ink pen and area annotations

@@ -34,6 +34,7 @@ import { Icon } from '../ui/Icon';
 import { MarkdownEditor, MarkdownContent } from '../ui/MarkdownEditor';
 import { AnnotationText, HighlightInfo, type HighlightUsage } from './HighlightInfo';
 import { EmptyState, IconButton, PanelShell } from '../ui/primitives';
+import { Glyph } from '../ui/Glyph';
 import { useReaderOverlay } from './reader-dismiss';
 import { PaletteEditor } from '../ui/PaletteEditor';
 import { colorRgb, paletteEntry, paletteLabel, shortcutEntry, usePalette } from '../../../../org.key.annotations/ui/palette';
@@ -47,12 +48,16 @@ import {
   loadCanonicalAnnotations,
   openNativeCompanion,
   releaseNativeCompanionText,
+  bookmarkPlace,
+  newBookmark,
   saveCanonicalAnnotations,
+  splitAnnotations,
   searchReaderDocument,
   upsertAnnotationComment,
   watchNativeCompanion,
   type HighlightColor,
   type ReaderAnnotation,
+  type ReaderBookmark,
   type ReaderSearchMatch,
   type SelectionSnapshot,
   type TextRange,
@@ -1707,7 +1712,7 @@ interface CommentDraft {
   comment: string;
 }
 
-type ReaderPanel = 'search' | 'outline' | 'references' | 'comments' | 'palette';
+type ReaderPanel = 'search' | 'outline' | 'references' | 'comments' | 'palette' | 'bookmarks';
 interface HoveredLink {
   link: NativeLink & { synthetic?: boolean };
   rect: DOMRect;
@@ -2027,6 +2032,8 @@ export interface PdfReaderChromeState {
   activeCommentId: string | null;
   outlineCount: number;
   referenceCount: number;
+  /** Personal bookmarks (none where the reader has no library, as in a review). */
+  bookmarks: Array<{ id: string; page: number; title?: string }>;
 }
 
 export interface PdfReaderHandle {
@@ -2051,6 +2058,8 @@ export interface PdfReaderHandle {
   showMark(id: string): boolean;
   closeSearch(): void;
   togglePanel(panel: PdfReaderPanel): void;
+  /** Bookmarks the place in view, or takes off the bookmark on the page in view. */
+  toggleBookmark(): void;
   closePanel(): void;
   /** Scrolls `page` into view with `top` (a fraction down it) at the top. */
   goTo(page: number, top?: number): void;
@@ -2131,6 +2140,7 @@ function PdfJsBenchmarkApp({
   const deletedAnnotationsRef = useRef(new Set<string>());
   const [selection, setSelection] = useState<SelectionSnapshot | null>(null);
   const [activeAnnotation, setActiveAnnotation] = useState<ReaderAnnotation | null>(null);
+  const [bookmarks, setBookmarks] = useState<ReaderBookmark[]>([]);
   // A highlight that was clicked shows its info card; one just made keeps the small toolbar.
   const [annotationInfo, setAnnotationInfo] = useState(false);
   const [contextRect, setContextRect] = useState<DOMRect | null>(null);
@@ -2438,10 +2448,12 @@ function PdfJsBenchmarkApp({
       );
       const restored = annotationStoreRef.current ? await annotationStoreRef.current.load().catch(() => loadCanonicalAnnotations(companion.id)) : await loadCanonicalAnnotations(companion.id);
       if (generation !== loadGenerationRef.current) return;
-      setAnnotations(restored);
-      annotationSnapshotRef.current = restored;
+      const { marks: restoredMarks, bookmarks: restoredBookmarks } = splitAnnotations(restored);
+      setAnnotations(restoredMarks);
+      annotationSnapshotRef.current = restoredMarks;
       deletedAnnotationsRef.current.clear();
-      overlay.setAnnotations(restored);
+      overlay.setAnnotations(restoredMarks);
+      setBookmarks(annotationStoreRef.current ? [] : restoredBookmarks);
       overlay.onSelection(snapshot => {
         setSelection(snapshot);
         setContextRect(snapshot?.viewportRect ?? null);
@@ -2808,6 +2820,42 @@ function PdfJsBenchmarkApp({
     },
     [activeAnnotation, annotations, markKind, selection, updateAnnotations],
   );
+
+  // Personal bookmarks (R6): saved on their own, beside the marks, as `kind: bookmark` annotations.
+  const bookmarksRef = useRef(bookmarks);
+  bookmarksRef.current = bookmarks;
+  const saveBookmarks = useCallback((next: ReaderBookmark[], changed: ReaderBookmark[], deleted: string[] = []) => {
+    const documentId = documentIdRef.current;
+    if (!documentId) return;
+    setBookmarks(splitAnnotations(next).bookmarks);
+    void saveCanonicalAnnotations(documentId, changed as unknown as ReaderAnnotation[], deleted).catch(error => setStatus(`Bookmark not saved: ${String(error)}`));
+  }, []);
+  const toggleBookmark = useCallback(() => {
+    const documentId = documentIdRef.current;
+    const state = controllerRef.current?.currentViewState();
+    if (!documentId || !state || annotationStoreRef.current) return;
+    const current = bookmarksRef.current;
+    const here = current.find(b => b.anchor.page === state.pageIndex);
+    if (here) {
+      saveBookmarks(current.filter(b => b.id !== here.id), [], [here.id]);
+      setStatus(`Bookmark on page ${state.pageIndex + 1} removed`);
+      return;
+    }
+    const made = newBookmark(documentId, state.pageIndex, state.pageOffsetFraction);
+    saveBookmarks([...current, made], [made]);
+    setStatus(`Page ${state.pageIndex + 1} bookmarked`);
+  }, [saveBookmarks]);
+  const renameBookmark = useCallback((id: string, title: string) => {
+    const current = bookmarksRef.current;
+    const found = current.find(b => b.id === id);
+    if (!found || (found.title ?? '') === title.trim()) return;
+    const { title: _old, ...rest } = found;
+    const renamed: ReaderBookmark = { ...rest, ...(title.trim() ? { title: title.trim() } : {}), updatedAt: new Date().toISOString() };
+    saveBookmarks(current.map(b => (b.id === id ? renamed : b)), [renamed]);
+  }, [saveBookmarks]);
+  const removeBookmark = useCallback((id: string) => {
+    saveBookmarks(bookmarksRef.current.filter(b => b.id !== id), [], [id]);
+  }, [saveBookmarks]);
 
   // The toolbar's highlight/underline/strikethrough: an open mark's own kind (changed in
   // place), else the kind the swatches make next.
@@ -3502,6 +3550,7 @@ function PdfJsBenchmarkApp({
       },
       togglePanel: panel =>
         setActivePanel(current => (current === panel ? null : panel)),
+      toggleBookmark,
       closePanel: () => setActivePanel(null),
       goTo: (page, top = 0) =>
         controllerRef.current?.scrollToBounds(page, { left: 0, right: 0, top, bottom: top }),
@@ -3576,9 +3625,11 @@ function PdfJsBenchmarkApp({
       activeCommentId: activeAnnotation?.comment ? activeAnnotation.id : null,
       outlineCount: analysis?.document.toc.length ?? 0,
       referenceCount: libraryReferences?.length || analysis?.references.length || 0,
+      bookmarks: bookmarks.map(b => ({ id: b.id, page: b.anchor.page, ...(b.title ? { title: b.title } : {}) })),
     });
   }, [
     activePanel,
+    bookmarks,
     activeAnnotation,
     activeSearchIndex,
     analysis,
@@ -4069,6 +4120,46 @@ function PdfJsBenchmarkApp({
       {activePanel === 'palette' && (
         <PanelShell title="Highlight colours" detail="This workspace's colours" icon="highlight" onClose={() => setActivePanel(null)} className="pdfjs-reader-panel">
           <PaletteEditor workspaceId={workspaceId} compact />
+        </PanelShell>
+      )}
+      {activePanel === 'bookmarks' && (
+        <PanelShell
+          title="Bookmarks"
+          detail={`${bookmarks.length} ${bookmarks.length === 1 ? 'bookmark' : 'bookmarks'}`}
+          icon="bookmark"
+          onClose={() => setActivePanel(null)}
+          className="pdfjs-reader-panel"
+        >
+          <div className="pdfjs-bookmarks">
+            <button type="button" className="pdfjs-bookmarks-add" disabled={!ready || !!annotationStore} onClick={toggleBookmark}>
+              <Glyph name="bookmark" size={13} />
+              <span>{bookmarks.some(b => b.anchor.page === (controllerRef.current?.currentViewState().pageIndex ?? -1)) ? 'Remove the bookmark on this page' : 'Bookmark this page'}</span>
+            </button>
+            {bookmarks.length ? (
+              <ul className="pdfjs-bookmark-list" aria-label="Bookmarks">
+                {bookmarks.map(bookmark => (
+                  <li key={bookmark.id}>
+                    <button type="button" className="pdfjs-bookmark-go" title={`Go to page ${bookmark.anchor.page + 1}`} onClick={() => controllerRef.current?.scrollToBounds(bookmark.anchor.page, { left: 0, right: 0, top: bookmark.anchor.y, bottom: bookmark.anchor.y })}>
+                      <small>{bookmark.anchor.page + 1}</small>
+                    </button>
+                    <input
+                      key={bookmark.title ?? ''}
+                      aria-label={`Name of the bookmark on page ${bookmark.anchor.page + 1}`}
+                      placeholder={bookmarkPlace(bookmark, analysis?.document.toc)}
+                      defaultValue={bookmark.title ?? ''}
+                      onBlur={event => renameBookmark(bookmark.id, event.target.value)}
+                      onKeyDown={event => event.key === 'Enter' && event.currentTarget.blur()}
+                    />
+                    <button type="button" className="pdfjs-bookmark-remove" aria-label={`Remove the bookmark on page ${bookmark.anchor.page + 1}`} title="Remove" onClick={() => removeBookmark(bookmark.id)}>
+                      <Glyph name="close" size={11} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyState icon="bookmark" title="No bookmarks yet" detail="Bookmark a page to come back to it. Bookmarks are yours: they are not part of the PDF." />
+            )}
+          </div>
         </PanelShell>
       )}
       {activePanel === 'outline' && (
