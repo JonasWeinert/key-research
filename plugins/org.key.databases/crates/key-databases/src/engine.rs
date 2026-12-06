@@ -1206,10 +1206,10 @@ impl Lifecycle {
             self.0.changed.notify_all();
         }
         drop(lifecycle);
-        crate::events::database_changed(id, result.revision);
+        crate::events::database_changed(id, result.revision, Some(key_store::databases::change_summary(ops, &result)));
         for (other, revision) in &result.also_changed {
             self.invalidate(other)?;
-            crate::events::database_changed(other, *revision);
+            crate::events::database_changed(other, *revision, None);
         }
         if result.needs_link_repair {
             let mut cache = self
@@ -1249,7 +1249,7 @@ impl Lifecycle {
         let result = store.database_add_matching(id, kind, filters, keep_adding)?;
         self.invalidate(id)?;
         drop(lifecycle);
-        crate::events::database_changed(id, result.revision);
+        crate::events::database_changed(id, result.revision, Some(added(&result.added)));
         Ok(result)
     }
 
@@ -1329,7 +1329,7 @@ impl Lifecycle {
             if let Some(result) = result {
                 self.invalidate(&id)?;
                 drop(lifecycle);
-                crate::events::database_changed(&id, result.revision);
+                crate::events::database_changed(&id, result.revision, Some(added(&result.added)));
                 changed.push(id);
             }
         }
@@ -4143,4 +4143,9 @@ mod tests {
         library.set_removed(&document.hash, false).unwrap();
         assert!(library.records_by_id(&[record_id]).unwrap().len() == 1);
     }
+}
+
+/// `database.changed`'s rows for rows added by matching or auto-add.
+fn added(rows: &[String]) -> serde_json::Value {
+    serde_json::json!({ "rowIds": rows, "createdRowIds": rows, "deletedRowIds": [], "columns": [] })
 }

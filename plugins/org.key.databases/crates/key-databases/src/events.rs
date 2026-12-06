@@ -24,9 +24,15 @@ pub fn generation() -> u64 {
     }
 }
 
-pub fn database_changed(database_id: &str, revision: i64) {
+/// A database committed a change; `change` names its rows and columns when known
+/// (`key_store::databases::change_summary`), for `database.changed`.
+pub fn database_changed(database_id: &str, revision: i64, change: Option<Json>) {
     if let Some(seam) = SEAM.get() {
-        let _ = seam("databaseChanged", &json!({ "databaseId": database_id, "revision": revision }));
+        let mut payload = json!({ "databaseId": database_id, "revision": revision });
+        if let Some(Json::Object(change)) = change {
+            payload.as_object_mut().map(|p| p.extend(change));
+        }
+        let _ = seam("databaseChanged", &payload);
     }
 }
 

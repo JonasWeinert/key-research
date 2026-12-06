@@ -1,0 +1,763 @@
+{
+  "manifestVersion": 1,
+  "id": "org.key.automations",
+  "name": "Automations",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.key",
+    "name": "Key"
+  },
+  "description": "Your own automations: when something happens in the library or a database, or at times you choose, Key runs the actions you set.",
+  "license": "LicenseRef-Key",
+  "layer": "app",
+  "keyApi": "^0.1",
+  "runtime": {
+    "kind": "rust",
+    "crate": "key-automations"
+  },
+  "contributes": {
+    "actions": [
+      {
+        "name": "automations.list",
+        "title": "List automations",
+        "description": "Every automation in the workspace, enabled or not: its trigger, conditions and steps, when a timed one runs next, how often it ran and its last error.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "trigger": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "event",
+                      "row",
+                      "schedule",
+                      "cron"
+                    ]
+                  },
+                  "event": {
+                    "type": "string"
+                  },
+                  "kinds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "fields": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "database": {
+                    "type": "string"
+                  },
+                  "on": {
+                    "type": "array",
+                    "items": {
+                      "enum": [
+                        "created",
+                        "updated",
+                        "deleted"
+                      ]
+                    }
+                  },
+                  "columns": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "everyMinutes": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "cron": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              "conditions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "field": {
+                      "type": "string"
+                    },
+                    "op": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "value": {
+                      "type": "string"
+                    },
+                    "key": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "negate": {
+                      "type": "boolean"
+                    },
+                    "any": {
+                      "type": "array"
+                    },
+                    "valueType": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "value"
+                  ]
+                }
+              },
+              "steps": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 20,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "type": "string"
+                    },
+                    "params": {}
+                  },
+                  "required": [
+                    "action"
+                  ]
+                }
+              },
+              "nextAt": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "lastRunAt": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "runs": {
+                "type": "integer"
+              },
+              "lastError": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "trigger",
+              "steps"
+            ]
+          }
+        }
+      },
+      {
+        "name": "automations.save",
+        "title": "Save an automation",
+        "description": "Add an automation (no id) or replace one. trigger.kind is event (a fact such as item.created, item.updated, tag.changed or a family like item.*, optionally only for item kinds or changed fields), row (a database's rows created, updated or deleted, optionally only when some columns changed), schedule (every everyMinutes) or cron (minute hour day month weekday, on the wall clock; offsetMinutes is the clock's offset from UTC). conditions are library filters the event's item must match. Each step is a catalogue action with parameters; a string \"{{path}}\" takes the value at path in the run (event.*, item.*, row.id, automation.id, now) and {{path}} inside text takes its text. Each step runs through the kernel as the Automations plugin. An automation runs at most 20 times a minute. Undoable.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "automation": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "trigger": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "event",
+                        "row",
+                        "schedule",
+                        "cron"
+                      ]
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "kinds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "database": {
+                      "type": "string"
+                    },
+                    "on": {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "created",
+                          "updated",
+                          "deleted"
+                        ]
+                      }
+                    },
+                    "columns": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "everyMinutes": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "cron": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                "conditions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "field": {
+                        "type": "string"
+                      },
+                      "op": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "value": {
+                        "type": "string"
+                      },
+                      "key": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "negate": {
+                        "type": "boolean"
+                      },
+                      "any": {
+                        "type": "array"
+                      },
+                      "valueType": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "field",
+                      "value"
+                    ]
+                  }
+                },
+                "steps": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 20,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string"
+                      },
+                      "params": {}
+                    },
+                    "required": [
+                      "action"
+                    ]
+                  }
+                },
+                "nextAt": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "lastRunAt": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "runs": {
+                  "type": "integer"
+                },
+                "lastError": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "trigger",
+                "steps"
+              ]
+            },
+            "offsetMinutes": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId",
+            "automation"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "trigger": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "event",
+                    "row",
+                    "schedule",
+                    "cron"
+                  ]
+                },
+                "event": {
+                  "type": "string"
+                },
+                "kinds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "fields": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "database": {
+                  "type": "string"
+                },
+                "on": {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "created",
+                      "updated",
+                      "deleted"
+                    ]
+                  }
+                },
+                "columns": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "everyMinutes": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "cron": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            "conditions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "field": {
+                    "type": "string"
+                  },
+                  "op": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "value": {
+                    "type": "string"
+                  },
+                  "key": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "negate": {
+                    "type": "boolean"
+                  },
+                  "any": {
+                    "type": "array"
+                  },
+                  "valueType": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "field",
+                  "value"
+                ]
+              }
+            },
+            "steps": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 20,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string"
+                  },
+                  "params": {}
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            },
+            "nextAt": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "lastRunAt": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "runs": {
+              "type": "integer"
+            },
+            "lastError": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "name",
+            "trigger",
+            "steps"
+          ]
+        }
+      },
+      {
+        "name": "automations.delete",
+        "title": "Delete an automation",
+        "description": "Delete an automation. Undoable.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "deleted": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "deleted"
+          ]
+        }
+      },
+      {
+        "name": "automations.run",
+        "title": "Run an automation now",
+        "description": "Run an automation's steps now, with an optional context for its templates (such as {\"event\": {\"itemId\": \"…\"}}). Each step runs through the kernel as the Automations plugin; answers each step's outcome.",
+        "mutates": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "context": {
+              "type": [
+                "object",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "results": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            }
+          },
+          "required": [
+            "results"
+          ]
+        }
+      },
+      {
+        "name": "automations.tick",
+        "title": "Run due automations",
+        "description": "Run the schedule and cron automations that are due (the plugin's job, every minute).",
+        "mutates": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "results": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            }
+          },
+          "required": [
+            "results"
+          ]
+        }
+      }
+    ]
+  },
+  "data": {
+    "version": 1,
+    "collections": [
+      {
+        "name": "automations",
+        "scope": "plugin",
+        "schema": {
+          "type": "object",
+          "required": [
+            "name",
+            "trigger",
+            "steps"
+          ]
+        }
+      }
+    ]
+  },
+  "scheduling": {
+    "jobs": [
+      {
+        "id": "tick",
+        "action": "automations.tick",
+        "everySecs": 60,
+        "class": "background"
+      }
+    ],
+    "commands": [
+      {
+        "command": "automations_list",
+        "class": "interactive"
+      },
+      {
+        "command": "automations_save",
+        "class": "interactive"
+      },
+      {
+        "command": "automations_delete",
+        "class": "interactive"
+      },
+      {
+        "command": "automations_event",
+        "class": "interactive"
+      },
+      {
+        "command": "automations_due",
+        "class": "interactive"
+      },
+      {
+        "command": "automations_run",
+        "class": "interactive"
+      },
+      {
+        "command": "automations_record",
+        "class": "interactive"
+      }
+    ]
+  },
+  "permissions": [
+    {
+      "permission": {
+        "kind": "actions",
+        "patterns": [
+          "*"
+        ]
+      },
+      "reason": "Runs the actions you put in your automations, and only those."
+    },
+    {
+      "permission": {
+        "kind": "itemsWrite",
+        "kinds": [
+          "*"
+        ]
+      },
+      "reason": "Your automations' actions may change sources, notes and database rows."
+    },
+    {
+      "permission": {
+        "kind": "background"
+      },
+      "reason": "Runs your scheduled automations while Key is open."
+    }
+  ],
+  "owns": {
+    "actions": [
+      "automations.*"
+    ],
+    "crates": [
+      "key-automations"
+    ]
+  }
+}

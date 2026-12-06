@@ -195,6 +195,74 @@ pub struct DatabaseApplyResult {
     #[serde(skip)]
     pub also_changed: Vec<(String, i64)>,
 }
+/// What a change did to rows, for `database.changed` (automations' row triggers): the rows it
+/// touched, those it created and deleted, and the columns whose cells it wrote (`$body`,
+/// `$subject` and `$position` for a row's body, item and place).
+pub fn change_summary(ops: &[DatabaseOp], result: &DatabaseApplyResult) -> Json {
+    let mut rows: Vec<String> = Vec::new();
+    let mut created: Vec<String> = Vec::new();
+    let mut columns: Vec<String> = Vec::new();
+    let mut add = |list: &mut Vec<String>, id: &str| {
+        if !list.iter().any(|x| x == id) {
+            list.push(id.to_string());
+        }
+    };
+    let mut named: Vec<String> = Vec::new();
+    for op in ops {
+        match op {
+            DatabaseOp::SetCell { row_id, column_id, .. } | DatabaseOp::SetPersonCell { row_id, column_id, .. } => {
+                add(&mut rows, row_id);
+                add(&mut named, row_id);
+                add(&mut columns, column_id);
+            }
+            DatabaseOp::AddRow { row_id, cells, body, .. } => {
+                if let Some(id) = row_id {
+                    add(&mut rows, id);
+                    add(&mut created, id);
+                    add(&mut named, id);
+                }
+                for column in cells.keys() {
+                    add(&mut columns, column);
+                }
+                if !body.is_empty() {
+                    add(&mut columns, "$body");
+                }
+            }
+            DatabaseOp::DeleteRow { row_id } => {
+                add(&mut rows, row_id);
+                add(&mut named, row_id);
+            }
+            DatabaseOp::SetSubject { row_id, .. } => {
+                add(&mut rows, row_id);
+                add(&mut named, row_id);
+                add(&mut columns, "$subject");
+            }
+            DatabaseOp::SetBody { row_id, .. } => {
+                add(&mut rows, row_id);
+                add(&mut named, row_id);
+                add(&mut columns, "$body");
+            }
+            DatabaseOp::MoveRow { row_id, .. } | DatabaseOp::SetParent { row_id, .. } | DatabaseOp::Indent { row_id } | DatabaseOp::Outdent { row_id } => {
+                add(&mut rows, row_id);
+                add(&mut named, row_id);
+                add(&mut columns, "$position");
+            }
+            _ => {}
+        }
+    }
+    // Rows added without an id of their own: the returned rows no op named.
+    for row in &result.rows {
+        if !named.contains(&row.id) {
+            add(&mut rows, &row.id);
+            add(&mut created, &row.id);
+        }
+    }
+    for id in &result.deleted_row_ids {
+        add(&mut rows, id);
+    }
+    serde_json::json!({ "rowIds": rows, "createdRowIds": created, "deletedRowIds": result.deleted_row_ids, "columns": columns })
+}
+
 fn audited(column: &Column) -> bool {
     column.config.get("audit").and_then(Json::as_bool) == Some(true)
 }

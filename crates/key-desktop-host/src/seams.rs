@@ -182,7 +182,14 @@ pub fn library_events() -> Service {
         "generation" => Ok(json!(crate::events::generation())),
         // A database committed a change: open views of it refresh (`database-changed`).
         "databaseChanged" => {
-            crate::events::database_changed(text(_args, "databaseId")?, _args["revision"].as_i64().unwrap_or(0));
+            text(_args, "databaseId")?;
+            let mut payload = json!({"databaseId": _args["databaseId"], "revision": _args["revision"].as_i64().unwrap_or(0)});
+            for key in ["rowIds", "createdRowIds", "deletedRowIds", "columns"] {
+                if _args[key].is_array() {
+                    payload[key] = _args[key].clone();
+                }
+            }
+            crate::events::database_changed_with(payload);
             Ok(Json::Null)
         }
         // A package's own event for main (a finished background run): the kernel journals
