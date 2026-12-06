@@ -486,6 +486,7 @@ export default function PdfReader() {
     { id: "pdf.zoom-out", title: "Zoom out", category: "PDF", keys: { mac: ["Mod+-"], windows: ["Mod+-"], linux: ["Mod+-"] }, run: () => reader.current?.zoomOut() },
     { id: "pdf.actual-size", title: "Actual size", category: "PDF", keys: { mac: ["Mod+0"], windows: ["Mod+0"], linux: ["Mod+0"] }, run: () => reader.current?.actualSize() },
     { id: "pdf.fit", title: "Fit width", category: "PDF", run: () => reader.current?.fitWidth() },
+    { id: "pdf.fit-page", title: "Fit page", category: "PDF", run: () => reader.current?.fitPage() },
     { id: "pdf.next-match", title: "Next match", category: "PDF", keys: { mac: ["Mod+g"], windows: ["Mod+g"], linux: ["Mod+g"] }, allowInInput: true, run: () => reading ? readingRef.current?.step(1) : reader.current?.nextSearchResult() },
     { id: "pdf.previous-match", title: "Previous match", category: "PDF", keys: { mac: ["Mod+Shift+g"], windows: ["Mod+Shift+g"], linux: ["Mod+Shift+g"] }, allowInInput: true, run: () => reading ? readingRef.current?.step(-1) : reader.current?.previousSearchResult() },
     { id: "pdf.details", title: "Details & notes", category: "PDF", run: () => showPanel("details") },
@@ -739,6 +740,7 @@ export default function PdfReader() {
           onViewStateChange={viewChanged}
           onChromeStateChange={setChrome}
           renderRail={renderRail}
+          initialFit={readerSettings.fit}
           hoverCards={readerSettings.citationHover}
           linkMarks={readerSettings.linkHighlights}
           onRequestControlMode={(mode) => {

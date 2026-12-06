@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readerHorizontalGeometry, readerPageWindow } from '../../ui/reader/pdfjs/reader-layout';
+import { readerHorizontalGeometry, readerPageWindow, fitPageZoom } from '../../ui/reader/pdfjs/reader-layout';
 
 describe('floating reader panel geometry', () => {
   it('adds reachable scroll range without moving or shrinking the page', () => {
@@ -32,5 +32,16 @@ describe('large-document viewport selection', () => {
       expect(pages.slice(start, end)).toEqual(pages.filter(p => p.top + p.height >= y && p.top <= y + 800));
     }
     expect(readerPageWindow([], 0, 100)).toEqual([0, 0]);
+  });
+});
+
+describe('fit page', () => {
+  it('zooms a portrait page so all of it fits under the toolbar', () => {
+    // 1048 px wide view fits a 500-wide page at 2×; 840 px of height fits a 700-high page at 1.2×.
+    expect(fitPageZoom(1048, 932, 500, 700, 24, 44)).toBeCloseTo(0.6);
+  });
+  it('stays within the reader zoom limits', () => {
+    expect(fitPageZoom(4000, 200, 500, 700, 24, 0)).toBe(0.2);
+    expect(fitPageZoom(300, 9000, 500, 100, 24, 0)).toBe(5);
   });
 });

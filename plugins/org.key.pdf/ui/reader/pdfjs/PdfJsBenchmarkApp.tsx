@@ -59,7 +59,7 @@ import {
 import { PdfJsTextOverlayManager } from './text-overlays';
 import { RenderScheduler, renderUntilAborted } from './render-scheduler';
 import { reportUserBusy } from '../../../../../apps/key-office/apps/key/src/renderer/user-busy';
-import { readerHorizontalGeometry, readerPageWindow } from './reader-layout';
+import { fitPageZoom, readerHorizontalGeometry, readerPageWindow } from './reader-layout';
 import {
   preprocessedScholarlyEntries,
   type ScholarlyEntry,
@@ -308,6 +308,8 @@ export class PdfJsTileController {
   private revision = 0;
   private zoom = 1;
   private fitScale = 1;
+  /** "Fit page": the zoom follows the view's size until the person zooms. */
+  private fittingPage = false;
   private residentBytes = 0;
   private peakResidentBytes = 0;
   private peakResidentTiles = 0;
@@ -593,6 +595,23 @@ export class PdfJsTileController {
     this.setZoom(1);
   }
 
+  /** Zooms so a whole page fits the view's height, and keeps it so as the view resizes. */
+  fitPage() {
+    this.setZoom(this.pageFitZoom());
+    this.fittingPage = true;
+  }
+
+  private pageFitZoom() {
+    return fitPageZoom(
+      this.scroll.clientWidth,
+      this.scroll.clientHeight,
+      Math.max(1, ...this.pages.map(page => page.baseWidth)),
+      Math.max(1, ...this.pages.map(page => page.baseHeight)),
+      PAGE_PADDING_CSS_PX,
+      this.topInset,
+    );
+  }
+
   actualSize() {
     this.setZoom(1 / Math.max(0.05, this.fitScale));
   }
@@ -657,10 +676,16 @@ export class PdfJsTileController {
   /** After a new layout: a reader at the very top stays there (the place it keeps is 32%
    *  down the view, which a new width would otherwise move down the first page). */
   private restoreAfterLayout(state: PdfJsViewState) {
+    // "Fit page" keeps the zoom the new layout gave it.
+    const fitting = this.fittingPage;
+    if (fitting) state = { ...state, zoom: this.zoom };
     const atTop = this.scroll.scrollTop <= 1;
-    if (!atTop) return this.restoreViewState(state);
-    this.restoreViewState({ ...state, pageIndex: 0, pageOffsetFraction: 0 });
-    this.scroll.scrollTop = 0;
+    if (!atTop) this.restoreViewState(state);
+    else {
+      this.restoreViewState({ ...state, pageIndex: 0, pageOffsetFraction: 0 });
+      this.scroll.scrollTop = 0;
+    }
+    this.fittingPage = fitting;
   }
 
   restoreViewState(state: PdfJsViewState) {
@@ -703,6 +728,7 @@ export class PdfJsTileController {
   }
 
   setZoom(nextZoom: number, clientX?: number, clientY?: number) {
+    this.fittingPage = false;
     this.stopZoomAnimation();
     if (this.wheelZoomTimer) {
       window.clearTimeout(this.wheelZoomTimer);
@@ -1172,6 +1198,13 @@ export class PdfJsTileController {
     // small window or below the visible set on a large one.
     PdfJsTileController.rebalanceBudgets();
     const widest = Math.max(1, ...this.pages.map(page => page.baseWidth));
+    if (this.fittingPage) {
+      const fitted = this.pageFitZoom();
+      if (Math.abs(fitted - this.zoom) >= 0.0001) {
+        this.zoom = fitted;
+        this.zoomListener?.(this.zoom);
+      }
+    }
     this.fitScale = Math.max(
       0.05,
       (this.scroll.clientWidth - PAGE_PADDING_CSS_PX * 2) / widest,
@@ -1893,6 +1926,8 @@ interface PdfJsBenchmarkAppProps {
   renderRail?: (rail: PdfReaderRail) => ReactNode;
   /** Show a card when the pointer rests on a citation or link (a click always shows it). */
   hoverCards?: boolean;
+  /** The zoom a document without a saved view opens at: the page's width (default) or a whole page. */
+  initialFit?: 'width' | 'page';
   /** Mark links and citations in the text (unmarked, they stay clickable). */
   linkMarks?: boolean;
 }
@@ -1968,6 +2003,8 @@ export interface PdfReaderHandle {
   zoomOut(): void;
   actualSize(): void;
   fitWidth(): void;
+  /** Zooms so a whole page fits the view's height (and keeps it so until the next zoom). */
+  fitPage(): void;
   setSearchQuery(query: string): void;
   previousSearchResult(): void;
   nextSearchResult(): void;
@@ -2030,6 +2067,7 @@ function PdfJsBenchmarkApp({
   renderRail,
   hoverCards = true,
   linkMarks = true,
+  initialFit = 'width',
 }: PdfJsBenchmarkAppProps = {}, ref) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLElement>(null);
@@ -2100,6 +2138,8 @@ function PdfJsBenchmarkApp({
   const [searching, setSearching] = useState(false);
   const sourceBytesRef = useRef(0);
   const onViewStateChangeRef = useRef(onViewStateChange);
+  const initialFitRef = useRef(initialFit);
+  initialFitRef.current = initialFit;
   const hoverCardsRef = useRef(hoverCards);
   hoverCardsRef.current = hoverCards;
   const linkMarksRef = useRef(linkMarks);
@@ -2298,6 +2338,8 @@ function PdfJsBenchmarkApp({
       controller.onZoomChange(setZoom);
       if (initialViewStateRef.current) {
         controller.restoreViewState(initialViewStateRef.current);
+      } else if (initialFitRef.current === 'page') {
+        controller.fitPage();
       }
       controller.onViewStateChange(state => {
         // WebKit emits a synthetic scrollTop=0 event when an existing reader
@@ -3314,6 +3356,10 @@ function PdfJsBenchmarkApp({
       },
       fitWidth: () => {
         controllerRef.current?.fitWidth();
+        setZoom(controllerRef.current?.currentZoom() ?? 1);
+      },
+      fitPage: () => {
+        controllerRef.current?.fitPage();
         setZoom(controllerRef.current?.currentZoom() ?? 1);
       },
       setSearchQuery,

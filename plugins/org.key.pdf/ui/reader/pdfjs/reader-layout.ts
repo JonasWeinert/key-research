@@ -26,6 +26,23 @@ export function readerHorizontalGeometry(
   };
 }
 
+/**
+ * The zoom (relative to fitting the widest page to the view's width) at which the tallest
+ * page fits the view's height below a floating toolbar: "Fit page".
+ */
+export function fitPageZoom(
+  viewportWidth: number,
+  viewportHeight: number,
+  widestPageWidth: number,
+  tallestPageHeight: number,
+  pagePadding: number,
+  topInset: number,
+): number {
+  const widthScale = Math.max(0.05, (viewportWidth - pagePadding * 2) / Math.max(1, widestPageWidth));
+  const heightScale = Math.max(0.05, (viewportHeight - topInset - pagePadding * 2) / Math.max(1, tallestPageHeight));
+  return Math.min(5, Math.max(0.2, heightScale / widthScale));
+}
+
 /** Half-open page range intersecting a viewport. No DOM reads; O(log pages). */
 export function readerPageWindow(
   pages: ReadonlyArray<{ top: number; height: number }>, top: number, bottom: number,

@@ -395,6 +395,12 @@ function General({
             onChange={(e) => onSettings({ readingMode: { pdf: settings.readingMode?.pdf === true, web: e.target.checked } })}
           />
         </Row>
+        <Row label="Open PDFs at" detail="The zoom a PDF opens at the first time. After that it opens where you left it.">
+          <select className="kx-settings-select" aria-label="Open PDFs at" value={reader.fit} onChange={(e) => onSettings({ reader: { ...reader, fit: e.target.value === "page" ? "page" : "width" } })}>
+            <option value="width">Page width</option>
+            <option value="page">Whole page</option>
+          </select>
+        </Row>
         <Row label="Show citation cards on hover" detail="A card for a citation or link when the pointer rests on it. Clicking still shows it.">
           <input
             type="checkbox"
