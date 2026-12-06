@@ -18,7 +18,7 @@ Queue from `docs/program/roadmap-2026-12.md` §2.7, in order.
 - [x] R7 Resize a highlight (PDF reader: the open highlight has a handle at each end; dragging one past the other swaps them)
 - [x] R12 Editable outline — edit, re-level, add here, reset; kept per source in key-store (`library.outline.get/set`)
 - [x] R14 Ink pen and area annotations — PDF reader: Draw and Mark an area toolbar tools (commands `pdf.draw`, `pdf.markArea`; Annotate menu place with S9), a colour bar while drawing, Esc or Done to stop; a drawing opens a menu to recolour or remove it. Stored as `ink`/`region` annotations; left out of the inspector (Highlights already skips ones without text). New icon `area`
-- [ ] R16 Reload the PDF when the file changes
+- [x] R16 Reload the PDF when the file changes — main watches an open library reader's file (`plugins/org.key.pdf/main/reader-file-watch.ts`, settled 700 ms, re-watched after a replace-save); host command `library_source_refresh` re-hashes it (source takes the new `fileHash`/`fileSize`, indexed again; unchanged bytes do nothing); then `annotation.reanchor` and the tab swaps to the new hash with the view state kept and a "The file changed on disk" notice (shown by org.key.web's notice slot, like "replaced"). Like `followSharedFiles`, the docked details panel is not carried over. Menu item "Reload from Disk" waits for S9
 - [ ] R21 One comment editor (PDF reader, reading mode, web reader)
 - [ ] R17 Read Aloud
 - [ ] X1 (reader part)

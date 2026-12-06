@@ -1261,6 +1261,31 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_readers_file_changed_on_disk_takes_its_new_hash_and_unchanged_bytes_change_nothing() {
+        with_action_host(|legacy, run| {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("paper.pdf");
+            std::fs::write(&path, b"%PDF-1.4 first").unwrap();
+            let first = key_store::file_hash(&path).unwrap();
+            let made = run(
+                "library.source.create",
+                json!({"source":{"kind":"pdf","title":"Watched","filePath":path.to_string_lossy(),"fileHash":first,"indexStatus":"metadata"}}),
+            );
+            let id = made["id"].as_str().unwrap().to_string();
+            assert_eq!(legacy("library_source_info", json!({"hash": first}))["path"], path.to_string_lossy().as_ref());
+            // Saved unchanged: nothing to do.
+            assert_eq!(legacy("library_source_refresh", json!({"hash": first}))["changed"], false);
+            std::fs::write(&path, b"%PDF-1.4 second version").unwrap();
+            let refreshed = legacy("library_source_refresh", json!({"hash": first}));
+            let second = key_store::file_hash(&path).unwrap();
+            assert_eq!((refreshed["changed"].as_bool(), refreshed["hash"].as_str(), refreshed["sourceId"].as_str()), (Some(true), Some(second.as_str()), Some(id.as_str())));
+            let info = legacy("library_source_info", json!({"hash": second}));
+            assert_eq!(info["size"], 23);
+            assert_eq!(legacy("library_source_refresh", json!({"hash": second}))["changed"], false);
+        });
+    }
+
+    #[test]
     fn actions_reading_and_related_keep_hash_resolution_manual_status_and_symmetric_undo() {
         with_action_host(|legacy, run| {
             let a = run(
