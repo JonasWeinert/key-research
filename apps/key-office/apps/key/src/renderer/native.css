@@ -36,6 +36,12 @@
   --kx-indigo: #5b5bd6;
   /* The agent icon's spark: the one colour outside the palette. */
   --kx-magic: #c81e9e;
+  /* Key's highlight palette entries (org.key.annotations): document colours, the same in every theme */
+  --annotation-orange: #ffb93c;
+  --annotation-green: #5ed281;
+  --annotation-blue: #509eff;
+  --annotation-pink: #f468ac;
+  --annotation-purple: #a46ef4;
   /* Readable roles that hold WCAG AA on every surface (bg, raised, sunken, tinted):
      quiet text that still carries meaning (hints, markers, meta), accent text on its soft
      fill, inline code, and lines that are part of content (rules, table grids, 3:1). */
@@ -211,6 +217,12 @@
   --kx-red: #ff6961;
   --kx-indigo: #8e8cf5;
   --kx-magic: #ff74d4;
+  /* Highlight palette: document colours, as in light */
+  --annotation-orange: #ffb93c;
+  --annotation-green: #5ed281;
+  --annotation-blue: #509eff;
+  --annotation-pink: #f468ac;
+  --annotation-purple: #a46ef4;
   --kx-text-muted: #929299;
   --kx-accent-text: #7dd3cf;
   --kx-code-ink: #ff6961;
@@ -375,6 +387,12 @@
     --kx-red: #ff6961;
     --kx-indigo: #8e8cf5;
     --kx-magic: #ff74d4;
+    /* Highlight palette: document colours, as in light */
+    --annotation-orange: #ffb93c;
+    --annotation-green: #5ed281;
+    --annotation-blue: #509eff;
+    --annotation-pink: #f468ac;
+    --annotation-purple: #a46ef4;
     --kx-text-muted: #929299;
     --kx-accent-text: #7dd3cf;
     --kx-code-ink: #ff6961;

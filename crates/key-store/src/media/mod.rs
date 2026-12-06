@@ -102,6 +102,15 @@ pub struct MediaAnnotation {
     pub color: String,
     pub created_at: i64,
     pub updated_at: i64,
+    /// Annotation model v2's fields (annotations.rs), kept when the media reader writes back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub v: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tags: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub merged_from: Option<Vec<String>>,
 }
 impl MediaAnnotation {
     fn validate(&self, source: &crate::Source, media: &Media) -> Result<()> {
@@ -274,7 +283,8 @@ impl Store {
             if owner.is_some_and(|owner| owner != id) {
                 return Err("Annotation belongs to another source".into());
             }
-            tx.execute("INSERT INTO annotations(id,source_id,payload,updated_at) VALUES (?1,?2,?3,?4) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at WHERE source_id=excluded.source_id", params![a.id, id, json!(a).to_string(), now_ms()]).map_err(e)?;
+            let v2 = crate::annotations::validate(json!(a))?;
+            tx.execute("INSERT INTO annotations(id,source_id,payload,updated_at,kind,color) VALUES (?1,?2,?3,?4,?5,?6) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at,kind=excluded.kind,color=excluded.color WHERE source_id=excluded.source_id", params![a.id, id, v2.to_json().to_string(), now_ms(), v2.kind, v2.color]).map_err(e)?;
         }
         for a in deleted {
             tx.execute(
@@ -340,6 +350,10 @@ mod tests {
             color: "orange".into(),
             created_at: 1,
             updated_at: 1,
+            v: None,
+            kind: None,
+            tags: None,
+            merged_from: None,
         }
     }
     #[test]

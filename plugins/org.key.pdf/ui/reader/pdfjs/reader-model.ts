@@ -9,6 +9,7 @@ import type {
   PaperPreprocessingResult,
   SemanticDocument,
 } from '../engines/types';
+import type { Annotation, PdfTextAnchor } from '../../../../org.key.annotations/ui/annotation';
 
 export type HighlightColor = 'orange' | 'green' | 'blue' | 'pink' | 'purple';
 
@@ -38,17 +39,15 @@ export interface TextRange {
   end: TextPosition;
 }
 
-export interface ReaderAnnotation {
-  id: string;
+/** The PDF reader's annotation: org.key.annotations' `Annotation`, anchored on PDF text. */
+export type ReaderAnnotation = Annotation<Omit<PdfTextAnchor, 'pages'> & { version: 1; pages: Array<{ page: number; bounds: NativeBounds[] }> }, HighlightColor> & {
   documentId: string;
   range: TextRange;
   text: string;
   color: HighlightColor;
-  anchor?: { version: 1; pages: Array<{ page: number; bounds: NativeBounds[] }> };
-  comment?: string;
   createdAt: string;
   updatedAt: string;
-}
+};
 
 export interface AnnotationCommentDraft {
   annotationId?: string;

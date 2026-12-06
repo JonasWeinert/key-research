@@ -1,16 +1,7 @@
 import type { Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
-export type TimeAnchor = {
-    kind: "time";
-    start: number;
-    end?: number;
-};
-export type RegionAnchor = {
-    kind: "region";
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-};
+import type { Annotation, RegionAnchor as AnyRegionAnchor, TimeAnchor as AnyTimeAnchor } from "../../org.key.annotations/ui/annotation";
+export type TimeAnchor = AnyTimeAnchor;
+export type RegionAnchor = Omit<AnyRegionAnchor, "page">;
 export type MediaAnchor = TimeAnchor | RegionAnchor;
 export interface Cue {
     start: number;
@@ -36,16 +27,15 @@ export interface Transcript {
     via: string;
     capturedAt: number;
 }
-export interface MediaAnnotation {
-    id: string;
+/** The media reader's annotation: org.key.annotations' `Annotation`, on a time or a region. */
+export type MediaAnnotation = Annotation<MediaAnchor> & {
     documentId: string;
     anchor: MediaAnchor;
     text: string;
-    comment?: string;
     color: string;
     createdAt: number;
     updatedAt: number;
-}
+};
 export interface MediaState {
     source: Source;
     media: Media;

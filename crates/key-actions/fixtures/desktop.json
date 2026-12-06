@@ -1554,46 +1554,6 @@
       "target": "desktop"
     },
     {
-      "name": "annotation.highlight.list",
-      "title": "List a source's highlights",
-      "description": "List the highlights and notes on the source an explicit source id or file content hash names, in their stored order. A hash no source has falls back to the existing legacy-library annotations.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "hash": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "hash"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "items": {
-          "type": "object"
-        },
-        "type": "array"
-      },
-      "contexts": [
-        "workspace"
-      ],
-      "target": "desktop"
-    },
-    {
       "name": "library.document.list",
       "title": "List library documents",
       "description": "Read a page of the semantic library's documents with status counts. filter is the existing document filter; projectId, removed, sort, statuses and documentHashes override its fields when given. limit defaults to 100 (1–500), offset to 0; nextOffset is null on the last page.",
