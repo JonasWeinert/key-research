@@ -37,7 +37,7 @@ const ui = () => seam<ReadingUi>("org.key.reading.status");
 it("loads from the package through the shell's plugin index", async () => {
   const { pluginModules } = await import("../../../apps/key-office/apps/key/src/renderer/plugin-index");
   expect(Object.keys(pluginModules).some((file) => file.endsWith("plugins/org.key.reading/ui/index.tsx"))).toBe(true);
-  expect(ui()?.views).toEqual([["toread", "To read"], ["recent", "Recently read"]]);
+  expect(ui()?.views).toEqual([["toread", "To read"], ["recent", "Recently read"], ["lists", "Reading lists"]]);
 });
 
 it("hides the reading list's views and controls while it is off, keeps the status as text, and restores them", async () => {
@@ -73,7 +73,7 @@ it("hides the reading list's views and controls while it is off, keeps the statu
   expect(seam("org.key.library.items")).toBeDefined();
 
   await kernelPlugins.setEnabled({ pluginId: READING, enabled: true });
-  expect(ui()?.views.map(([scope]) => scope)).toEqual(["toread", "recent"]);
+  expect(ui()?.views.map(([scope]) => scope)).toEqual(["toread", "recent", "lists"]);
   await draw();
   await act(async () => {});
   expect(host.querySelectorAll(".kx-reading-status")).toHaveLength(2);

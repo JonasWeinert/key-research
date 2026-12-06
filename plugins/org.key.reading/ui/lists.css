@@ -1,0 +1,229 @@
+/* Reading lists (org.key.reading: lists-ui.tsx): the library's Reading lists view, the new
+   list's name popover and the library's Progress cell. */
+
+.kx-rlists {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.kx-rlists-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px var(--kx-gutter);
+  border-bottom: 0.5px solid var(--kx-line);
+}
+.kx-rlists-tabs {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+}
+.kx-rlists-tabs > button,
+.kx-rlists-actions > button,
+.kx-rlist-tools > button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: var(--kx-control-h-sm);
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--kx-radius-md);
+  background: transparent;
+  color: var(--kx-text-2);
+  font: var(--kx-font-size-small) var(--kx-font);
+}
+.kx-rlists-tabs > button:hover,
+.kx-rlists-actions > button:hover:not(:disabled),
+.kx-rlist-tools > button:hover:not(:disabled) {
+  background: var(--kx-fill);
+}
+.kx-rlists-tabs > button[aria-selected="true"] {
+  background: var(--kx-fill-2);
+  color: var(--kx-text);
+  font-weight: var(--kx-weight-medium);
+}
+.kx-rlists-tabs .kx-count {
+  color: var(--kx-text-2);
+}
+.kx-rlists-actions {
+  display: flex;
+  gap: 2px;
+}
+.kx-rlists-actions > button:disabled,
+.kx-rlist-tools > button:disabled {
+  color: var(--kx-disabled-text);
+}
+.kx-rlist-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.kx-rlist-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px var(--kx-gutter);
+}
+.kx-rlist-hint {
+  flex: 1;
+  color: var(--kx-text-3);
+  font-size: var(--kx-font-size-small);
+}
+.kx-rlist-rename {
+  margin: 8px var(--kx-gutter) 0;
+  height: var(--kx-control-h);
+  padding: 0 8px;
+  border: 0.5px solid var(--kx-field-border);
+  border-radius: var(--kx-radius-md);
+  background: var(--kx-field-bg);
+  color: var(--kx-text);
+  font: var(--kx-font-size-body) var(--kx-font);
+}
+.kx-rlist {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.kx-rlist:focus-visible {
+  outline: var(--kx-focus-width) solid var(--kx-field-focus);
+  outline-offset: calc(-1 * var(--kx-focus-width));
+}
+.kx-rlist-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--kx-row-h-double);
+  padding: 4px var(--kx-gutter);
+  border-bottom: 0.5px solid var(--kx-line);
+  cursor: default;
+}
+.kx-rlist-row:hover {
+  background: var(--kx-fill);
+}
+.kx-rlist-row[aria-selected="true"] {
+  background: var(--kx-selection-inactive);
+}
+.kx-rlist:focus-within .kx-rlist-row[aria-selected="true"] {
+  background: var(--kx-selection);
+  color: var(--kx-selection-ink);
+}
+.kx-rlist-row[data-dragging] {
+  opacity: 0.5;
+}
+.kx-rlist-row[data-drop="before"] {
+  box-shadow: inset 0 2px 0 var(--kx-accent);
+}
+.kx-rlist-row[data-drop="after"] {
+  box-shadow: inset 0 -2px 0 var(--kx-accent);
+}
+.kx-rlist-grip {
+  flex: none;
+  color: var(--kx-text-3);
+  cursor: grab;
+}
+.kx-rlist-pos {
+  flex: none;
+  min-width: 20px;
+  color: var(--kx-text-3);
+  font-size: var(--kx-font-size-small);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.kx-rlist-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.kx-rlist-title,
+.kx-rlist-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kx-rlist-meta {
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-small);
+}
+.kx-rlist-progress,
+.kx-cell-progress {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-small);
+  font-variant-numeric: tabular-nums;
+}
+.kx-rlists-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 32px var(--kx-gutter);
+  color: var(--kx-text-2);
+  text-align: center;
+}
+.kx-rlists-empty > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--kx-control-h);
+  padding: 0 12px;
+  border: 0.5px solid var(--kx-line-strong);
+  border-radius: var(--kx-radius-md);
+  background: var(--kx-bg-raised);
+  color: var(--kx-text);
+  font: var(--kx-font-size-body) var(--kx-font);
+}
+.kx-rlist-name {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+}
+.kx-rlist-name > label {
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-small);
+}
+.kx-rlist-name > input {
+  height: var(--kx-control-h);
+  padding: 0 8px;
+  border: 0.5px solid var(--kx-field-border);
+  border-radius: var(--kx-radius-md);
+  background: var(--kx-field-bg);
+  color: var(--kx-text);
+  font: var(--kx-font-size-body) var(--kx-font);
+}
+.kx-rlist-name-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.kx-rlist-name-buttons > button {
+  height: var(--kx-control-h);
+  padding: 0 12px;
+  border: 0.5px solid var(--kx-line-strong);
+  border-radius: var(--kx-radius-md);
+  background: var(--kx-bg-raised);
+  color: var(--kx-text);
+  font: var(--kx-font-size-body) var(--kx-font);
+}
+.kx-rlist-name-buttons > button[type="submit"] {
+  border-color: transparent;
+  background: var(--kx-accent);
+  color: var(--kx-on-accent);
+}
+.kx-rlist-name-buttons > button:disabled {
+  background: var(--kx-disabled-bg);
+  color: var(--kx-disabled-text);
+}

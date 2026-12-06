@@ -49,6 +49,8 @@ export interface Source extends CitableSource {
   readState?: string;
   lastOpenedAt?: number;
   lastReadAt?: number;
+  /** Pages seen in a reader (with `pageCount`, the Progress column); none when none were. */
+  pagesRead?: number;
   /** Site icons (source-icon.tsx): its own, its journal's and its publisher's. */
   siteIcon?: import("./source-icon").IconRef;
   containerIcon?: import("./source-icon").IconRef;

@@ -28,4 +28,12 @@ export interface ReadingUi {
   SourceSummary: ComponentType<{ invoke: Invoke; workspaceId: string; sourceId: string }>;
   /** The library's views the reading list adds, in order: [scope, label]. */
   views: [string, string][];
+  /** The view drawn for the `lists` scope: a tab per reading list, its sources in order. */
+  ListsView: ComponentType<{ invoke: Invoke; workspaceId: string; onOpen: (id: string, title: string) => void }>;
+  /** How many reading lists the workspace has (0 until loaded; loaded on first ask). */
+  listCount(workspaceId: string): number;
+  /** Calls `listener` when the lists change; returns the function that stops it. */
+  onListsChanged(listener: () => void): () => void;
+  /** The Progress cell: pages seen of the page count, as a page filling and a percentage. */
+  ProgressCell: ComponentType<{ pagesRead?: number | null; pageCount?: number | null }>;
 }

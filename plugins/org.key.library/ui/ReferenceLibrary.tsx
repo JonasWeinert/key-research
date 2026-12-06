@@ -8,8 +8,9 @@ import { CreatorLink, TagLink, VenueLink } from "./entity-ui";
 import { ChipRow, OverflowItem, OverflowTabs, OverflowToolbar } from "@key/design-system/overflow";
 import { ListRow } from "@key/design-system";
 import { itemAttrs, quickLook, selectItems } from "../../../apps/key-office/apps/key/src/renderer/item-ui";
+import { openItemAt } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import type { SearchGroup } from "../../org.key.search/ui/api";
-import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useLibraryStatus } from "../../../apps/key-office/apps/key/src/renderer/status-poll";
 import { ProgressRing } from "../../../apps/key-office/apps/key/src/renderer/progress-ring";
 import { ActivityBanner, Highlight, SectionHeader, Snippet, filterTerms, hasMatch, isIndexing as isActive, jobProgress, queryPattern, referencesProgress, searchGroups, useCollapsedGroups } from "../../../apps/key-office/apps/key/src/renderer/contributions/search";
@@ -152,15 +153,20 @@ export default function ReferenceLibrary({
   const [inspector, setInspector] = useState<Source>();
   // Filled cells' marks in the list, while org.key.fill is on.
   const FillCellsProvider = useSeam<FillUi>("org.key.fill.ui")?.CellsProvider ?? Passthrough;
-  // The views the reading list adds (To read, Recently read), after Retracted; none while it is off.
-  const readingViews = useSeam<ReadingUi>("org.key.reading.status")?.views;
+  // The views the reading list adds (To read, Recently read, Reading lists), after Retracted;
+  // none while it is off.
+  const readingUi = useSeam<ReadingUi>("org.key.reading.status");
+  const readingViews = readingUi?.views;
+  // How many reading lists there are: the Reading lists tab shows once there is one.
+  const subscribeLists = useCallback((listener: () => void) => readingUi?.onListsChanged(listener) ?? (() => {}), [readingUi]);
+  const readingListCount = useSyncExternalStore(subscribeLists, () => readingUi?.listCount(workspaceId) ?? 0);
   const scopes = useMemo(() => {
     const at = SCOPES.findIndex(([value]) => value === "duplicates");
     return readingViews?.length ? [...SCOPES.slice(0, at), ...readingViews, ...SCOPES.slice(at)] : SCOPES;
   }, [readingViews]);
   // A reading view open when the reading list is turned off: back to All.
   useEffect(() => {
-    if (!readingViews && (scope === "toread" || scope === "recent")) setScope("all");
+    if (!readingViews && (scope === "toread" || scope === "recent" || scope === "lists")) setScope("all");
   }, [readingViews, scope]);
   const [search, setSearch] = useState<SearchState>();
   const [dropping, setDropping] = useState(false);
@@ -829,7 +835,7 @@ export default function ReferenceLibrary({
         ? "Duplicates"
         : scope === "retracted"
           ? "Retracted"
-          : collectionName ?? (scope === "starred" ? "Starred" : scope === "unfiled" ? "Unfiled" : scope === "attention" ? "Needs attention" : scope === "toread" ? "To read" : scope === "recent" ? "Recently read" : "All sources");
+          : collectionName ?? (scope === "starred" ? "Starred" : scope === "unfiled" ? "Unfiled" : scope === "attention" ? "Needs attention" : scope === "toread" ? "To read" : scope === "recent" ? "Recently read" : scope === "lists" ? "Reading lists" : "All sources");
 
   /** An empty reference to fill in by hand, shown in the details panel. */
   const newBlank = async () => {
@@ -948,12 +954,12 @@ export default function ReferenceLibrary({
               onChange={setScope}
               tabs={scopes.flatMap(([value, label]) => {
                 const count =
-                  value === "all" ? counts?.all : value === "trashed" ? counts?.trashed : value === "starred" ? counts?.starred : value === "unfiled" ? counts?.unfiled : value === "retracted" ? counts?.retracted : value === "toread" ? counts?.toRead : value === "recent" ? counts?.recent : value === "duplicates" ? duplicateCount : counts?.attention;
+                  value === "all" ? counts?.all : value === "trashed" ? counts?.trashed : value === "starred" ? counts?.starred : value === "unfiled" ? counts?.unfiled : value === "retracted" ? counts?.retracted : value === "toread" ? counts?.toRead : value === "recent" ? counts?.recent : value === "lists" ? readingListCount : value === "duplicates" ? duplicateCount : counts?.attention;
                 if (value !== "all" && value !== "trashed" && !count && scope !== value) return [];
                 return [{ id: value, label, badge: count ? count.toLocaleString() : undefined }];
               })}
             />
-            {!search && scope !== "duplicates" && (
+            {!search && scope !== "duplicates" && scope !== "lists" && (
               <div className="kx-controls-end">
                 <DatabaseToolbar
                   state={{ ...viewState, sorts }}
@@ -1022,6 +1028,8 @@ export default function ReferenceLibrary({
           <SearchResults search={search} focusId={focusId} selected={selected} handlers={resultHandlers}
             inline={inline ? { openId: inlineOpen ? focusId : undefined, id: inlineId, render: (source) => <InlineDetail item={{ kind: "source", id: source.id, title: source.title || "Untitled" }} onOpen={() => open(source)} invoke={invoke} workspaceId={workspaceId} /> } : undefined}
           />
+        ) : scope === "lists" && readingUi ? (
+          <readingUi.ListsView invoke={invoke} workspaceId={workspaceId} onOpen={(id, title) => openItemAt({ kind: "source", id }, "tab", title, workspaceId, invoke)} />
         ) : scope === "duplicates" ? (
           <DuplicatesView invoke={invoke} workspaceId={workspaceId} onChanged={() => void load(0)} onToast={(text) => setToast({ text })} onCleanup={() => setCleanup("all")} />
         ) : (

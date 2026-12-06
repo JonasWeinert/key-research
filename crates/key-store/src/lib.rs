@@ -423,6 +423,7 @@ fn sort_expression(field: &str) -> String {
         "citationKey" => "s.citation_key COLLATE NOCASE",
         "status" => "CASE coalesce(nullif(s.read_state, ''), 'unread') WHEN 'unread' THEN 0 WHEN 'reading' THEN 1 ELSE 2 END",
         "lastRead" => reading::LAST_READ_SQL,
+        "progress" => reading::PROGRESS_SQL,
         _ => "s.added_at",
     }
     .into()
@@ -2068,8 +2069,8 @@ fn read_source(row: &Row) -> rusqlite::Result<Source> {
         appearance: serde_json::from_str(&text(index + 18)?).unwrap_or_default(),
         fields: {
             let mut fields = fields;
-            reading::decorate(&mut fields, row.get(index + 20)?, row.get(index + 21)?);
-            icons::decorate(&mut fields, [row.get(index + 22)?, row.get(index + 23)?, row.get(index + 24)?]);
+            reading::decorate(&mut fields, row.get(index + 20)?, row.get(index + 21)?, row.get(index + 22)?);
+            icons::decorate(&mut fields, [row.get(index + 23)?, row.get(index + 24)?, row.get(index + 25)?]);
             fields
         },
     })
