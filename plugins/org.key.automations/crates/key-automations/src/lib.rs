@@ -28,6 +28,10 @@ pub struct Plugin {
 
 impl Plugin {
     pub fn start(host: &Host) -> Result<Arc<dyn Instance>, String> {
+        // Databases' auto-add rules saved before they were automations become automations.
+        if let Err(error) = Automations(&host.store).adopt_auto_add() {
+            eprintln!("Key automations: auto-add rules: {error}");
+        }
         Ok(Arc::new(Plugin { store: host.store.clone() }))
     }
 

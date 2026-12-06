@@ -1316,6 +1316,19 @@ impl Lifecycle {
         store.database_remove_auto_add_rule(id, rule)
     }
 
+    /// Run one auto-add rule (its automation's step); returns the database when it changed.
+    pub fn run_auto_add_rule(&self, store: &Store, library: &dyn Records, id: &str, rule: &str) -> Result<Vec<String>, String> {
+        let lifecycle = self.0.lifecycle.lock().map_err(|_| "Database lifecycle lock poisoned")?;
+        if library.workspace_record(id)?.is_none() {
+            return Ok(Vec::new());
+        }
+        let Some(result) = store.database_run_auto_add_rule(id, rule)? else { return Ok(Vec::new()) };
+        self.invalidate(id)?;
+        drop(lifecycle);
+        crate::events::database_changed(id, result.revision, Some(added(&result.added)));
+        Ok(vec![id.to_string()])
+    }
+
     /// Run every database's auto-add rules once, at idle priority; returns the databases changed.
     pub fn run_auto_add(&self, store: &Store, library: &dyn Records) -> Result<Vec<String>, String> {
         let mut changed = Vec::new();
@@ -1334,47 +1347,6 @@ impl Lifecycle {
             }
         }
         Ok(changed)
-    }
-
-    /// Auto-add rules follow library changes without polling: a thread sleeps until the change
-    /// generation moves (`events::wait`), then asks the kernel's scheduler to run the plugin's
-    /// `autoAdd` job (`ask`), which runs the rules when the scheduler lets it (idle class, after
-    /// the person's work). Changes while a run is asked for merge into it (`pending`, cleared
-    /// when the run starts). With no scheduler to ask (`ask` answers false: no kernel attached)
-    /// the rules run here, at idle. Turned off, the thread ends (`stopped`, woken by
-    /// `events::release`).
-    pub fn follow_changes(
-        &self,
-        store: Store,
-        library: Arc<dyn Records>,
-        stopped: Arc<std::sync::atomic::AtomicBool>,
-        pending: Arc<std::sync::atomic::AtomicBool>,
-        ask: impl Fn() -> bool + Send + 'static,
-    ) {
-        use std::sync::atomic::Ordering;
-        let weak = Arc::downgrade(&self.0);
-        let _ = std::thread::Builder::new().name("database-auto-add".into()).spawn(move || {
-            key_store::priority::set_thread_class(key_store::priority::Class::Idle);
-            let mut seen = crate::events::generation();
-            loop {
-                let now = crate::events::wait(seen);
-                // The plugin was turned off: the rules wait, dormant, until it is on again.
-                if stopped.load(Ordering::Relaxed) { return; }
-                let Some(shared) = weak.upgrade() else { return };
-                if now == seen {
-                    continue;
-                }
-                seen = now;
-                if pending.swap(true, Ordering::AcqRel) || ask() {
-                    continue;
-                }
-                pending.store(false, Ordering::Release);
-                let _active = key_store::priority::begin(key_store::priority::Class::Idle);
-                if let Err(error) = Lifecycle(shared).run_auto_add(&store, &*library) {
-                    eprintln!("Key database auto-add: {error}");
-                }
-            }
-        });
     }
 
     /// Track the tab's residency without loading rows. Putting it away also cancels

@@ -4,7 +4,7 @@
 //!
 //! - `trigger`, tagged by `kind`:
 //!   - `event` — a fact the kernel journals (`item.created`, `item.updated`, `tag.changed`, a
-//!     family with `.*`, a plugin's own `<id>.<name>`), optionally only for some item kinds
+//!     family with `.*`, a plugin's own `<id>.<name>`, or several with commas), optionally only for some item kinds
 //!     (`kinds`) or changed fields (`fields`);
 //!   - `row` — a database's rows created, updated or deleted (`on`), optionally only when some
 //!     `columns` changed (from `database.changed`, which names its rows and columns);
@@ -19,8 +19,14 @@
 //! This module decides what to run; the plugin's main half runs each call through the kernel
 //! (permissions, audit, journal) as `plugin:org.key.automations` and reports back here. An
 //! automation fires at most [`RATE`] times a minute, so one whose action makes its own trigger
-//! again cannot loop.
+//! again cannot loop. Runs of a whole-library fact that the limit holds back make one run a
+//! minute later (the clock's tick), so the last change of a burst is not lost.
+//!
+//! A database's auto-add rules ("keep adding") are automations too: one per rule, on
+//! the library's changes ([`AUTO_ADD_EVENTS`]), running `database.autoAdd.run` for that rule ([`auto_add_automation`]).
+//! The rule's kind, filters and the items it has considered stay with the database.
 use crate::Filter;
+use crate::databases::AutoAddRule;
 use crate::plugin_data::{Declaration, NoUpgrader, PluginId, RecordWrite};
 use crate::{Result, Store, e, now_ms};
 use serde::{Deserialize, Serialize};
@@ -34,6 +40,28 @@ pub const COLLECTION: &str = "automations";
 pub const RATE: usize = 20;
 /// Steps an automation may have.
 pub const MAX_STEPS: usize = 20;
+/// Ids of the automations that are a database's auto-add rules: this, then the rule's id.
+pub const AUTO_ADD: &str = "database-auto-add-";
+
+/// The facts an auto-add rule follows: any change to the library's items, notes, files,
+/// collections or tags (what used to move the host's change generation).
+pub const AUTO_ADD_EVENTS: &str = "library.*, item.*, note.*, file.*, collection.changed, tag.changed, import.finished";
+
+/// The automation an auto-add rule is: on each library change, add that rule's new matches.
+pub fn auto_add_automation(rule: &AutoAddRule) -> Automation {
+    Automation {
+        id: format!("{AUTO_ADD}{}", rule.id),
+        name: rule.label.clone(),
+        enabled: true,
+        trigger: Trigger::Event { event: AUTO_ADD_EVENTS.into(), kinds: vec![], fields: vec![] },
+        conditions: vec![],
+        steps: vec![Step { action: "database.autoAdd.run".into(), params: json!({ "databaseId": rule.database_id, "ruleId": rule.id }) }],
+        next_at: None,
+        last_run_at: None,
+        runs: 0,
+        last_error: None,
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -293,11 +321,12 @@ pub fn render(template: &Json, context: &Json) -> Json {
 
 // ── Matching ──────────────────────────────────────────────────────────────────────────
 
+/// `pattern` is a fact's name, a family (`item.*`), `*`, or several of those with commas.
 fn event_matches(pattern: &str, name: &str) -> bool {
-    match pattern.strip_suffix(".*") {
+    pattern.split(',').map(str::trim).filter(|p| !p.is_empty()).any(|pattern| match pattern.strip_suffix(".*") {
         Some(family) => name.len() > family.len() && name.starts_with(family) && name.as_bytes()[family.len()] == b'.',
         None => pattern == name || pattern == "*",
-    }
+    })
 }
 
 fn strings(value: &Json) -> Vec<String> {
@@ -460,9 +489,45 @@ impl Automations<'_> {
         Ok(saved)
     }
 
+    /// Deletes an automation; an auto-add rule's also ends the rule (rows it added stay).
     pub fn delete(&self, id: &str) -> Result<bool> {
         self.ensure()?;
-        self.0.delete_plugin_record(&Self::plugin(), COLLECTION, id, None, true)
+        let deleted = self.0.delete_plugin_record(&Self::plugin(), COLLECTION, id, None, true)?;
+        if let Some(rule) = id.strip_prefix(AUTO_ADD) {
+            self.0.db()?.execute("DELETE FROM db_auto_add WHERE id=?", [rule]).map_err(e)?;
+        }
+        Ok(deleted)
+    }
+
+    /// Saves the automation of an auto-add rule (when the rule is made).
+    pub fn add_auto_add(&self, rule: &AutoAddRule) -> Result<()> {
+        self.ensure()?;
+        self.put(&auto_add_automation(rule), false).map(|_| ())
+    }
+
+    /// Removes the automation of an auto-add rule (when the rule goes).
+    pub fn remove_auto_add(&self, rule_id: &str) -> Result<()> {
+        self.ensure()?;
+        self.0.delete_plugin_record(&Self::plugin(), COLLECTION, &format!("{AUTO_ADD}{rule_id}"), None, false).map(|_| ())
+    }
+
+    /// Auto-add rules made before rules were automations get theirs; automations whose rule
+    /// is gone (its database deleted) go. Returns how many it added.
+    pub fn adopt_auto_add(&self) -> Result<usize> {
+        let have: Vec<String> = self.list()?.into_iter().filter_map(|a| a.id.strip_prefix(AUTO_ADD).map(str::to_string)).collect();
+        let mut rules = Vec::new();
+        for database in self.0.databases_with_auto_add()? {
+            rules.extend(self.0.database_auto_add_rules(&database)?);
+        }
+        let mut added = 0;
+        for rule in rules.iter().filter(|r| !have.contains(&r.id)) {
+            self.add_auto_add(rule)?;
+            added += 1;
+        }
+        for gone in have.iter().filter(|id| !rules.iter().any(|r| &r.id == *id)) {
+            self.remove_auto_add(gone)?;
+        }
+        Ok(added)
     }
 
     /// The calls an event makes (a fact as the bus delivers it: `{name, payload|data}`).
@@ -472,6 +537,12 @@ impl Automations<'_> {
         for automation in self.list()?.into_iter().filter(|a| a.enabled && matches!(a.trigger, Trigger::Event { .. } | Trigger::Row { .. })) {
             let found = contexts(self.0, &automation, event)?;
             let room = allow(&automation.id, found.len(), now);
+            // A whole-library fact held back: one run on the next tick after a minute.
+            if room < found.len() && found.iter().all(|c| c.get("item").is_none() && c.get("row").is_none()) && automation.next_at.is_none() {
+                let mut later = automation.clone();
+                later.next_at = Some(now + 60_000);
+                self.put(&later, false)?;
+            }
             out.extend(calls(&automation, found.into_iter().take(room).collect(), now));
         }
         Ok(out)

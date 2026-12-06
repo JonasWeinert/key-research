@@ -202,7 +202,7 @@ pub fn change_summary(ops: &[DatabaseOp], result: &DatabaseApplyResult) -> Json 
     let mut rows: Vec<String> = Vec::new();
     let mut created: Vec<String> = Vec::new();
     let mut columns: Vec<String> = Vec::new();
-    let mut add = |list: &mut Vec<String>, id: &str| {
+    let add = |list: &mut Vec<String>, id: &str| {
         if !list.iter().any(|x| x == id) {
             list.push(id.to_string());
         }

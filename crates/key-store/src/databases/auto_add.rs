@@ -5,7 +5,9 @@
 //! pre-filled from the item's own properties: same journal, author, tag, collection, type
 //! or year. An auto-add rule keeps that choice: the host runs it after library changes, at
 //! idle priority, and it adds each matching item once. Items a rule has considered are
-//! remembered, so a row the user deletes does not come back.
+//! remembered, so a row the user deletes does not come back. Each rule is also an automation
+//! (org.key.automations, `automations::auto_add_automation`): that is what runs it after a
+//! library change, and where it can be paused or deleted with the person's other automations.
 use super::*;
 use crate::smart_query::QueryFilter;
 use crate::{Filter, ListQuery};
@@ -282,6 +284,8 @@ impl Store {
         }
         drop(seen);
         tx.commit().map_err(e)?;
+        drop(db);
+        crate::automations::Automations(self).add_auto_add(&rule)?;
         Ok(rule)
     }
 
@@ -289,15 +293,28 @@ impl Store {
     pub fn database_remove_auto_add_rule(&self, database_id: &str, rule_id: &str) -> Result<bool> {
         let db = self.db()?;
         let n = db.execute("DELETE FROM db_auto_add WHERE id=?1 AND database_id=?2", params![rule_id, database_id]).map_err(e)?;
+        drop(db);
+        if n > 0 {
+            crate::automations::Automations(self).remove_auto_add(rule_id)?;
+        }
         Ok(n > 0)
     }
 
     /// Run a database's rules: each new matching item gets one row, once. Returns the
     /// apply result when rows were added.
     pub fn database_run_auto_add(&self, database_id: &str) -> Result<Option<AddMatchingResult>> {
+        self.run_auto_add_rules(database_id, None)
+    }
+
+    /// Run one rule of a database (its automation's step). Nothing happens when the rule is gone.
+    pub fn database_run_auto_add_rule(&self, database_id: &str, rule_id: &str) -> Result<Option<AddMatchingResult>> {
+        self.run_auto_add_rules(database_id, Some(rule_id))
+    }
+
+    fn run_auto_add_rules(&self, database_id: &str, only: Option<&str>) -> Result<Option<AddMatchingResult>> {
         let rules = self.database_auto_add_rules(database_id)?;
         let mut last: Option<AddMatchingResult> = None;
-        for rule in rules {
+        for rule in rules.into_iter().filter(|r| only.is_none_or(|id| r.id == id)) {
             crate::priority::yield_if_needed();
             let (fresh, revision) = {
                 let db = self.read()?;
@@ -419,6 +436,39 @@ mod tests {
         assert!(store.database_run_auto_add("db").unwrap().is_none());
         assert_eq!(subjects(&store), vec![old]);
         assert!(store.databases_with_auto_add().unwrap().is_empty());
+    }
+
+    #[test]
+    fn each_rule_is_an_automation_on_library_changes_that_runs_only_it() {
+        use crate::automations::{AUTO_ADD, Automations, fact};
+        let (_dir, store) = setup();
+        let tagged = |tag: &str| vec![Filter { field: "tag".into(), op: Some("is".into()), value: tag.into(), ..Default::default() }];
+        let malaria = store.database_add_auto_add_rule("db", "source", &tagged("malaria"), "Malaria").unwrap();
+        let dengue = store.database_add_auto_add_rule("db", "source", &tagged("dengue"), "Dengue").unwrap();
+        let automations = Automations(&store);
+        let mine: Vec<_> = automations.list().unwrap().into_iter().filter(|a| a.id.starts_with(AUTO_ADD)).collect();
+        assert_eq!(mine.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), vec!["Dengue", "Malaria"]);
+        let calls = automations.on_event(&fact("library.changed", json!({}))).unwrap();
+        assert_eq!(calls.len(), 2);
+        assert_eq!(automations.on_event(&fact("note.saved", json!({}))).unwrap().len(), 2);
+        assert!(automations.on_event(&fact("action.changed", json!({}))).unwrap().is_empty(), "its own runs do not run it again");
+        assert!(calls.iter().all(|c| c.action == "database.autoAdd.run" && c.params["databaseId"] == "db"));
+        // The step runs only its rule.
+        let fresh = source(&store, "Fresh", "Nature", &["malaria", "dengue"]);
+        let step = calls.iter().find(|c| c.params["ruleId"] == malaria.id.as_str()).unwrap();
+        let ran = store.database_run_auto_add_rule("db", step.params["ruleId"].as_str().unwrap()).unwrap().unwrap();
+        assert_eq!((ran.added.len(), subjects(&store)), (1, vec![fresh]));
+        assert!(store.database_run_auto_add_rule("db", &dengue.id).unwrap().is_none(), "already a row: dengue adds nothing");
+        // Removing the rule removes its automation; deleting the automation ends the rule.
+        assert!(store.database_remove_auto_add_rule("db", &malaria.id).unwrap());
+        automations.delete(&format!("{AUTO_ADD}{}", dengue.id)).unwrap();
+        assert!(store.database_auto_add_rules("db").unwrap().is_empty());
+        assert!(!automations.list().unwrap().iter().any(|a| a.id.starts_with(AUTO_ADD)));
+        // A rule saved before rules were automations is adopted once.
+        store.db().unwrap().execute("INSERT INTO db_auto_add(id,database_id,kind,filters,label,created_at) VALUES ('old','db','note','[]','Old notes',1)", []).unwrap();
+        assert_eq!(automations.adopt_auto_add().unwrap(), 1);
+        assert_eq!(automations.adopt_auto_add().unwrap(), 0);
+        assert!(automations.list().unwrap().iter().any(|a| a.id == format!("{AUTO_ADD}old")));
     }
 
     #[test]

@@ -121,56 +121,24 @@ fn the_host_stops_databases_refuses_its_commands_and_keeps_its_tables() {
     assert_eq!(window(&plugins).unwrap()["rows"][0]["cells"]["title"], "Sleep study");
 }
 
-/// Auto-add follows changes without a timer: each change (the change generation moving) asks the
-/// kernel's scheduler to run the `autoAdd` job, changes while a run is asked for merge into it,
-/// the job's run takes the next change again, and turned off nothing is asked.
+/// An auto-add rule's automation runs `database.autoAdd.run` with the database and the rule:
+/// it adds that rule's new matches only; with no rule named, the daily job runs them all.
 #[test]
-fn a_change_asks_the_scheduler_to_run_auto_add_and_changes_merge_until_it_runs() {
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::time::{Duration, Instant};
+fn auto_add_runs_one_rule_for_its_automation_and_all_for_the_daily_job() {
     let dir = tempfile::tempdir().unwrap();
     let store = Store::open(dir.path()).unwrap();
     let library = key_library::Library::open(dir.path()).unwrap();
-    let asked = Arc::new(AtomicUsize::new(0));
-    let counted = asked.clone();
-    let jobs: Service = Arc::new(move |method: &str, args: &Value| {
-        if method == "runNow" {
-            assert_eq!((args["plugin"].as_str(), args["job"].as_str()), (Some("org.key.databases"), Some("autoAdd")));
-            counted.fetch_add(1, Ordering::SeqCst);
-            return Ok(json!({ "asked": true }));
-        }
-        Ok(Value::Null)
-    });
-    let plugins = Plugins::new(vec![key_databases::plugin()], Host::new(store).provide("library.records", records(library)).provide("scheduler.jobs", jobs));
-    // Main's host prelude starts the instance, and with it the waiter.
-    plugins.dispatch("store_database_watch", &json!({})).unwrap().unwrap();
-    std::thread::sleep(Duration::from_millis(100));
-    let settle = |n: usize| {
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while asked.load(Ordering::SeqCst) < n && Instant::now() < deadline {
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        std::thread::sleep(Duration::from_millis(100));
-        asked.load(Ordering::SeqCst)
-    };
-    let run_job = || {
-        let call = plugins.prepare("database.autoAdd.run", json!({"workspaceId": "w1"})).unwrap().unwrap();
+    let plugins = Plugins::new(vec![key_databases::plugin()], Host::new(store.clone()).provide("library.records", records(library)));
+    let created = plugins.dispatch("store_database_create", &json!({"title": "Reading"})).unwrap().unwrap();
+    let id = created["id"].as_str().unwrap().to_string();
+    let rule = store.database_add_auto_add_rule(&id, "note", &[], "Notes").unwrap();
+    store.save_note(None, None, "Fresh", "", None).unwrap();
+    let run = |params: Value| {
+        let call = plugins.prepare("database.autoAdd.run", params).unwrap().unwrap();
         assert_eq!(call.command, "store_database_auto_add");
-        assert_eq!(plugins.dispatch(call.command, &call.args).unwrap().unwrap(), json!([]));
+        plugins.dispatch(call.command, &call.args).unwrap().unwrap()
     };
-    assert_eq!(asked.load(Ordering::SeqCst), 0, "nothing changed, nothing asked");
-    for _ in 0..3 {
-        key_databases::events::library_changed();
-    }
-    assert_eq!(settle(1), 1, "three changes, one run asked for");
-    // The scheduler runs the job: the next change asks again.
-    run_job();
-    key_databases::events::library_changed();
-    assert_eq!(settle(2), 2);
-    // Turned off, the waiter ends: a change asks nothing.
-    run_job();
-    plugins.set_disabled(&["org.key.databases".into()]);
-    std::thread::sleep(Duration::from_millis(100));
-    key_databases::events::library_changed();
-    assert_eq!(settle(3), 2);
+    assert_eq!(run(json!({"workspaceId": "w1", "databaseId": id, "ruleId": "other"})), json!([]));
+    assert_eq!(run(json!({"workspaceId": "w1", "databaseId": id, "ruleId": rule.id})), json!([id]));
+    assert_eq!(run(json!({"workspaceId": "w1"})), json!([]), "considered once");
 }
