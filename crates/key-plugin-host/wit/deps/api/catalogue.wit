@@ -407,7 +407,7 @@ interface %ai {
         %workspace-id: string,
     }
 
-    /// Key Settings › AI assistant: every provider, the chosen one, its address and model, and whether a key is saved (its last four characters only).
+    /// Settings › Key’s AI: every provider, the chosen one, its address and model, and whether a key is saved (its last four characters only).
     %providers: func(params: %providers-params) -> result<json, action-error>;
 
     record %remove-key-params {
@@ -612,7 +612,7 @@ interface %api {
         %port: s64,
     }
 
-    /// Settings › Local API: turn local connections on or off and choose the port.
+    /// Settings › Local API & command line: turn local connections on or off and choose the port.
     /// Mutates.
     %configure: func(params: %configure-params) -> result<json, action-error>;
 
@@ -620,7 +620,7 @@ interface %api {
         %workspace-id: string,
     }
 
-    /// Settings › Local API: whether the server listens, its port, the clients, their live use and the agent sessions.
+    /// Settings › Local API & command line: whether the server listens, its port, the clients, their live use and the agent sessions.
     %status: func(params: %status-params) -> result<json, action-error>;
 }
 
@@ -632,7 +632,7 @@ interface %api-clients {
         %client-id: string,
     }
 
-    /// Settings › Local API: a client's recent calls over REST, MCP and the CLI, from the audit log.
+    /// Settings › Local API & command line: a client's recent calls over REST, MCP and the CLI, from the audit log.
     %activity: func(params: %activity-params) -> result<json, action-error>;
 
     record %issue-params {
@@ -641,7 +641,7 @@ interface %api-clients {
         %grant: json,
     }
 
-    /// Settings › Local API: make a client with its grant and show its token once.
+    /// Settings › Local API & command line: make a client with its grant and show its token once.
     /// Mutates.
     %issue: func(params: %issue-params) -> result<json, action-error>;
 
@@ -650,7 +650,7 @@ interface %api-clients {
         %id: string,
     }
 
-    /// Settings › Local API: end a client's access; its streams close and later requests are refused.
+    /// Settings › Local API & command line: end a client's access; its streams close and later requests are refused.
     /// Mutates.
     %revoke: func(params: %revoke-params) -> result<json, action-error>;
 
@@ -660,7 +660,7 @@ interface %api-clients {
         %grant: json,
     }
 
-    /// Settings › Local API: change what a client may do; it applies from the client's next request.
+    /// Settings › Local API & command line: change what a client may do; it applies from the client's next request.
     /// Mutates.
     %update: func(params: %update-params) -> result<json, action-error>;
 }
@@ -673,7 +673,7 @@ interface %api-sessions {
         %id: string,
     }
 
-    /// Settings › Local API: revoke an agent session's caller and stop its thread.
+    /// Settings › Local API & command line: revoke an agent session's caller and stop its thread.
     /// Mutates.
     %stop: func(params: %stop-params) -> result<json, action-error>;
 }
@@ -779,7 +779,7 @@ interface %cli-install {
         %dir: string,
     }
 
-    /// Settings › Command Line: link the bundled key tool into a folder.
+    /// Settings › Local API & command line: link the bundled key tool into a folder.
     /// Mutates.
     %add: func(params: %add-params) -> result<json, action-error>;
 
@@ -788,7 +788,7 @@ interface %cli-install {
         %dir: string,
     }
 
-    /// Settings › Command Line: remove Key's key link from a folder.
+    /// Settings › Local API & command line: remove Key's key link from a folder.
     /// Mutates.
     %remove: func(params: %remove-params) -> result<json, action-error>;
 
@@ -796,7 +796,7 @@ interface %cli-install {
         %workspace-id: string,
     }
 
-    /// Settings › Command Line: the bundled key tool, where it can be linked, and whether those folders are on the PATH.
+    /// Settings › Local API & command line: the bundled key tool, where it can be linked, and whether those folders are on the PATH.
     %status: func(params: %status-params) -> result<json, action-error>;
 }
 
@@ -2512,6 +2512,14 @@ interface %library-cite {
     /// The notes and canvases that cite, quote or mention an explicit source, and how often.
     %cited-in: func(params: %cited-in-params) -> result<json, action-error>;
 
+    record %group-params {
+        %links: json,
+        %workspace-id: option<string>,
+    }
+
+    /// A document's citation links (Key's or public ones), in order, read back as citations: adjacent links of one group (one link per work) are one citation, an older one-link citation is its own (legacy), and a citation whose links no longer match it is marked repair. between is the text since the link before (absent at a paragraph's start). Each group names its links by index, its group id, works (with locators) and text.
+    %group: func(params: %group-params) -> result<json, action-error>;
+
     record %install-style-params {
         %url: option<string>,
         %workspace-id: string,
@@ -2553,6 +2561,7 @@ interface %library-cite {
         %citations: option<json>,
         %csl-items: option<json>,
         %ids: option<list<string>>,
+        %as: option<list<string>>,
         %links: option<bool>,
         %locale: option<string>,
         %sources: option<json>,
@@ -2560,7 +2569,7 @@ interface %library-cite {
         %workspace-id: string,
     }
 
-    /// Render citations (each a list of items with locators and options) and a bibliography in a style and locale (default the workspace's, then the app's, then APA). ids alone renders their bibliography; sources and cslItems add works outside the library. links adds each citation's public link (hrefs) for this workspace.
+    /// Render citations (each a list of items with locators and options) and a bibliography in a style and locale (default the workspace's, then the app's, then APA). ids alone renders their bibliography; sources and cslItems add works outside the library. links adds each citation's public link (hrefs) for this workspace. Each citation comes with its pieces, one link per work (Key's addresses, or public links with links), carrying its group (the citation's group, kept when given); as (html, markdown, text) adds them written that way (written), for writers outside Key.
     %render: func(params: %render-params) -> result<json, action-error>;
 
     record %resolve-params {
@@ -8335,7 +8344,7 @@ interface %web {
         %workspace-id: string,
     }
 
-    /// The scholarly catalogues and web search engines, whether each is on, its key and the filters it applies (Key Settings › Web & browser).
+    /// The scholarly catalogues and web search engines, whether each is on, its key and the filters it applies (Settings › Web search).
     %providers: func(params: %providers-params) -> result<json, action-error>;
 
     record %search-params {

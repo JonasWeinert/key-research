@@ -1754,9 +1754,10 @@ key_library_canvas_delete <- function(client, id = NULL, ...) {
 
 #' Render citations
 #'
-#' Render citations (each a list of items with locators and options) and a bibliography in a style and locale (default the workspace's, then the app's, then APA). ids alone renders their bibliography; sources and cslItems add works outside the library. links adds each citation's public link (hrefs) for this workspace. Action `library.cite.render`.
+#' Render citations (each a list of items with locators and options) and a bibliography in a style and locale (default the workspace's, then the app's, then APA). ids alone renders their bibliography; sources and cslItems add works outside the library. links adds each citation's public link (hrefs) for this workspace. Each citation comes with its pieces, one link per work (Key's addresses, or public links with links), carrying its group (the citation's group, kept when given); as (html, markdown, text) adds them written that way (written), for writers outside Key. Action `library.cite.render`.
 #'
 #' @param client A client from [key_client()].
+#' @param as array or null.
 #' @param bibliography boolean or null.
 #' @param citations array or null.
 #' @param cslItems array or null.
@@ -1768,8 +1769,8 @@ key_library_canvas_delete <- function(client, id = NULL, ...) {
 #' @param ... Other parameters, by name.
 #' @return The action's result, parsed from JSON.
 #' @export
-key_library_cite_render <- function(client, bibliography = NULL, citations = NULL, cslItems = NULL, ids = NULL, links = NULL, locale = NULL, sources = NULL, style = NULL, ...) {
-  key_run(client, "library.cite.render", c(list(bibliography = bibliography, citations = key_array(citations), cslItems = key_array(cslItems), ids = key_array(ids), links = links, locale = locale, sources = key_array(sources), style = style), list(...)))
+key_library_cite_render <- function(client, as = NULL, bibliography = NULL, citations = NULL, cslItems = NULL, ids = NULL, links = NULL, locale = NULL, sources = NULL, style = NULL, ...) {
+  key_run(client, "library.cite.render", c(list(as = key_array(as), bibliography = bibliography, citations = key_array(citations), cslItems = key_array(cslItems), ids = key_array(ids), links = links, locale = locale, sources = key_array(sources), style = style), list(...)))
 }
 
 #' Attribute a quotation
@@ -1814,6 +1815,19 @@ key_library_cite_resolve <- function(client, url = NULL, ...) {
 #' @export
 key_library_cite_links <- function(client, citations = NULL, cslItems = NULL, ...) {
   key_run(client, "library.cite.links", c(list(citations = key_array(citations), cslItems = key_array(cslItems)), list(...)))
+}
+
+#' Read citation links
+#'
+#' A document's citation links (Key's or public ones), in order, read back as citations: adjacent links of one group (one link per work) are one citation, an older one-link citation is its own (legacy), and a citation whose links no longer match it is marked repair. between is the text since the link before (absent at a paragraph's start). Each group names its links by index, its group id, works (with locators) and text. Action `library.cite.group`.
+#'
+#' @param client A client from [key_client()].
+#' @param links array, required.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_library_cite_group <- function(client, links = NULL, ...) {
+  key_run(client, "library.cite.group", c(list(links = key_array(links)), list(...)))
 }
 
 #' CSL items
@@ -10043,12 +10057,12 @@ key_office_document_export <- function(client, doc = NULL, format = NULL, params
 
 #' Export for a citation manager
 #'
-#' Writes a .docx copy whose citations are another manager's: for Zotero (Zotero fields with every work's details, Zotero's style preferences, a Zotero bibliography), for Word (Word's CITATION fields and sources, a BIBLIOGRAPHY field) or plain (citations and bibliography as static text, links and fields removed). The document and its file stay as they are. Key opens any of them again (Zotero's and Word's as round-trip citations). Decks: plain only (a .pptx copy whose citations are static text); no citation manager has a citation form in PowerPoint files. Action `office.document.exportFor` (writes).
+#' Writes a .docx copy whose citations are another manager's: for Zotero (Zotero fields with every work's details, Zotero's style preferences, a Zotero bibliography), for EndNote (EndNote's fields with every work's record, no EndNote record numbers: EndNote matches the works when it next formats), for Word (Word's CITATION fields and sources, a BIBLIOGRAPHY field) or plain (citations and bibliography as static text, links and fields removed). The document and its file stay as they are. Key opens any of them again (Zotero's and Word's as round-trip citations). Decks: plain only (a .pptx copy whose citations are static text); no citation manager has a citation form in PowerPoint files. Action `office.document.exportFor` (writes).
 #'
 #' @param client A client from [key_client()].
 #' @param doc integer, required. The open document (`document.open` / `document.new` answer it as `doc`)
 #' @param path string, required. Where to write the copy, .docx (a deck's: .pptx), not the document's own file
-#' @param target one of "zotero", "word", "plain", required. For Zotero, for Word, or plain citations
+#' @param target one of "zotero", "endnote", "word", "plain", required. For Zotero, for EndNote, for Word, or plain citations
 #' @param ... Other parameters, by name.
 #' @return The action's result, parsed from JSON.
 #' @export
@@ -10345,6 +10359,7 @@ key_office_citation_list <- function(client, doc = NULL, ...) {
 #' @param items array, required. The works it cites, in order
 #' @param note integer. DOCX: 1 footnote, 2 endnote, 0 in the text (default)
 #' @param notes boolean. PPTX: in the slide's notes
+#' @param pieces array. One link per work, as library.cite.render gives them (Key's format); default: one link for the citation
 #' @param position one of "start", "end". DOCX: of the anchor's place (default end)
 #' @param replace object.
 #' @param shape integer or string. PPTX: the shape (id, name, title, body, subtitle)
@@ -10353,8 +10368,8 @@ key_office_citation_list <- function(client, doc = NULL, ...) {
 #' @param ... Other parameters, by name.
 #' @return The action's result, parsed from JSON.
 #' @export
-key_office_citation_insert <- function(client, anchor = NULL, doc = NULL, href = NULL, items = NULL, note = NULL, notes = NULL, position = NULL, replace = NULL, shape = NULL, slide = NULL, text = NULL, ...) {
-  key_run(client, "office.citation.insert", c(list(anchor = anchor, doc = doc, href = href, items = key_array(items), note = note, notes = notes, position = position, replace = replace, shape = shape, slide = slide, text = text), list(...)))
+key_office_citation_insert <- function(client, anchor = NULL, doc = NULL, href = NULL, items = NULL, note = NULL, notes = NULL, pieces = NULL, position = NULL, replace = NULL, shape = NULL, slide = NULL, text = NULL, ...) {
+  key_run(client, "office.citation.insert", c(list(anchor = anchor, doc = doc, href = href, items = key_array(items), note = note, notes = notes, pieces = key_array(pieces), position = position, replace = replace, shape = shape, slide = slide, text = text), list(...)))
 }
 
 #' Update citations
@@ -10413,6 +10428,20 @@ key_office_citation_adopt_key_format <- function(client, doc = NULL, ...) {
   key_run(client, "office.citation.adoptKeyFormat", c(list(doc = doc), list(...)))
 }
 
+#' Set citation format
+#'
+#' The document's citation format: `key` (Key's citations, one link per work, the default), `zotero` or `endnote` (saved as that manager's citation fields, so Zotero or EndNote reads them; EndNote's carry no record numbers). Switching converts the citations already in the document when it is saved, not only new ones. A document that came with Zotero or EndNote citations keeps that format until it is changed here. Action `office.citation.format.set` (writes).
+#'
+#' @param client A client from [key_client()].
+#' @param doc integer, required. The open document (`document.open` / `document.new` answer it as `doc`)
+#' @param format one of "key", "zotero", "endnote", required. The format to save citations in
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_office_citation_format_set <- function(client, doc = NULL, format = NULL, ...) {
+  key_run(client, "office.citation.format.set", c(list(doc = doc, format = format), list(...)))
+}
+
 #' Citation data
 #'
 #' The citation data Key keeps in the document (its style, locale, works known only to this document, decided matches), or null. Action `office.citation.data.get`.
@@ -10459,20 +10488,39 @@ key_office_bibliography_insert <- function(client, anchor = NULL, doc = NULL, en
   key_run(client, "office.bibliography.insert", c(list(anchor = anchor, doc = doc, entries = key_array(entries), hangingIndent = hangingIndent, position = position, slide = slide, title = title), list(...)))
 }
 
-#' Zotero field for a citation
+#' Citation in a document format
 #'
-#' What a citation of library works is in Zotero's own form, for an app Key does not edit: `code`, Word's field code (` ADDIN ZOTERO_ITEM CSL_CITATION {…} `), and `mark`, the name of a LibreOffice reference mark (`ZOTERO_ITEM CSL_CITATION {…} RND…`). Key's Word and LibreOffice add-ins insert them, so Zotero and Key (round-trip mode) both read the citation. `csl` carries the works as CSL-JSON; `text` is the citation as key-cite formatted it. Action `office.citation.zoteroField`.
+#' A citation of library works in the format chosen for the document, for an app Key does not edit (Key's Word and LibreOffice add-ins). `key` (the default): its `pieces`, one link per work, each carrying the citation's `group` and all its works (pass `pieces` from library.cite.render, or `text` with its `parts`). `zotero`: `code`, Word's field code (` ADDIN ZOTERO_ITEM CSL_CITATION {…} `), and `mark`, a LibreOffice reference mark's name, so Zotero and Key's round-trip mode read it. `endnote` (Word only): `code`, Word's EndNote field, and a `notice` (no EndNote record numbers: EndNote matches the works when it next formats). `csl` carries the works as CSL-JSON; `text` is the citation as key-cite formatted it. Replaces citations.zoteroField (office.citation.zoteroField), which is this with `format: zotero`. Action `office.citation.field`.
 #'
 #' @param client A client from [key_client()].
-#' @param csl array, required. The cited works
+#' @param csl array. The cited works
+#' @param format one of "key", "zotero", "endnote". The document's citation format (default key)
+#' @param group string. Key's format: the citation's group id (kept when it is written again)
 #' @param items array, required. The works it cites, with locators
 #' @param noteIndex integer. Footnote number; 0 or absent in the text
-#' @param text string, required. The citation as formatted
+#' @param parts array. Key's format: where each work's text is
+#' @param pieces array. Key's format: the citation's links
+#' @param target one of "word", "libreoffice". Where it goes (default word)
+#' @param text string. The citation as formatted
 #' @param ... Other parameters, by name.
 #' @return The action's result, parsed from JSON.
 #' @export
-key_office_citation_zotero_field <- function(client, csl = NULL, items = NULL, noteIndex = NULL, text = NULL, ...) {
-  key_run(client, "office.citation.zoteroField", c(list(csl = key_array(csl), items = key_array(items), noteIndex = noteIndex, text = text), list(...)))
+key_office_citation_field <- function(client, csl = NULL, format = NULL, group = NULL, items = NULL, noteIndex = NULL, parts = NULL, pieces = NULL, target = NULL, text = NULL, ...) {
+  key_run(client, "office.citation.field", c(list(csl = key_array(csl), format = format, group = group, items = key_array(items), noteIndex = noteIndex, parts = key_array(parts), pieces = key_array(pieces), target = target, text = text), list(...)))
+}
+
+#' Read an app's citations
+#'
+#' The citations in a document Key does not edit (Key's Word and LibreOffice add-ins read their document with it), and its citation format. `links`: the document's Key links in order, each `{href, text, between?}` (`between`: the text since the link before; absent at a paragraph's start); adjacent links of one group are one citation, a lone or older one-link citation its own, and a citation whose links no longer match it is marked `repair`. `fields`: its citation field codes (Word's, or LibreOffice's reference mark names), Zotero's and EndNote's. `format` is zotero or endnote when the document holds those, key when it holds Key's links, else absent. Action `office.citation.read`.
+#'
+#' @param client A client from [key_client()].
+#' @param fields array. The document's Zotero and EndNote citation fields
+#' @param links array. The document's Key links in order
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_office_citation_read <- function(client, fields = NULL, links = NULL, ...) {
+  key_run(client, "office.citation.read", c(list(fields = key_array(fields), links = key_array(links)), list(...)))
 }
 
 #' Find plain-text citations
@@ -10616,7 +10664,7 @@ key_office_addin_status <- function(client, app = NULL, ...) {
 
 #' Install Key Cite
 #'
-#' Installs (or updates) Key Cite in Word (its manifest in Word's add-in folder, pointing at the local API) or LibreOffice (LibreOffice's own unopkg, once LibreOffice has closed). Key Cite inserts citations as Zotero writes them, which Key builds (citations.zoteroField). The app picks it up when it next starts. Action `office.addin.install` (writes).
+#' Installs (or updates) Key Cite in Word (its manifest in Word's add-in folder, pointing at the local API) or LibreOffice (LibreOffice's own unopkg, once LibreOffice has closed). Key Cite inserts citations in the document's format (Key's, Zotero's, or in Word EndNote's), which Key builds (citations.field). The app picks it up when it next starts. Action `office.addin.install` (writes).
 #'
 #' @param client A client from [key_client()].
 #' @param app one of "word", "libreoffice", required. The app: word or libreoffice
@@ -12553,7 +12601,7 @@ key_ai_status <- function(client, ...) {
 
 #' List AI providers
 #'
-#' Key Settings › AI assistant: every provider, the chosen one, its address and model, and whether a key is saved (its last four characters only). Action `ai.providers`.
+#' Settings › Key’s AI: every provider, the chosen one, its address and model, and whether a key is saved (its last four characters only). Action `ai.providers`.
 #'
 #' @param client A client from [key_client()].
 #' @param ... Other parameters, by name.
@@ -12715,7 +12763,7 @@ key_ai_suggest_tag_merges <- function(client, tags = NULL, instruction = NULL, .
 
 #' Local API status
 #'
-#' Settings › Local API: whether the server listens, its port, the clients, their live use and the agent sessions. Action `api.status`.
+#' Settings › Local API & command line: whether the server listens, its port, the clients, their live use and the agent sessions. Action `api.status`.
 #'
 #' @param client A client from [key_client()].
 #' @param ... Other parameters, by name.
@@ -12727,7 +12775,7 @@ key_api_status <- function(client, ...) {
 
 #' Configure the local API
 #'
-#' Settings › Local API: turn local connections on or off and choose the port. Action `api.configure` (writes).
+#' Settings › Local API & command line: turn local connections on or off and choose the port. Action `api.configure` (writes).
 #'
 #' @param client A client from [key_client()].
 #' @param enabled boolean, required.
@@ -12741,7 +12789,7 @@ key_api_configure <- function(client, enabled = NULL, port = NULL, ...) {
 
 #' Add an API client
 #'
-#' Settings › Local API: make a client with its grant and show its token once. Action `api.clients.issue` (writes).
+#' Settings › Local API & command line: make a client with its grant and show its token once. Action `api.clients.issue` (writes).
 #'
 #' @param client A client from [key_client()].
 #' @param name string, required.
@@ -12755,7 +12803,7 @@ key_api_clients_issue <- function(client, name = NULL, grant = NULL, ...) {
 
 #' Change an API client's access
 #'
-#' Settings › Local API: change what a client may do; it applies from the client's next request. Action `api.clients.update` (writes).
+#' Settings › Local API & command line: change what a client may do; it applies from the client's next request. Action `api.clients.update` (writes).
 #'
 #' @param client A client from [key_client()].
 #' @param id string, required.
@@ -12769,7 +12817,7 @@ key_api_clients_update <- function(client, id = NULL, grant = NULL, ...) {
 
 #' Revoke an API client
 #'
-#' Settings › Local API: end a client's access; its streams close and later requests are refused. Action `api.clients.revoke` (writes).
+#' Settings › Local API & command line: end a client's access; its streams close and later requests are refused. Action `api.clients.revoke` (writes).
 #'
 #' @param client A client from [key_client()].
 #' @param id string, required.
@@ -12782,7 +12830,7 @@ key_api_clients_revoke <- function(client, id = NULL, ...) {
 
 #' API client activity
 #'
-#' Settings › Local API: a client's recent calls over REST, MCP and the CLI, from the audit log. Action `api.clients.activity`.
+#' Settings › Local API & command line: a client's recent calls over REST, MCP and the CLI, from the audit log. Action `api.clients.activity`.
 #'
 #' @param client A client from [key_client()].
 #' @param clientId string, required.
@@ -12795,7 +12843,7 @@ key_api_clients_activity <- function(client, clientId = NULL, ...) {
 
 #' Stop an agent session
 #'
-#' Settings › Local API: revoke an agent session's caller and stop its thread. Action `api.sessions.stop` (writes).
+#' Settings › Local API & command line: revoke an agent session's caller and stop its thread. Action `api.sessions.stop` (writes).
 #'
 #' @param client A client from [key_client()].
 #' @param id string, required.
@@ -12922,7 +12970,7 @@ key_browser_bridge_pill_set <- function(client, settings = NULL, ...) {
 
 #' Command-line tool status
 #'
-#' Settings › Command Line: the bundled key tool, where it can be linked, and whether those folders are on the PATH. Action `cli.install.status`.
+#' Settings › Local API & command line: the bundled key tool, where it can be linked, and whether those folders are on the PATH. Action `cli.install.status`.
 #'
 #' @param client A client from [key_client()].
 #' @param ... Other parameters, by name.
@@ -12934,7 +12982,7 @@ key_cli_install_status <- function(client, ...) {
 
 #' Install the command-line tool
 #'
-#' Settings › Command Line: link the bundled key tool into a folder. Action `cli.install.add` (writes).
+#' Settings › Local API & command line: link the bundled key tool into a folder. Action `cli.install.add` (writes).
 #'
 #' @param client A client from [key_client()].
 #' @param dir string, required.
@@ -12947,7 +12995,7 @@ key_cli_install_add <- function(client, dir = NULL, ...) {
 
 #' Uninstall the command-line tool
 #'
-#' Settings › Command Line: remove Key's key link from a folder. Action `cli.install.remove` (writes).
+#' Settings › Local API & command line: remove Key's key link from a folder. Action `cli.install.remove` (writes).
 #'
 #' @param client A client from [key_client()].
 #' @param dir string, required.
@@ -13187,7 +13235,7 @@ key_library_find_all <- function(client, counted = NULL, filters = NULL, kinds =
 
 #' List web search providers
 #'
-#' The scholarly catalogues and web search engines, whether each is on, its key and the filters it applies (Key Settings › Web & browser). Action `web.providers`.
+#' The scholarly catalogues and web search engines, whether each is on, its key and the filters it applies (Settings › Web search). Action `web.providers`.
 #'
 #' @param client A client from [key_client()].
 #' @param ... Other parameters, by name.
@@ -13535,6 +13583,7 @@ key_actions_workspace <- c(
   "library.cite.attribution" = TRUE,
   "library.cite.resolve" = TRUE,
   "library.cite.links" = TRUE,
+  "library.cite.group" = TRUE,
   "library.cite.items" = TRUE,
   "library.cite.styles" = TRUE,
   "library.cite.installStyle" = TRUE,
@@ -14129,10 +14178,12 @@ key_actions_workspace <- c(
   "office.citation.convert" = FALSE,
   "office.citation.remove" = FALSE,
   "office.citation.adoptKeyFormat" = FALSE,
+  "office.citation.format.set" = FALSE,
   "office.citation.data.get" = FALSE,
   "office.citation.data.set" = FALSE,
   "office.bibliography.insert" = FALSE,
-  "office.citation.zoteroField" = FALSE,
+  "office.citation.field" = FALSE,
+  "office.citation.read" = FALSE,
   "office.citation.scanText" = FALSE,
   "office.engine.commands" = FALSE,
   "office.engine.command" = FALSE,

@@ -12997,10 +12997,24 @@
     {
       "name": "library_cite_render",
       "title": "Render citations",
-      "description": "Render citations (each a list of items with locators and options) and a bibliography in a style and locale (default the workspace's, then the app's, then APA). ids alone renders their bibliography; sources and cslItems add works outside the library. links adds each citation's public link (hrefs) for this workspace.",
+      "description": "Render citations (each a list of items with locators and options) and a bibliography in a style and locale (default the workspace's, then the app's, then APA). ids alone renders their bibliography; sources and cslItems add works outside the library. links adds each citation's public link (hrefs) for this workspace. Each citation comes with its pieces, one link per work (Key's addresses, or public links with links), carrying its group (the citation's group, kept when given); as (html, markdown, text) adds them written that way (written), for writers outside Key.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "as": {
+            "items": {
+              "enum": [
+                "html",
+                "markdown",
+                "text"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "bibliography": {
             "type": [
               "boolean",
@@ -13334,6 +13348,89 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_cite_group",
+      "title": "Read citation links",
+      "description": "A document's citation links (Key's or public ones), in order, read back as citations: adjacent links of one group (one link per work) are one citation, an older one-link citation is its own (legacy), and a citation whose links no longer match it is marked repair. between is the text since the link before (absent at a paragraph's start). Each group names its links by index, its group id, works (with locators) and text.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "links": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "links"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "groups": {
+                "items": {
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "groups"
+            ],
+            "type": "object"
           },
           "error": {
             "type": "object",
@@ -62547,7 +62644,7 @@
     {
       "name": "office_document_exportFor",
       "title": "Export for a citation manager",
-      "description": "Writes a .docx copy whose citations are another manager's: for Zotero (Zotero fields with every work's details, Zotero's style preferences, a Zotero bibliography), for Word (Word's CITATION fields and sources, a BIBLIOGRAPHY field) or plain (citations and bibliography as static text, links and fields removed). The document and its file stay as they are. Key opens any of them again (Zotero's and Word's as round-trip citations). Decks: plain only (a .pptx copy whose citations are static text); no citation manager has a citation form in PowerPoint files.",
+      "description": "Writes a .docx copy whose citations are another manager's: for Zotero (Zotero fields with every work's details, Zotero's style preferences, a Zotero bibliography), for EndNote (EndNote's fields with every work's record, no EndNote record numbers: EndNote matches the works when it next formats), for Word (Word's CITATION fields and sources, a BIBLIOGRAPHY field) or plain (citations and bibliography as static text, links and fields removed). The document and its file stay as they are. Key opens any of them again (Zotero's and Word's as round-trip citations). Decks: plain only (a .pptx copy whose citations are static text); no citation manager has a citation form in PowerPoint files.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -62561,9 +62658,10 @@
             "type": "string"
           },
           "target": {
-            "description": "For Zotero, for Word, or plain citations",
+            "description": "For Zotero, for EndNote, for Word, or plain citations",
             "enum": [
               "zotero",
+              "endnote",
               "word",
               "plain"
             ],
@@ -64475,6 +64573,10 @@
                       "description": "",
                       "type": "boolean"
                     },
+                    "group": {
+                      "description": "Key's, one link per work: the group id its links carry",
+                      "type": "string"
+                    },
                     "id": {
                       "description": "Stable while the document is open",
                       "type": "string"
@@ -64532,6 +64634,10 @@
                       "description": "key, zotero, mendeley, endnote, citavi, word, other",
                       "type": "string"
                     },
+                    "legacy": {
+                      "description": "Key's older one-link form: written per work when next rewritten",
+                      "type": "boolean"
+                    },
                     "manager": {
                       "description": "",
                       "type": "string"
@@ -64547,6 +64653,10 @@
                     "page": {
                       "description": "DOCX, 0-based",
                       "type": "integer"
+                    },
+                    "repair": {
+                      "description": "Key's: its links no longer match it (split or edited by hand); refreshing rewrites them",
+                      "type": "boolean"
                     },
                     "slide": {
                       "description": "PPTX, 0-based",
@@ -64710,6 +64820,13 @@
           "notes": {
             "description": "PPTX: in the slide's notes",
             "type": "boolean"
+          },
+          "pieces": {
+            "description": "One link per work, as library.cite.render gives them (Key's format); default: one link for the citation",
+            "items": {
+              "description": "{text, href?}"
+            },
+            "type": "array"
           },
           "position": {
             "description": "DOCX: of the anchor's place (default end)",
@@ -64927,6 +65044,13 @@
                       "id"
                     ],
                     "type": "object"
+                  },
+                  "type": "array"
+                },
+                "pieces": {
+                  "description": "One link per work, as library.cite.render gives them (Key's format); default: one link for the citation",
+                  "items": {
+                    "description": "{text, href?}"
                   },
                   "type": "array"
                 },
@@ -65302,6 +65426,94 @@
       }
     },
     {
+      "name": "office_citation_format_set",
+      "title": "Set citation format",
+      "description": "The document's citation format: `key` (Key's citations, one link per work, the default), `zotero` or `endnote` (saved as that manager's citation fields, so Zotero or EndNote reads them; EndNote's carry no record numbers). Switching converts the citations already in the document when it is saved, not only new ones. A document that came with Zotero or EndNote citations keeps that format until it is changed here.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "doc": {
+            "description": "The open document (`document.open` / `document.new` answer it as `doc`)",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "format": {
+            "description": "The format to save citations in",
+            "enum": [
+              "key",
+              "zotero",
+              "endnote"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "doc",
+          "format"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "additionalProperties": false,
+            "properties": {
+              "changed": {
+                "description": "Whether it changed",
+                "type": "boolean"
+              },
+              "format": {
+                "description": "The format now",
+                "type": "string"
+              }
+            },
+            "required": [
+              "format",
+              "changed"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
       "name": "office_citation_data_get",
       "title": "Citation data",
       "description": "The citation data Key keeps in the document (its style, locale, works known only to this document, decided matches), or null.",
@@ -65572,9 +65784,9 @@
       }
     },
     {
-      "name": "office_citation_zoteroField",
-      "title": "Zotero field for a citation",
-      "description": "What a citation of library works is in Zotero's own form, for an app Key does not edit: `code`, Word's field code (` ADDIN ZOTERO_ITEM CSL_CITATION {…} `), and `mark`, the name of a LibreOffice reference mark (`ZOTERO_ITEM CSL_CITATION {…} RND…`). Key's Word and LibreOffice add-ins insert them, so Zotero and Key (round-trip mode) both read the citation. `csl` carries the works as CSL-JSON; `text` is the citation as key-cite formatted it.",
+      "name": "office_citation_field",
+      "title": "Citation in a document format",
+      "description": "A citation of library works in the format chosen for the document, for an app Key does not edit (Key's Word and LibreOffice add-ins). `key` (the default): its `pieces`, one link per work, each carrying the citation's `group` and all its works (pass `pieces` from library.cite.render, or `text` with its `parts`). `zotero`: `code`, Word's field code (` ADDIN ZOTERO_ITEM CSL_CITATION {…} `), and `mark`, a LibreOffice reference mark's name, so Zotero and Key's round-trip mode read it. `endnote` (Word only): `code`, Word's EndNote field, and a `notice` (no EndNote record numbers: EndNote matches the works when it next formats). `csl` carries the works as CSL-JSON; `text` is the citation as key-cite formatted it. Replaces citations.zoteroField (office.citation.zoteroField), which is this with `format: zotero`.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -65584,6 +65796,19 @@
               "description": "A work as CSL-JSON, with its library `id`"
             },
             "type": "array"
+          },
+          "format": {
+            "description": "The document's citation format (default key)",
+            "enum": [
+              "key",
+              "zotero",
+              "endnote"
+            ],
+            "type": "string"
+          },
+          "group": {
+            "description": "Key's format: the citation's group id (kept when it is written again)",
+            "type": "string"
           },
           "items": {
             "description": "The works it cites, with locators",
@@ -65634,16 +65859,146 @@
             "description": "Footnote number; 0 or absent in the text",
             "type": "integer"
           },
+          "parts": {
+            "description": "Key's format: where each work's text is",
+            "items": {
+              "description": "{text, item?}: the formatted text cut by work, as library.cite.render gives it"
+            },
+            "type": "array"
+          },
+          "pieces": {
+            "description": "Key's format: the citation's links",
+            "items": {
+              "description": "{text, href}: one link per work, as library.cite.render gives them"
+            },
+            "type": "array"
+          },
+          "target": {
+            "description": "Where it goes (default word)",
+            "enum": [
+              "word",
+              "libreoffice"
+            ],
+            "type": "string"
+          },
           "text": {
             "description": "The citation as formatted",
             "type": "string"
           }
         },
         "required": [
-          "items",
-          "csl",
-          "text"
+          "items"
         ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "The citation in that format",
+            "properties": {
+              "code": {
+                "description": "Zotero, EndNote: Word's field code",
+                "type": "string"
+              },
+              "format": {
+                "description": "The format written",
+                "enum": [
+                  "key",
+                  "zotero",
+                  "endnote"
+                ],
+                "type": "string"
+              },
+              "group": {
+                "description": "Key's format: the group id its links carry",
+                "type": "string"
+              },
+              "mark": {
+                "description": "Zotero: LibreOffice's reference mark name",
+                "type": "string"
+              },
+              "notice": {
+                "description": "EndNote: what Key could not write",
+                "type": "string"
+              },
+              "pieces": {
+                "description": "Key's format: one link per work",
+                "items": {
+                  "description": "{text, href?}"
+                },
+                "type": "array"
+              },
+              "text": {
+                "description": "Key's format: the citation's text",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "office_citation_read",
+      "title": "Read an app's citations",
+      "description": "The citations in a document Key does not edit (Key's Word and LibreOffice add-ins read their document with it), and its citation format. `links`: the document's Key links in order, each `{href, text, between?}` (`between`: the text since the link before; absent at a paragraph's start); adjacent links of one group are one citation, a lone or older one-link citation its own, and a citation whose links no longer match it is marked `repair`. `fields`: its citation field codes (Word's, or LibreOffice's reference mark names), Zotero's and EndNote's. `format` is zotero or endnote when the document holds those, key when it holds Key's links, else absent.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "fields": {
+            "description": "The document's Zotero and EndNote citation fields",
+            "items": {
+              "description": "A field code or reference mark name",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "links": {
+            "description": "The document's Key links in order",
+            "items": {
+              "description": "{href, text, between?}"
+            },
+            "type": "array"
+          }
+        },
+        "required": [],
         "type": "object"
       },
       "outputSchema": {
@@ -65652,18 +66007,25 @@
           "result": {
             "additionalProperties": false,
             "properties": {
-              "code": {
-                "description": "Word's field code",
-                "type": "string"
+              "citations": {
+                "description": "Its citations: fields first, then Key's",
+                "items": {
+                  "description": "{format, items, group?, text?, links?, legacy?, repair?}"
+                },
+                "type": "array"
               },
-              "mark": {
-                "description": "LibreOffice's reference mark name",
+              "format": {
+                "description": "The document's citation format; absent when it has no citations yet",
+                "enum": [
+                  "key",
+                  "zotero",
+                  "endnote"
+                ],
                 "type": "string"
               }
             },
             "required": [
-              "code",
-              "mark"
+              "citations"
             ],
             "type": "object"
           },
@@ -66797,7 +67159,7 @@
     {
       "name": "office_addin_install",
       "title": "Install Key Cite",
-      "description": "Installs (or updates) Key Cite in Word (its manifest in Word's add-in folder, pointing at the local API) or LibreOffice (LibreOffice's own unopkg, once LibreOffice has closed). Key Cite inserts citations as Zotero writes them, which Key builds (citations.zoteroField). The app picks it up when it next starts.",
+      "description": "Installs (or updates) Key Cite in Word (its manifest in Word's add-in folder, pointing at the local API) or LibreOffice (LibreOffice's own unopkg, once LibreOffice has closed). Key Cite inserts citations in the document's format (Key's, Zotero's, or in Word EndNote's), which Key builds (citations.field). The app picks it up when it next starts.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -92629,7 +92991,7 @@
     {
       "name": "ai_providers",
       "title": "List AI providers",
-      "description": "Key Settings › AI assistant: every provider, the chosen one, its address and model, and whether a key is saved (its last four characters only).",
+      "description": "Settings › Key’s AI: every provider, the chosen one, its address and model, and whether a key is saved (its last four characters only).",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -93437,7 +93799,7 @@
     {
       "name": "api_status",
       "title": "Local API status",
-      "description": "Settings › Local API: whether the server listens, its port, the clients, their live use and the agent sessions.",
+      "description": "Settings › Local API & command line: whether the server listens, its port, the clients, their live use and the agent sessions.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -93496,7 +93858,7 @@
     {
       "name": "api_configure",
       "title": "Configure the local API",
-      "description": "Settings › Local API: turn local connections on or off and choose the port.",
+      "description": "Settings › Local API & command line: turn local connections on or off and choose the port.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -93565,7 +93927,7 @@
     {
       "name": "api_clients_issue",
       "title": "Add an API client",
-      "description": "Settings › Local API: make a client with its grant and show its token once.",
+      "description": "Settings › Local API & command line: make a client with its grant and show its token once.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -93634,7 +93996,7 @@
     {
       "name": "api_clients_update",
       "title": "Change an API client's access",
-      "description": "Settings › Local API: change what a client may do; it applies from the client's next request.",
+      "description": "Settings › Local API & command line: change what a client may do; it applies from the client's next request.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -93705,7 +94067,7 @@
     {
       "name": "api_clients_revoke",
       "title": "Revoke an API client",
-      "description": "Settings › Local API: end a client's access; its streams close and later requests are refused.",
+      "description": "Settings › Local API & command line: end a client's access; its streams close and later requests are refused.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -93772,7 +94134,7 @@
     {
       "name": "api_clients_activity",
       "title": "API client activity",
-      "description": "Settings › Local API: a client's recent calls over REST, MCP and the CLI, from the audit log.",
+      "description": "Settings › Local API & command line: a client's recent calls over REST, MCP and the CLI, from the audit log.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -93839,7 +94201,7 @@
     {
       "name": "api_sessions_stop",
       "title": "Stop an agent session",
-      "description": "Settings › Local API: revoke an agent session's caller and stop its thread.",
+      "description": "Settings › Local API & command line: revoke an agent session's caller and stop its thread.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -94482,7 +94844,7 @@
     {
       "name": "cli_install_status",
       "title": "Command-line tool status",
-      "description": "Settings › Command Line: the bundled key tool, where it can be linked, and whether those folders are on the PATH.",
+      "description": "Settings › Local API & command line: the bundled key tool, where it can be linked, and whether those folders are on the PATH.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -94541,7 +94903,7 @@
     {
       "name": "cli_install_add",
       "title": "Install the command-line tool",
-      "description": "Settings › Command Line: link the bundled key tool into a folder.",
+      "description": "Settings › Local API & command line: link the bundled key tool into a folder.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -94606,7 +94968,7 @@
     {
       "name": "cli_install_remove",
       "title": "Uninstall the command-line tool",
-      "description": "Settings › Command Line: remove Key's key link from a folder.",
+      "description": "Settings › Local API & command line: remove Key's key link from a folder.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -95981,7 +96343,7 @@
     {
       "name": "web_providers",
       "title": "List web search providers",
-      "description": "The scholarly catalogues and web search engines, whether each is on, its key and the filters it applies (Key Settings › Web & browser).",
+      "description": "The scholarly catalogues and web search engines, whether each is on, its key and the filters it applies (Settings › Web search).",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,

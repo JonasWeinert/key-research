@@ -128,10 +128,11 @@ LibraryCanvasGetParams = TypedDict("LibraryCanvasGetParams", {"id": str, "worksp
 LibraryCanvasCreateParams = TypedDict("LibraryCanvasCreateParams", {"title": Optional[str], "workspaceId": str}, total=False)
 LibraryCanvasSaveParams = TypedDict("LibraryCanvasSaveParams", {"doc": Optional[Dict[str, Any]], "id": Optional[str], "title": Optional[str], "workspaceId": str}, total=False)
 LibraryCanvasDeleteParams = TypedDict("LibraryCanvasDeleteParams", {"id": str, "workspaceId": str}, total=False)
-LibraryCiteRenderParams = TypedDict("LibraryCiteRenderParams", {"bibliography": Optional[bool], "citations": Optional[List[Dict[str, Any]]], "cslItems": Optional[List[Dict[str, Any]]], "ids": Optional[List[str]], "links": Optional[bool], "locale": Optional[str], "sources": Optional[List[Dict[str, Any]]], "style": Optional[str], "workspaceId": str}, total=False)
+LibraryCiteRenderParams = TypedDict("LibraryCiteRenderParams", {"as": Optional[List[Literal["html", "markdown", "text"]]], "bibliography": Optional[bool], "citations": Optional[List[Dict[str, Any]]], "cslItems": Optional[List[Dict[str, Any]]], "ids": Optional[List[str]], "links": Optional[bool], "locale": Optional[str], "sources": Optional[List[Dict[str, Any]]], "style": Optional[str], "workspaceId": str}, total=False)
 LibraryCiteAttributionParams = TypedDict("LibraryCiteAttributionParams", {"id": str, "label": Optional[str], "locale": Optional[str], "page": Optional[str], "style": Optional[str], "workspaceId": str}, total=False)
 LibraryCiteResolveParams = TypedDict("LibraryCiteResolveParams", {"url": str, "workspaceId": str}, total=False)
 LibraryCiteLinksParams = TypedDict("LibraryCiteLinksParams", {"citations": List[Dict[str, Any]], "cslItems": Optional[List[Dict[str, Any]]], "workspaceId": str}, total=False)
+LibraryCiteGroupParams = TypedDict("LibraryCiteGroupParams", {"links": List[Dict[str, Any]], "workspaceId": str}, total=False)
 LibraryCiteItemsParams = TypedDict("LibraryCiteItemsParams", {"ids": List[str], "workspaceId": str}, total=False)
 LibraryCiteStylesParams = TypedDict("LibraryCiteStylesParams", {"workspaceId": str}, total=False)
 LibraryCiteInstallStyleParams = TypedDict("LibraryCiteInstallStyleParams", {"url": Optional[str], "workspaceId": str, "xml": Optional[str]}, total=False)
@@ -702,7 +703,7 @@ OfficeDocumentOpenParams = TypedDict("OfficeDocumentOpenParams", {"password": st
 OfficeDocumentNewParams = TypedDict("OfficeDocumentNewParams", {"kind": Literal["docx", "pptx"], "template": str, "theme": str}, total=False)
 OfficeDocumentSaveParams = TypedDict("OfficeDocumentSaveParams", {"doc": int, "format": str, "path": str}, total=False)
 OfficeDocumentExportParams = TypedDict("OfficeDocumentExportParams", {"doc": int, "format": str, "params": Dict[str, Any], "path": str}, total=False)
-OfficeDocumentExportForParams = TypedDict("OfficeDocumentExportForParams", {"doc": int, "path": str, "target": Literal["zotero", "word", "plain"]}, total=False)
+OfficeDocumentExportForParams = TypedDict("OfficeDocumentExportForParams", {"doc": int, "path": str, "target": Literal["zotero", "endnote", "word", "plain"]}, total=False)
 OfficeDocumentCloseParams = TypedDict("OfficeDocumentCloseParams", {"doc": int}, total=False)
 OfficeDocumentInfoParams = TypedDict("OfficeDocumentInfoParams", {"doc": int}, total=False)
 OfficeDocumentSetPropertiesParams = TypedDict("OfficeDocumentSetPropertiesParams", {"author": str, "category": str, "comments": str, "doc": int, "keywords": str, "subject": str, "title": str}, total=False)
@@ -721,15 +722,17 @@ OfficeSlideMoveParams = TypedDict("OfficeSlideMoveParams", {"doc": int, "slide":
 OfficeSlideDeleteParams = TypedDict("OfficeSlideDeleteParams", {"doc": int, "slide": Union[int, str]}, total=False)
 OfficeSlideNotesParams = TypedDict("OfficeSlideNotesParams", {"doc": int, "slide": Union[int, str], "text": str}, total=False)
 OfficeCitationListParams = TypedDict("OfficeCitationListParams", {"doc": int}, total=False)
-OfficeCitationInsertParams = TypedDict("OfficeCitationInsertParams", {"anchor": str, "doc": int, "href": str, "items": List[Dict[str, Any]], "note": int, "notes": bool, "position": Literal["start", "end"], "replace": Dict[str, Any], "shape": Union[int, str], "slide": Union[int, str], "text": str}, total=False)
+OfficeCitationInsertParams = TypedDict("OfficeCitationInsertParams", {"anchor": str, "doc": int, "href": str, "items": List[Dict[str, Any]], "note": int, "notes": bool, "pieces": List[Any], "position": Literal["start", "end"], "replace": Dict[str, Any], "shape": Union[int, str], "slide": Union[int, str], "text": str}, total=False)
 OfficeCitationUpdateParams = TypedDict("OfficeCitationUpdateParams", {"bibliography": Dict[str, Any], "doc": int, "updates": List[Dict[str, Any]]}, total=False)
 OfficeCitationConvertParams = TypedDict("OfficeCitationConvertParams", {"conversions": List[Dict[str, Any]], "doc": int}, total=False)
 OfficeCitationRemoveParams = TypedDict("OfficeCitationRemoveParams", {"doc": int, "id": str}, total=False)
 OfficeCitationAdoptKeyFormatParams = TypedDict("OfficeCitationAdoptKeyFormatParams", {"doc": int}, total=False)
+OfficeCitationFormatSetParams = TypedDict("OfficeCitationFormatSetParams", {"doc": int, "format": Literal["key", "zotero", "endnote"]}, total=False)
 OfficeCitationDataGetParams = TypedDict("OfficeCitationDataGetParams", {"doc": int}, total=False)
 OfficeCitationDataSetParams = TypedDict("OfficeCitationDataSetParams", {"data": Dict[str, Any], "doc": int}, total=False)
 OfficeBibliographyInsertParams = TypedDict("OfficeBibliographyInsertParams", {"anchor": str, "doc": int, "entries": List[Dict[str, Any]], "hangingIndent": bool, "position": Literal["start", "end"], "slide": Union[int, str], "title": str}, total=False)
-OfficeCitationZoteroFieldParams = TypedDict("OfficeCitationZoteroFieldParams", {"csl": List[Any], "items": List[Dict[str, Any]], "noteIndex": int, "text": str}, total=False)
+OfficeCitationFieldParams = TypedDict("OfficeCitationFieldParams", {"csl": List[Any], "format": Literal["key", "zotero", "endnote"], "group": str, "items": List[Dict[str, Any]], "noteIndex": int, "parts": List[Any], "pieces": List[Any], "target": Literal["word", "libreoffice"], "text": str}, total=False)
+OfficeCitationReadParams = TypedDict("OfficeCitationReadParams", {"fields": List[str], "links": List[Any]}, total=False)
 OfficeCitationScanTextParams = TypedDict("OfficeCitationScanTextParams", {"doc": int, "library": List[Any]}, total=False)
 OfficeEngineCommandsParams = TypedDict("OfficeEngineCommandsParams", {"doc": int, "filter": str, "kind": Literal["docx", "pptx"]}, total=False)
 OfficeEngineCommandParams = TypedDict("OfficeEngineCommandParams", {"doc": int, "id": str, "params": Dict[str, Any]}, total=False)
@@ -1099,7 +1102,7 @@ class AiActions(Namespace):
         return self._run("ai.status", params, kwargs)
 
     def providers(self, params: Optional[AiProvidersParams] = None, /, **kwargs: Any) -> Any:
-        "List AI providers\n\nKey Settings › AI assistant: every provider, the chosen one, its address and model, and whether a key is saved (its last four characters only).\n\nAction `ai.providers`."
+        "List AI providers\n\nSettings › Key’s AI: every provider, the chosen one, its address and model, and whether a key is saved (its last four characters only).\n\nAction `ai.providers`."
         return self._run("ai.providers", params, kwargs)
 
     def choose(self, params: Optional[AiChooseParams] = None, /, **kwargs: Any) -> Any:
@@ -1199,31 +1202,31 @@ class ApiActions(Namespace):
     """The `api.*` actions."""
 
     def status(self, params: Optional[ApiStatusParams] = None, /, **kwargs: Any) -> Any:
-        "Local API status\n\nSettings › Local API: whether the server listens, its port, the clients, their live use and the agent sessions.\n\nAction `api.status`."
+        "Local API status\n\nSettings › Local API & command line: whether the server listens, its port, the clients, their live use and the agent sessions.\n\nAction `api.status`."
         return self._run("api.status", params, kwargs)
 
     def configure(self, params: Optional[ApiConfigureParams] = None, /, **kwargs: Any) -> Any:
-        "Configure the local API\n\nSettings › Local API: turn local connections on or off and choose the port.\n\nAction `api.configure` (writes).\n\nParameters:\n    enabled (boolean, required)\n    port (integer, required)"
+        "Configure the local API\n\nSettings › Local API & command line: turn local connections on or off and choose the port.\n\nAction `api.configure` (writes).\n\nParameters:\n    enabled (boolean, required)\n    port (integer, required)"
         return self._run("api.configure", params, kwargs)
 
     def clients_issue(self, params: Optional[ApiClientsIssueParams] = None, /, **kwargs: Any) -> Any:
-        "Add an API client\n\nSettings › Local API: make a client with its grant and show its token once.\n\nAction `api.clients.issue` (writes).\n\nParameters:\n    name (string, required)\n    grant (object, required)"
+        "Add an API client\n\nSettings › Local API & command line: make a client with its grant and show its token once.\n\nAction `api.clients.issue` (writes).\n\nParameters:\n    name (string, required)\n    grant (object, required)"
         return self._run("api.clients.issue", params, kwargs)
 
     def clients_update(self, params: Optional[ApiClientsUpdateParams] = None, /, **kwargs: Any) -> Any:
-        "Change an API client's access\n\nSettings › Local API: change what a client may do; it applies from the client's next request.\n\nAction `api.clients.update` (writes).\n\nParameters:\n    id (string, required)\n    grant (object, required)"
+        "Change an API client's access\n\nSettings › Local API & command line: change what a client may do; it applies from the client's next request.\n\nAction `api.clients.update` (writes).\n\nParameters:\n    id (string, required)\n    grant (object, required)"
         return self._run("api.clients.update", params, kwargs)
 
     def clients_revoke(self, params: Optional[ApiClientsRevokeParams] = None, /, **kwargs: Any) -> Any:
-        "Revoke an API client\n\nSettings › Local API: end a client's access; its streams close and later requests are refused.\n\nAction `api.clients.revoke` (writes).\n\nParameters:\n    id (string, required)"
+        "Revoke an API client\n\nSettings › Local API & command line: end a client's access; its streams close and later requests are refused.\n\nAction `api.clients.revoke` (writes).\n\nParameters:\n    id (string, required)"
         return self._run("api.clients.revoke", params, kwargs)
 
     def clients_activity(self, params: Optional[ApiClientsActivityParams] = None, /, **kwargs: Any) -> Any:
-        "API client activity\n\nSettings › Local API: a client's recent calls over REST, MCP and the CLI, from the audit log.\n\nAction `api.clients.activity`.\n\nParameters:\n    clientId (string, required)"
+        "API client activity\n\nSettings › Local API & command line: a client's recent calls over REST, MCP and the CLI, from the audit log.\n\nAction `api.clients.activity`.\n\nParameters:\n    clientId (string, required)"
         return self._run("api.clients.activity", params, kwargs)
 
     def sessions_stop(self, params: Optional[ApiSessionsStopParams] = None, /, **kwargs: Any) -> Any:
-        "Stop an agent session\n\nSettings › Local API: revoke an agent session's caller and stop its thread.\n\nAction `api.sessions.stop` (writes).\n\nParameters:\n    id (string, required)"
+        "Stop an agent session\n\nSettings › Local API & command line: revoke an agent session's caller and stop its thread.\n\nAction `api.sessions.stop` (writes).\n\nParameters:\n    id (string, required)"
         return self._run("api.sessions.stop", params, kwargs)
 
 
@@ -1283,15 +1286,15 @@ class CliActions(Namespace):
     """The `cli.*` actions."""
 
     def install_status(self, params: Optional[CliInstallStatusParams] = None, /, **kwargs: Any) -> Any:
-        "Command-line tool status\n\nSettings › Command Line: the bundled key tool, where it can be linked, and whether those folders are on the PATH.\n\nAction `cli.install.status`."
+        "Command-line tool status\n\nSettings › Local API & command line: the bundled key tool, where it can be linked, and whether those folders are on the PATH.\n\nAction `cli.install.status`."
         return self._run("cli.install.status", params, kwargs)
 
     def install_add(self, params: Optional[CliInstallAddParams] = None, /, **kwargs: Any) -> Any:
-        "Install the command-line tool\n\nSettings › Command Line: link the bundled key tool into a folder.\n\nAction `cli.install.add` (writes).\n\nParameters:\n    dir (string, required)"
+        "Install the command-line tool\n\nSettings › Local API & command line: link the bundled key tool into a folder.\n\nAction `cli.install.add` (writes).\n\nParameters:\n    dir (string, required)"
         return self._run("cli.install.add", params, kwargs)
 
     def install_remove(self, params: Optional[CliInstallRemoveParams] = None, /, **kwargs: Any) -> Any:
-        "Uninstall the command-line tool\n\nSettings › Command Line: remove Key's key link from a folder.\n\nAction `cli.install.remove` (writes).\n\nParameters:\n    dir (string, required)"
+        "Uninstall the command-line tool\n\nSettings › Local API & command line: remove Key's key link from a folder.\n\nAction `cli.install.remove` (writes).\n\nParameters:\n    dir (string, required)"
         return self._run("cli.install.remove", params, kwargs)
 
 
@@ -2039,7 +2042,7 @@ class LibraryActions(Namespace):
         return self._run("library.canvas.delete", params, kwargs)
 
     def cite_render(self, params: Optional[LibraryCiteRenderParams] = None, /, **kwargs: Any) -> Any:
-        "Render citations\n\nRender citations (each a list of items with locators and options) and a bibliography in a style and locale (default the workspace's, then the app's, then APA). ids alone renders their bibliography; sources and cslItems add works outside the library. links adds each citation's public link (hrefs) for this workspace.\n\nAction `library.cite.render`.\n\nParameters:\n    bibliography (boolean or null)\n    citations (array or null)\n    cslItems (array or null)\n    ids (array or null)\n    links (boolean or null)\n    locale (string or null)\n    sources (array or null)\n    style (string or null)"
+        "Render citations\n\nRender citations (each a list of items with locators and options) and a bibliography in a style and locale (default the workspace's, then the app's, then APA). ids alone renders their bibliography; sources and cslItems add works outside the library. links adds each citation's public link (hrefs) for this workspace. Each citation comes with its pieces, one link per work (Key's addresses, or public links with links), carrying its group (the citation's group, kept when given); as (html, markdown, text) adds them written that way (written), for writers outside Key.\n\nAction `library.cite.render`.\n\nParameters:\n    as (array or null)\n    bibliography (boolean or null)\n    citations (array or null)\n    cslItems (array or null)\n    ids (array or null)\n    links (boolean or null)\n    locale (string or null)\n    sources (array or null)\n    style (string or null)"
         return self._run("library.cite.render", params, kwargs)
 
     def cite_attribution(self, params: Optional[LibraryCiteAttributionParams] = None, /, **kwargs: Any) -> Any:
@@ -2053,6 +2056,10 @@ class LibraryActions(Namespace):
     def cite_links(self, params: Optional[LibraryCiteLinksParams] = None, /, **kwargs: Any) -> Any:
         "Public citation links\n\nThe public link of each citation (a list of items) from this workspace; cslItems describe works the library lacks.\n\nAction `library.cite.links`.\n\nParameters:\n    citations (array, required)\n    cslItems (array or null)"
         return self._run("library.cite.links", params, kwargs)
+
+    def cite_group(self, params: Optional[LibraryCiteGroupParams] = None, /, **kwargs: Any) -> Any:
+        "Read citation links\n\nA document's citation links (Key's or public ones), in order, read back as citations: adjacent links of one group (one link per work) are one citation, an older one-link citation is its own (legacy), and a citation whose links no longer match it is marked repair. between is the text since the link before (absent at a paragraph's start). Each group names its links by index, its group id, works (with locators) and text.\n\nAction `library.cite.group`.\n\nParameters:\n    links (array, required)"
+        return self._run("library.cite.group", params, kwargs)
 
     def cite_items(self, params: Optional[LibraryCiteItemsParams] = None, /, **kwargs: Any) -> Any:
         "CSL items\n\nExplicit sources as CSL-JSON items.\n\nAction `library.cite.items`.\n\nParameters:\n    ids (array, required)"
@@ -3087,7 +3094,7 @@ class OfficeActions(Namespace):
         return self._run("office.document.export", params, kwargs)
 
     def document_export_for(self, params: Optional[OfficeDocumentExportForParams] = None, /, **kwargs: Any) -> Any:
-        "Export for a citation manager\n\nWrites a .docx copy whose citations are another manager's: for Zotero (Zotero fields with every work's details, Zotero's style preferences, a Zotero bibliography), for Word (Word's CITATION fields and sources, a BIBLIOGRAPHY field) or plain (citations and bibliography as static text, links and fields removed). The document and its file stay as they are. Key opens any of them again (Zotero's and Word's as round-trip citations). Decks: plain only (a .pptx copy whose citations are static text); no citation manager has a citation form in PowerPoint files.\n\nAction `office.document.exportFor` (writes).\n\nParameters:\n    doc (integer, required): The open document (`document.open` / `document.new` answer it as `doc`)\n    path (string, required): Where to write the copy, .docx (a deck's: .pptx), not the document's own file\n    target (one of \"zotero\", \"word\", \"plain\", required): For Zotero, for Word, or plain citations"
+        "Export for a citation manager\n\nWrites a .docx copy whose citations are another manager's: for Zotero (Zotero fields with every work's details, Zotero's style preferences, a Zotero bibliography), for EndNote (EndNote's fields with every work's record, no EndNote record numbers: EndNote matches the works when it next formats), for Word (Word's CITATION fields and sources, a BIBLIOGRAPHY field) or plain (citations and bibliography as static text, links and fields removed). The document and its file stay as they are. Key opens any of them again (Zotero's and Word's as round-trip citations). Decks: plain only (a .pptx copy whose citations are static text); no citation manager has a citation form in PowerPoint files.\n\nAction `office.document.exportFor` (writes).\n\nParameters:\n    doc (integer, required): The open document (`document.open` / `document.new` answer it as `doc`)\n    path (string, required): Where to write the copy, .docx (a deck's: .pptx), not the document's own file\n    target (one of \"zotero\", \"endnote\", \"word\", \"plain\", required): For Zotero, for EndNote, for Word, or plain citations"
         return self._run("office.document.exportFor", params, kwargs)
 
     def document_close(self, params: Optional[OfficeDocumentCloseParams] = None, /, **kwargs: Any) -> Any:
@@ -3163,7 +3170,7 @@ class OfficeActions(Namespace):
         return self._run("office.citation.list", params, kwargs)
 
     def citation_insert(self, params: Optional[OfficeCitationInsertParams] = None, /, **kwargs: Any) -> Any:
-        "Insert citation\n\nInserts a Key citation of library works with the text Key formatted for it (key-cite), at a place (DOCX: an anchor and position, default where the caret is; PPTX: a slide's shape or notes, at the end of its text), optionally in a footnote or endnote (DOCX), or in place of plain text (DOCX `replace`, from citations.scan). Answers the new citation's id.\n\nAction `office.citation.insert` (writes).\n\nParameters:\n    anchor (string): DOCX: heading:<slug>, bookmark:<name>, start, end; PPTX: the slide\n    doc (integer, required): The open document (`document.open` / `document.new` answer it as `doc`)\n    href (string): Public citation hyperlink built by Key; must match items\n    items (array, required): The works it cites, in order\n    note (integer): DOCX: 1 footnote, 2 endnote, 0 in the text (default)\n    notes (boolean): PPTX: in the slide's notes\n    position (one of \"start\", \"end\"): DOCX: of the anchor's place (default end)\n    replace (object)\n    shape (integer or string): PPTX: the shape (id, name, title, body, subtitle)\n    slide (integer or string): The slide: its 0-based index, or its anchor `slide:<key>` (document.outline)\n    text (string, required): The formatted citation (\"(Doe 2020, p. 4)\")"
+        "Insert citation\n\nInserts a Key citation of library works with the text Key formatted for it (key-cite), at a place (DOCX: an anchor and position, default where the caret is; PPTX: a slide's shape or notes, at the end of its text), optionally in a footnote or endnote (DOCX), or in place of plain text (DOCX `replace`, from citations.scan). Answers the new citation's id.\n\nAction `office.citation.insert` (writes).\n\nParameters:\n    anchor (string): DOCX: heading:<slug>, bookmark:<name>, start, end; PPTX: the slide\n    doc (integer, required): The open document (`document.open` / `document.new` answer it as `doc`)\n    href (string): Public citation hyperlink built by Key; must match items\n    items (array, required): The works it cites, in order\n    note (integer): DOCX: 1 footnote, 2 endnote, 0 in the text (default)\n    notes (boolean): PPTX: in the slide's notes\n    pieces (array): One link per work, as library.cite.render gives them (Key's format); default: one link for the citation\n    position (one of \"start\", \"end\"): DOCX: of the anchor's place (default end)\n    replace (object)\n    shape (integer or string): PPTX: the shape (id, name, title, body, subtitle)\n    slide (integer or string): The slide: its 0-based index, or its anchor `slide:<key>` (document.outline)\n    text (string, required): The formatted citation (\"(Doe 2020, p. 4)\")"
         return self._run("office.citation.insert", params, kwargs)
 
     def citation_update(self, params: Optional[OfficeCitationUpdateParams] = None, /, **kwargs: Any) -> Any:
@@ -3182,6 +3189,10 @@ class OfficeActions(Namespace):
         "Switch to Key format\n\nRound-trip mode off: a Word file opened with Zotero, Mendeley, Word or EndNote citations saves them as Key citations from now on (with Key's citation data), not back in that manager's format. Answers the manager it was saved for (`was`, null when it wasn't in round-trip mode).\n\nAction `office.citation.adoptKeyFormat` (writes).\n\nParameters:\n    doc (integer, required): The open document (`document.open` / `document.new` answer it as `doc`)"
         return self._run("office.citation.adoptKeyFormat", params, kwargs)
 
+    def citation_format_set(self, params: Optional[OfficeCitationFormatSetParams] = None, /, **kwargs: Any) -> Any:
+        "Set citation format\n\nThe document's citation format: `key` (Key's citations, one link per work, the default), `zotero` or `endnote` (saved as that manager's citation fields, so Zotero or EndNote reads them; EndNote's carry no record numbers). Switching converts the citations already in the document when it is saved, not only new ones. A document that came with Zotero or EndNote citations keeps that format until it is changed here.\n\nAction `office.citation.format.set` (writes).\n\nParameters:\n    doc (integer, required): The open document (`document.open` / `document.new` answer it as `doc`)\n    format (one of \"key\", \"zotero\", \"endnote\", required): The format to save citations in"
+        return self._run("office.citation.format.set", params, kwargs)
+
     def citation_data_get(self, params: Optional[OfficeCitationDataGetParams] = None, /, **kwargs: Any) -> Any:
         "Citation data\n\nThe citation data Key keeps in the document (its style, locale, works known only to this document, decided matches), or null.\n\nAction `office.citation.data.get`.\n\nParameters:\n    doc (integer, required): The open document (`document.open` / `document.new` answer it as `doc`)"
         return self._run("office.citation.data.get", params, kwargs)
@@ -3194,9 +3205,13 @@ class OfficeActions(Namespace):
         "Bibliography\n\nPuts the bibliography's entries in the document: rewrites the one there, else inserts one (DOCX: at `anchor`, default the end; PPTX: on `slide`, default a new slide at the end titled `title`).\n\nAction `office.bibliography.insert` (writes).\n\nParameters:\n    anchor (string): DOCX: where a new one goes (heading:…, bookmark:…, start, end)\n    doc (integer, required): The open document (`document.open` / `document.new` answer it as `doc`)\n    entries (array, required): The bibliography's entries in the style's order, as key-cite formats them\n    hangingIndent (boolean): Default true\n    position (one of \"start\", \"end\"): DOCX: of the anchor's place (default end)\n    slide (integer or string): The slide: its 0-based index, or its anchor `slide:<key>` (document.outline)\n    title (string): PPTX: the new slide's title (default References)"
         return self._run("office.bibliography.insert", params, kwargs)
 
-    def citation_zotero_field(self, params: Optional[OfficeCitationZoteroFieldParams] = None, /, **kwargs: Any) -> Any:
-        "Zotero field for a citation\n\nWhat a citation of library works is in Zotero's own form, for an app Key does not edit: `code`, Word's field code (` ADDIN ZOTERO_ITEM CSL_CITATION {…} `), and `mark`, the name of a LibreOffice reference mark (`ZOTERO_ITEM CSL_CITATION {…} RND…`). Key's Word and LibreOffice add-ins insert them, so Zotero and Key (round-trip mode) both read the citation. `csl` carries the works as CSL-JSON; `text` is the citation as key-cite formatted it.\n\nAction `office.citation.zoteroField`.\n\nParameters:\n    csl (array, required): The cited works\n    items (array, required): The works it cites, with locators\n    noteIndex (integer): Footnote number; 0 or absent in the text\n    text (string, required): The citation as formatted"
-        return self._run("office.citation.zoteroField", params, kwargs)
+    def citation_field(self, params: Optional[OfficeCitationFieldParams] = None, /, **kwargs: Any) -> Any:
+        "Citation in a document format\n\nA citation of library works in the format chosen for the document, for an app Key does not edit (Key's Word and LibreOffice add-ins). `key` (the default): its `pieces`, one link per work, each carrying the citation's `group` and all its works (pass `pieces` from library.cite.render, or `text` with its `parts`). `zotero`: `code`, Word's field code (` ADDIN ZOTERO_ITEM CSL_CITATION {…} `), and `mark`, a LibreOffice reference mark's name, so Zotero and Key's round-trip mode read it. `endnote` (Word only): `code`, Word's EndNote field, and a `notice` (no EndNote record numbers: EndNote matches the works when it next formats). `csl` carries the works as CSL-JSON; `text` is the citation as key-cite formatted it. Replaces citations.zoteroField (office.citation.zoteroField), which is this with `format: zotero`.\n\nAction `office.citation.field`.\n\nParameters:\n    csl (array): The cited works\n    format (one of \"key\", \"zotero\", \"endnote\"): The document's citation format (default key)\n    group (string): Key's format: the citation's group id (kept when it is written again)\n    items (array, required): The works it cites, with locators\n    noteIndex (integer): Footnote number; 0 or absent in the text\n    parts (array): Key's format: where each work's text is\n    pieces (array): Key's format: the citation's links\n    target (one of \"word\", \"libreoffice\"): Where it goes (default word)\n    text (string): The citation as formatted"
+        return self._run("office.citation.field", params, kwargs)
+
+    def citation_read(self, params: Optional[OfficeCitationReadParams] = None, /, **kwargs: Any) -> Any:
+        "Read an app's citations\n\nThe citations in a document Key does not edit (Key's Word and LibreOffice add-ins read their document with it), and its citation format. `links`: the document's Key links in order, each `{href, text, between?}` (`between`: the text since the link before; absent at a paragraph's start); adjacent links of one group are one citation, a lone or older one-link citation its own, and a citation whose links no longer match it is marked `repair`. `fields`: its citation field codes (Word's, or LibreOffice's reference mark names), Zotero's and EndNote's. `format` is zotero or endnote when the document holds those, key when it holds Key's links, else absent.\n\nAction `office.citation.read`.\n\nParameters:\n    fields (array): The document's Zotero and EndNote citation fields\n    links (array): The document's Key links in order"
+        return self._run("office.citation.read", params, kwargs)
 
     def citation_scan_text(self, params: Optional[OfficeCitationScanTextParams] = None, /, **kwargs: Any) -> Any:
         "Find plain-text citations\n\nFinds citations typed as plain text in a Word document — author-year \"(Doe & Roe, 2020; Poe et al., 2019a, p. 4)\" and \"Doe (2020)\", numeric \"[3, 5–7]\" against the document's reference list — and, given library works as CSL-JSON (`library`), the works each can mean. Text that already is a live citation is left out. Each found citation's `text` and `occurrence` are what citations.cite's `replace` takes to turn it into a Key citation. `names` are the authors to look up in the library.\n\nAction `office.citation.scanText`.\n\nParameters:\n    doc (integer, required): The open document (`document.open` / `document.new` answer it as `doc`)\n    library (array): Library works to match against"
@@ -3235,7 +3250,7 @@ class OfficeActions(Namespace):
         return self._run("office.addin.status", params, kwargs)
 
     def addin_install(self, params: Optional[OfficeAddinInstallParams] = None, /, **kwargs: Any) -> Any:
-        "Install Key Cite\n\nInstalls (or updates) Key Cite in Word (its manifest in Word's add-in folder, pointing at the local API) or LibreOffice (LibreOffice's own unopkg, once LibreOffice has closed). Key Cite inserts citations as Zotero writes them, which Key builds (citations.zoteroField). The app picks it up when it next starts.\n\nAction `office.addin.install` (writes).\n\nParameters:\n    app (one of \"word\", \"libreoffice\", required): The app: word or libreoffice"
+        "Install Key Cite\n\nInstalls (or updates) Key Cite in Word (its manifest in Word's add-in folder, pointing at the local API) or LibreOffice (LibreOffice's own unopkg, once LibreOffice has closed). Key Cite inserts citations in the document's format (Key's, Zotero's, or in Word EndNote's), which Key builds (citations.field). The app picks it up when it next starts.\n\nAction `office.addin.install` (writes).\n\nParameters:\n    app (one of \"word\", \"libreoffice\", required): The app: word or libreoffice"
         return self._run("office.addin.install", params, kwargs)
 
     def addin_setup(self, params: Optional[OfficeAddinSetupParams] = None, /, **kwargs: Any) -> Any:
@@ -4707,7 +4722,7 @@ class WebActions(Namespace):
     """The `web.*` actions."""
 
     def providers(self, params: Optional[WebProvidersParams] = None, /, **kwargs: Any) -> Any:
-        "List web search providers\n\nThe scholarly catalogues and web search engines, whether each is on, its key and the filters it applies (Key Settings › Web & browser).\n\nAction `web.providers`."
+        "List web search providers\n\nThe scholarly catalogues and web search engines, whether each is on, its key and the filters it applies (Settings › Web search).\n\nAction `web.providers`."
         return self._run("web.providers", params, kwargs)
 
     def search(self, params: Optional[WebSearchParams] = None, /, **kwargs: Any) -> Any:
@@ -4916,6 +4931,7 @@ ACTIONS: Dict[str, bool] = {
     "library.cite.attribution": True,
     "library.cite.resolve": True,
     "library.cite.links": True,
+    "library.cite.group": True,
     "library.cite.items": True,
     "library.cite.styles": True,
     "library.cite.installStyle": True,
@@ -5510,10 +5526,12 @@ ACTIONS: Dict[str, bool] = {
     "office.citation.convert": False,
     "office.citation.remove": False,
     "office.citation.adoptKeyFormat": False,
+    "office.citation.format.set": False,
     "office.citation.data.get": False,
     "office.citation.data.set": False,
     "office.bibliography.insert": False,
-    "office.citation.zoteroField": False,
+    "office.citation.field": False,
+    "office.citation.read": False,
     "office.citation.scanText": False,
     "office.engine.commands": False,
     "office.engine.command": False,

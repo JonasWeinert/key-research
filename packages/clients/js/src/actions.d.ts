@@ -248,7 +248,7 @@ export type LibraryCanvasSaveParams = Omit<{ doc?: Record<string, unknown> | nul
 export type LibraryCanvasSaveResult = { createdAt: number; doc: unknown; id: string; title: string; updatedAt: number; [key: string]: unknown };
 export type LibraryCanvasDeleteParams = Omit<{ id: string; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type LibraryCanvasDeleteResult = null;
-export type LibraryCiteRenderParams = Omit<{ bibliography?: boolean | null; citations?: Array<Record<string, unknown>> | null; cslItems?: Array<Record<string, unknown>> | null; ids?: Array<string> | null; links?: boolean | null; locale?: string | null; sources?: Array<Record<string, unknown>> | null; style?: string | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
+export type LibraryCiteRenderParams = Omit<{ as?: Array<"html" | "markdown" | "text"> | null; bibliography?: boolean | null; citations?: Array<Record<string, unknown>> | null; cslItems?: Array<Record<string, unknown>> | null; ids?: Array<string> | null; links?: boolean | null; locale?: string | null; sources?: Array<Record<string, unknown>> | null; style?: string | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type LibraryCiteRenderResult = Record<string, unknown>;
 export type LibraryCiteAttributionParams = Omit<{ id: string; label?: string | null; locale?: string | null; page?: string | null; style?: string | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type LibraryCiteAttributionResult = { html?: string; rtf?: string; text?: string; [key: string]: unknown };
@@ -256,6 +256,8 @@ export type LibraryCiteResolveParams = Omit<{ url: string; workspaceId: string }
 export type LibraryCiteResolveResult = Record<string, unknown>;
 export type LibraryCiteLinksParams = Omit<{ citations: Array<Record<string, unknown>>; cslItems?: Array<Record<string, unknown>> | null; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type LibraryCiteLinksResult = Array<string>;
+export type LibraryCiteGroupParams = Omit<{ links: Array<Record<string, unknown>>; workspaceId?: string }, "workspaceId"> & { workspaceId?: string };
+export type LibraryCiteGroupResult = { groups: Array<Record<string, unknown>>; [key: string]: unknown };
 export type LibraryCiteItemsParams = Omit<{ ids: Array<string>; workspaceId: string }, "workspaceId"> & { workspaceId?: string };
 export type LibraryCiteItemsResult = Array<Record<string, unknown>>;
 export type LibraryCiteStylesParams = Omit<{ workspaceId: string }, "workspaceId"> & { workspaceId?: string };
@@ -1396,7 +1398,7 @@ export type OfficeDocumentSaveParams = { doc: number; format?: string; path?: st
 export type OfficeDocumentSaveResult = { path: string };
 export type OfficeDocumentExportParams = { doc: number; format: string; params?: { citations?: "zotero" | "word" | "plain" | "key"; [key: string]: unknown }; path: string };
 export type OfficeDocumentExportResult = { bytes?: number; path: string };
-export type OfficeDocumentExportForParams = { doc: number; path: string; target: "zotero" | "word" | "plain" };
+export type OfficeDocumentExportForParams = { doc: number; path: string; target: "zotero" | "endnote" | "word" | "plain" };
 export type OfficeDocumentExportForResult = { bytes?: number; path: string };
 export type OfficeDocumentCloseParams = { doc: number };
 export type OfficeDocumentCloseResult = Record<string, unknown>;
@@ -1433,10 +1435,10 @@ export type OfficeSlideDeleteResult = { slides: number };
 export type OfficeSlideNotesParams = { doc: number; slide: number | string; text?: string };
 export type OfficeSlideNotesResult = { notes: string };
 export type OfficeCitationListParams = { doc: number };
-export type OfficeCitationListResult = { citations: Array<{ embedded?: Array<unknown>; foreign?: boolean; id?: string; inNotes?: boolean; items?: Array<{ authorOnly?: unknown; id: unknown; label?: unknown; locator?: unknown; narrative?: unknown; prefix?: unknown; suffix?: unknown; suppressAuthor?: unknown }>; kind?: string; manager?: string; noteIndex?: number; origin?: string; page?: number; slide?: number; text?: string; [key: string]: unknown }>; hasBibliography: boolean; roundTrip?: { format?: string; manager?: string; notice?: string; support?: "full" | "partial" | "weak"; [key: string]: unknown } };
-export type OfficeCitationInsertParams = { anchor?: string; doc: number; href?: string; items: Array<{ authorOnly?: boolean; id: string; label?: string; locator?: string; narrative?: boolean; prefix?: string; suffix?: string; suppressAuthor?: boolean }>; note?: number; notes?: boolean; position?: "start" | "end"; replace?: { occurrence?: number; text: string }; shape?: number | string; slide?: number | string; text: string };
+export type OfficeCitationListResult = { citations: Array<{ embedded?: Array<unknown>; foreign?: boolean; group?: string; id?: string; inNotes?: boolean; items?: Array<{ authorOnly?: unknown; id: unknown; label?: unknown; locator?: unknown; narrative?: unknown; prefix?: unknown; suffix?: unknown; suppressAuthor?: unknown }>; kind?: string; legacy?: boolean; manager?: string; noteIndex?: number; origin?: string; page?: number; repair?: boolean; slide?: number; text?: string; [key: string]: unknown }>; hasBibliography: boolean; roundTrip?: { format?: string; manager?: string; notice?: string; support?: "full" | "partial" | "weak"; [key: string]: unknown } };
+export type OfficeCitationInsertParams = { anchor?: string; doc: number; href?: string; items: Array<{ authorOnly?: boolean; id: string; label?: string; locator?: string; narrative?: boolean; prefix?: string; suffix?: string; suppressAuthor?: boolean }>; note?: number; notes?: boolean; pieces?: Array<unknown>; position?: "start" | "end"; replace?: { occurrence?: number; text: string }; shape?: number | string; slide?: number | string; text: string };
 export type OfficeCitationInsertResult = { href: string; id: string };
-export type OfficeCitationUpdateParams = { bibliography?: { entries: Array<{ html?: string; id?: string; text: string }>; hangingIndent?: boolean }; doc: number; updates: Array<{ href?: string; id: string; items?: Array<{ authorOnly?: unknown; id: unknown; label?: unknown; locator?: unknown; narrative?: unknown; prefix?: unknown; suffix?: unknown; suppressAuthor?: unknown }>; text: string }> };
+export type OfficeCitationUpdateParams = { bibliography?: { entries: Array<{ html?: string; id?: string; text: string }>; hangingIndent?: boolean }; doc: number; updates: Array<{ href?: string; id: string; items?: Array<{ authorOnly?: unknown; id: unknown; label?: unknown; locator?: unknown; narrative?: unknown; prefix?: unknown; suffix?: unknown; suppressAuthor?: unknown }>; pieces?: Array<unknown>; text: string }> };
 export type OfficeCitationUpdateResult = { updated: number };
 export type OfficeCitationConvertParams = { conversions: Array<{ href?: string; id: string; items: Array<{ authorOnly?: unknown; id: unknown; label?: unknown; locator?: unknown; narrative?: unknown; prefix?: unknown; suffix?: unknown; suppressAuthor?: unknown }>; text?: string }>; doc: number };
 export type OfficeCitationConvertResult = { converted: number; skipped: Array<string> };
@@ -1444,14 +1446,18 @@ export type OfficeCitationRemoveParams = { doc: number; id: string };
 export type OfficeCitationRemoveResult = Record<string, unknown>;
 export type OfficeCitationAdoptKeyFormatParams = { doc: number };
 export type OfficeCitationAdoptKeyFormatResult = { was?: string };
+export type OfficeCitationFormatSetParams = { doc: number; format: "key" | "zotero" | "endnote" };
+export type OfficeCitationFormatSetResult = { changed: boolean; format: string };
 export type OfficeCitationDataGetParams = { doc: number };
 export type OfficeCitationDataGetResult = { data: unknown };
 export type OfficeCitationDataSetParams = { data: Record<string, unknown>; doc: number };
 export type OfficeCitationDataSetResult = Record<string, unknown>;
 export type OfficeBibliographyInsertParams = { anchor?: string; doc: number; entries: Array<{ html?: string; id?: string; text: string }>; hangingIndent?: boolean; position?: "start" | "end"; slide?: number | string; title?: string };
 export type OfficeBibliographyInsertResult = { inserted: boolean };
-export type OfficeCitationZoteroFieldParams = { csl: Array<unknown>; items: Array<{ authorOnly?: boolean; id: string; label?: string; locator?: string; narrative?: boolean; prefix?: string; suffix?: string; suppressAuthor?: boolean }>; noteIndex?: number; text: string };
-export type OfficeCitationZoteroFieldResult = { code: string; mark: string };
+export type OfficeCitationFieldParams = { csl?: Array<unknown>; format?: "key" | "zotero" | "endnote"; group?: string; items: Array<{ authorOnly?: boolean; id: string; label?: string; locator?: string; narrative?: boolean; prefix?: string; suffix?: string; suppressAuthor?: boolean }>; noteIndex?: number; parts?: Array<unknown>; pieces?: Array<unknown>; target?: "word" | "libreoffice"; text?: string };
+export type OfficeCitationFieldResult = { code?: string; format?: "key" | "zotero" | "endnote"; group?: string; mark?: string; notice?: string; pieces?: Array<unknown>; text?: string; [key: string]: unknown };
+export type OfficeCitationReadParams = { fields?: Array<string>; links?: Array<unknown> };
+export type OfficeCitationReadResult = { citations: Array<unknown>; format?: "key" | "zotero" | "endnote" };
 export type OfficeCitationScanTextParams = { doc: number; library?: Array<unknown> };
 export type OfficeCitationScanTextResult = { found: Array<{ anchor?: string; cites?: Array<{ authors?: unknown; entry?: unknown; etAl?: unknown; locator?: unknown; matches?: unknown; number?: unknown; year?: unknown; [key: string]: unknown }>; context?: string; narrative?: boolean; occurrence?: number; paragraph?: number; status?: string; style?: string; text?: string; [key: string]: unknown }>; names: Array<string>; references: Array<{ number?: number; text?: string; [key: string]: unknown }> };
 export type OfficeEngineCommandsParams = { doc?: number; filter?: string; kind?: "docx" | "pptx" };
@@ -1941,7 +1947,7 @@ export interface KeyActions {
   ai: {
     /** AI provider status: Whether an AI provider is ready: which provider and model, whether it runs on this Mac, and why none is ready. (`ai.status`) */
     status(params?: AiStatusParams): Promise<AiStatusResult>;
-    /** List AI providers: Key Settings › AI assistant: every provider, the chosen one, its address and model, and whether a key is saved (its last four characters only). (`ai.providers`) */
+    /** List AI providers: Settings › Key’s AI: every provider, the chosen one, its address and model, and whether a key is saved (its last four characters only). (`ai.providers`) */
     providers(params?: AiProvidersParams): Promise<AiProvidersResult>;
     /** Choose the AI provider: Use this provider for AI tasks. (`ai.choose`, writes) */
     choose(params: AiChooseParams): Promise<AiChooseResult>;
@@ -1991,19 +1997,19 @@ export interface KeyActions {
     move(params: AnnotationMoveParams): Promise<AnnotationMoveResult>;
   };
   api: {
-    /** Local API status: Settings › Local API: whether the server listens, its port, the clients, their live use and the agent sessions. (`api.status`) */
+    /** Local API status: Settings › Local API & command line: whether the server listens, its port, the clients, their live use and the agent sessions. (`api.status`) */
     status(params?: ApiStatusParams): Promise<ApiStatusResult>;
-    /** Configure the local API: Settings › Local API: turn local connections on or off and choose the port. (`api.configure`, writes) */
+    /** Configure the local API: Settings › Local API & command line: turn local connections on or off and choose the port. (`api.configure`, writes) */
     configure(params: ApiConfigureParams): Promise<ApiConfigureResult>;
-    /** Add an API client: Settings › Local API: make a client with its grant and show its token once. (`api.clients.issue`, writes) */
+    /** Add an API client: Settings › Local API & command line: make a client with its grant and show its token once. (`api.clients.issue`, writes) */
     clientsIssue(params: ApiClientsIssueParams): Promise<ApiClientsIssueResult>;
-    /** Change an API client's access: Settings › Local API: change what a client may do; it applies from the client's next request. (`api.clients.update`, writes) */
+    /** Change an API client's access: Settings › Local API & command line: change what a client may do; it applies from the client's next request. (`api.clients.update`, writes) */
     clientsUpdate(params: ApiClientsUpdateParams): Promise<ApiClientsUpdateResult>;
-    /** Revoke an API client: Settings › Local API: end a client's access; its streams close and later requests are refused. (`api.clients.revoke`, writes) */
+    /** Revoke an API client: Settings › Local API & command line: end a client's access; its streams close and later requests are refused. (`api.clients.revoke`, writes) */
     clientsRevoke(params: ApiClientsRevokeParams): Promise<ApiClientsRevokeResult>;
-    /** API client activity: Settings › Local API: a client's recent calls over REST, MCP and the CLI, from the audit log. (`api.clients.activity`) */
+    /** API client activity: Settings › Local API & command line: a client's recent calls over REST, MCP and the CLI, from the audit log. (`api.clients.activity`) */
     clientsActivity(params: ApiClientsActivityParams): Promise<ApiClientsActivityResult>;
-    /** Stop an agent session: Settings › Local API: revoke an agent session's caller and stop its thread. (`api.sessions.stop`, writes) */
+    /** Stop an agent session: Settings › Local API & command line: revoke an agent session's caller and stop its thread. (`api.sessions.stop`, writes) */
     sessionsStop(params: ApiSessionsStopParams): Promise<ApiSessionsStopResult>;
   };
   automations: {
@@ -2033,11 +2039,11 @@ export interface KeyActions {
     pillSet(params: BrowserBridgePillSetParams): Promise<BrowserBridgePillSetResult>;
   };
   cli: {
-    /** Command-line tool status: Settings › Command Line: the bundled key tool, where it can be linked, and whether those folders are on the PATH. (`cli.install.status`) */
+    /** Command-line tool status: Settings › Local API & command line: the bundled key tool, where it can be linked, and whether those folders are on the PATH. (`cli.install.status`) */
     installStatus(params?: CliInstallStatusParams): Promise<CliInstallStatusResult>;
-    /** Install the command-line tool: Settings › Command Line: link the bundled key tool into a folder. (`cli.install.add`, writes) */
+    /** Install the command-line tool: Settings › Local API & command line: link the bundled key tool into a folder. (`cli.install.add`, writes) */
     installAdd(params: CliInstallAddParams): Promise<CliInstallAddResult>;
-    /** Uninstall the command-line tool: Settings › Command Line: remove Key's key link from a folder. (`cli.install.remove`, writes) */
+    /** Uninstall the command-line tool: Settings › Local API & command line: remove Key's key link from a folder. (`cli.install.remove`, writes) */
     installRemove(params: CliInstallRemoveParams): Promise<CliInstallRemoveResult>;
   };
   database: {
@@ -2411,7 +2417,7 @@ export interface KeyActions {
     canvasSave(params?: LibraryCanvasSaveParams): Promise<LibraryCanvasSaveResult>;
     /** Delete a canvas: Delete an explicit canvas and the links it makes; links to it are kept to mend if it comes back. (`library.canvas.delete`, writes) */
     canvasDelete(params: LibraryCanvasDeleteParams): Promise<LibraryCanvasDeleteResult>;
-    /** Render citations: Render citations (each a list of items with locators and options) and a bibliography in a style and locale (default the workspace's, then the app's, then APA). ids alone renders their bibliography; sources and cslItems add works outside the library. links adds each citation's public link (hrefs) for this workspace. (`library.cite.render`) */
+    /** Render citations: Render citations (each a list of items with locators and options) and a bibliography in a style and locale (default the workspace's, then the app's, then APA). ids alone renders their bibliography; sources and cslItems add works outside the library. links adds each citation's public link (hrefs) for this workspace. Each citation comes with its pieces, one link per work (Key's addresses, or public links with links), carrying its group (the citation's group, kept when given); as (html, markdown, text) adds them written that way (written), for writers outside Key. (`library.cite.render`) */
     citeRender(params?: LibraryCiteRenderParams): Promise<LibraryCiteRenderResult>;
     /** Attribute a quotation: Where a quotation from an explicit source is from in the chosen style: the source and an optional page (1-based text) or label. (`library.cite.attribution`) */
     citeAttribution(params: LibraryCiteAttributionParams): Promise<LibraryCiteAttributionResult>;
@@ -2419,6 +2425,8 @@ export interface KeyActions {
     citeResolve(params: LibraryCiteResolveParams): Promise<LibraryCiteResolveResult>;
     /** Public citation links: The public link of each citation (a list of items) from this workspace; cslItems describe works the library lacks. (`library.cite.links`) */
     citeLinks(params: LibraryCiteLinksParams): Promise<LibraryCiteLinksResult>;
+    /** Read citation links: A document's citation links (Key's or public ones), in order, read back as citations: adjacent links of one group (one link per work) are one citation, an older one-link citation is its own (legacy), and a citation whose links no longer match it is marked repair. between is the text since the link before (absent at a paragraph's start). Each group names its links by index, its group id, works (with locators) and text. (`library.cite.group`) */
+    citeGroup(params: LibraryCiteGroupParams): Promise<LibraryCiteGroupResult>;
     /** CSL items: Explicit sources as CSL-JSON items. (`library.cite.items`) */
     citeItems(params: LibraryCiteItemsParams): Promise<LibraryCiteItemsResult>;
     /** List citation styles: The installed citation styles and locales, the styles folder, the style and locale in use and the shipped data's state. (`library.cite.styles`) */
@@ -2935,7 +2943,7 @@ export interface KeyActions {
     documentSave(params: OfficeDocumentSaveParams): Promise<OfficeDocumentSaveResult>;
     /** Export document: Writes a copy in another format; the document keeps its own file. Word documents: pdf, docx, odt, rtf, html, md, txt. Decks: pdf (params.layout slides | notes | handouts, params.perPage, params.slides "1-3,5"), pptx, potx, txt and rtf (outline), png (params.slide, params.scale). (`office.document.export`, writes) */
     documentExport(params: OfficeDocumentExportParams): Promise<OfficeDocumentExportResult>;
-    /** Export for a citation manager: Writes a .docx copy whose citations are another manager's: for Zotero (Zotero fields with every work's details, Zotero's style preferences, a Zotero bibliography), for Word (Word's CITATION fields and sources, a BIBLIOGRAPHY field) or plain (citations and bibliography as static text, links and fields removed). The document and its file stay as they are. Key opens any of them again (Zotero's and Word's as round-trip citations). Decks: plain only (a .pptx copy whose citations are static text); no citation manager has a citation form in PowerPoint files. (`office.document.exportFor`, writes) */
+    /** Export for a citation manager: Writes a .docx copy whose citations are another manager's: for Zotero (Zotero fields with every work's details, Zotero's style preferences, a Zotero bibliography), for EndNote (EndNote's fields with every work's record, no EndNote record numbers: EndNote matches the works when it next formats), for Word (Word's CITATION fields and sources, a BIBLIOGRAPHY field) or plain (citations and bibliography as static text, links and fields removed). The document and its file stay as they are. Key opens any of them again (Zotero's and Word's as round-trip citations). Decks: plain only (a .pptx copy whose citations are static text); no citation manager has a citation form in PowerPoint files. (`office.document.exportFor`, writes) */
     documentExportFor(params: OfficeDocumentExportForParams): Promise<OfficeDocumentExportForResult>;
     /** Close document: Closes the document without saving (unsaved changes and their recovery copy go). (`office.document.close`, writes) */
     documentClose(params: OfficeDocumentCloseParams): Promise<OfficeDocumentCloseResult>;
@@ -2983,14 +2991,18 @@ export interface KeyActions {
     citationRemove(params: OfficeCitationRemoveParams): Promise<OfficeCitationRemoveResult>;
     /** Switch to Key format: Round-trip mode off: a Word file opened with Zotero, Mendeley, Word or EndNote citations saves them as Key citations from now on (with Key's citation data), not back in that manager's format. Answers the manager it was saved for (`was`, null when it wasn't in round-trip mode). (`office.citation.adoptKeyFormat`, writes) */
     citationAdoptKeyFormat(params: OfficeCitationAdoptKeyFormatParams): Promise<OfficeCitationAdoptKeyFormatResult>;
+    /** Set citation format: The document's citation format: `key` (Key's citations, one link per work, the default), `zotero` or `endnote` (saved as that manager's citation fields, so Zotero or EndNote reads them; EndNote's carry no record numbers). Switching converts the citations already in the document when it is saved, not only new ones. A document that came with Zotero or EndNote citations keeps that format until it is changed here. (`office.citation.format.set`, writes) */
+    citationFormatSet(params: OfficeCitationFormatSetParams): Promise<OfficeCitationFormatSetResult>;
     /** Citation data: The citation data Key keeps in the document (its style, locale, works known only to this document, decided matches), or null. (`office.citation.data.get`) */
     citationDataGet(params: OfficeCitationDataGetParams): Promise<OfficeCitationDataGetResult>;
     /** Set citation data: Replaces the citation data Key keeps in the document (Word: a custom XML part; decks: a tag). (`office.citation.data.set`, writes) */
     citationDataSet(params: OfficeCitationDataSetParams): Promise<OfficeCitationDataSetResult>;
     /** Bibliography: Puts the bibliography's entries in the document: rewrites the one there, else inserts one (DOCX: at `anchor`, default the end; PPTX: on `slide`, default a new slide at the end titled `title`). (`office.bibliography.insert`, writes) */
     bibliographyInsert(params: OfficeBibliographyInsertParams): Promise<OfficeBibliographyInsertResult>;
-    /** Zotero field for a citation: What a citation of library works is in Zotero's own form, for an app Key does not edit: `code`, Word's field code (` ADDIN ZOTERO_ITEM CSL_CITATION {…} `), and `mark`, the name of a LibreOffice reference mark (`ZOTERO_ITEM CSL_CITATION {…} RND…`). Key's Word and LibreOffice add-ins insert them, so Zotero and Key (round-trip mode) both read the citation. `csl` carries the works as CSL-JSON; `text` is the citation as key-cite formatted it. (`office.citation.zoteroField`) */
-    citationZoteroField(params: OfficeCitationZoteroFieldParams): Promise<OfficeCitationZoteroFieldResult>;
+    /** Citation in a document format: A citation of library works in the format chosen for the document, for an app Key does not edit (Key's Word and LibreOffice add-ins). `key` (the default): its `pieces`, one link per work, each carrying the citation's `group` and all its works (pass `pieces` from library.cite.render, or `text` with its `parts`). `zotero`: `code`, Word's field code (` ADDIN ZOTERO_ITEM CSL_CITATION {…} `), and `mark`, a LibreOffice reference mark's name, so Zotero and Key's round-trip mode read it. `endnote` (Word only): `code`, Word's EndNote field, and a `notice` (no EndNote record numbers: EndNote matches the works when it next formats). `csl` carries the works as CSL-JSON; `text` is the citation as key-cite formatted it. Replaces citations.zoteroField (office.citation.zoteroField), which is this with `format: zotero`. (`office.citation.field`) */
+    citationField(params: OfficeCitationFieldParams): Promise<OfficeCitationFieldResult>;
+    /** Read an app's citations: The citations in a document Key does not edit (Key's Word and LibreOffice add-ins read their document with it), and its citation format. `links`: the document's Key links in order, each `{href, text, between?}` (`between`: the text since the link before; absent at a paragraph's start); adjacent links of one group are one citation, a lone or older one-link citation its own, and a citation whose links no longer match it is marked `repair`. `fields`: its citation field codes (Word's, or LibreOffice's reference mark names), Zotero's and EndNote's. `format` is zotero or endnote when the document holds those, key when it holds Key's links, else absent. (`office.citation.read`) */
+    citationRead(params?: OfficeCitationReadParams): Promise<OfficeCitationReadResult>;
     /** Find plain-text citations: Finds citations typed as plain text in a Word document — author-year "(Doe & Roe, 2020; Poe et al., 2019a, p. 4)" and "Doe (2020)", numeric "[3, 5–7]" against the document's reference list — and, given library works as CSL-JSON (`library`), the works each can mean. Text that already is a live citation is left out. Each found citation's `text` and `occurrence` are what citations.cite's `replace` takes to turn it into a Key citation. `names` are the authors to look up in the library. (`office.citation.scanText`) */
     citationScanText(params: OfficeCitationScanTextParams): Promise<OfficeCitationScanTextResult>;
     /** Engine commands: The engine's own commands (WordCraft's for Word documents, DeckCraft's for decks): id, label, ribbon place, shortcut, parameters and whether it changes the document. `filter` matches id, label or place. (`office.engine.commands`) */
@@ -3009,7 +3021,7 @@ export interface KeyActions {
     citationScan(params: OfficeCitationScanParams): Promise<OfficeCitationScanResult>;
     /** Key Cite add-in status: Whether Key Cite, the add-in Key installs into Word or LibreOffice, is there: no-app, not-installed, outdated, pending (goes in when the app restarts), installed, disabled or incompatible; whether the app runs, the installed and bundled versions, and whether the local API it talks to is on. (`office.addin.status`) */
     addinStatus(params: OfficeAddinStatusParams): Promise<OfficeAddinStatusResult>;
-    /** Install Key Cite: Installs (or updates) Key Cite in Word (its manifest in Word's add-in folder, pointing at the local API) or LibreOffice (LibreOffice's own unopkg, once LibreOffice has closed). Key Cite inserts citations as Zotero writes them, which Key builds (citations.zoteroField). The app picks it up when it next starts. (`office.addin.install`, writes) */
+    /** Install Key Cite: Installs (or updates) Key Cite in Word (its manifest in Word's add-in folder, pointing at the local API) or LibreOffice (LibreOffice's own unopkg, once LibreOffice has closed). Key Cite inserts citations in the document's format (Key's, Zotero's, or in Word EndNote's), which Key builds (citations.field). The app picks it up when it next starts. (`office.addin.install`, writes) */
     addinInstall(params: OfficeAddinInstallParams): Promise<OfficeAddinInstallResult>;
     /** Set up Key Cite: Offers Key Cite for Word or LibreOffice in Key's sheets: what it does, Install or Update, then Restart the app (a normal quit, so it can ask to save) when it is open. Answers the status once the person is done. (`office.addin.setup`, writes) */
     addinSetup(params: OfficeAddinSetupParams): Promise<OfficeAddinSetupResult>;
@@ -3745,7 +3757,7 @@ export interface KeyActions {
     windowFullScreen(params: UiWindowFullScreenParams): Promise<UiWindowFullScreenResult>;
   };
   web: {
-    /** List web search providers: The scholarly catalogues and web search engines, whether each is on, its key and the filters it applies (Key Settings › Web & browser). (`web.providers`) */
+    /** List web search providers: The scholarly catalogues and web search engines, whether each is on, its key and the filters it applies (Settings › Web search). (`web.providers`) */
     providers(params?: WebProvidersParams): Promise<WebProvidersResult>;
     /** Search the web: One page of results from one provider (or the web engines' chain), with the filters it could apply; cancelled by its requestId. (`web.search`) */
     search(params: WebSearchParams): Promise<WebSearchResult>;
