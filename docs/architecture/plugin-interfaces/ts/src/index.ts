@@ -96,6 +96,7 @@ export const SEALED_SEAMS = [
   "kernel.updates",
   "kernel.audit",
   "kernel.history",
+  "process.run",
   "os.dialogs",
   "os.dragOut",
 ] as const;

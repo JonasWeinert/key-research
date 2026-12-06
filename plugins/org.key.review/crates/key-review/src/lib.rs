@@ -71,6 +71,7 @@ key_plugin::register! {
         "review.output.insert" => "review_output_insert",
         "review.output.refresh" => "review_output_refresh",
         "review.output.snippet" => "review_output_snippet",
+        "review.output.outbox" => "review_output_outbox",
         // Ported features (src/port/actions.json).
         "review.summaries" => "review_summaries",
         "review.import" => "review_import",

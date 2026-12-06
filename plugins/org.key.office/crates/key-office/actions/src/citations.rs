@@ -184,6 +184,29 @@ pub fn specs() -> Vec<Spec> {
             result: || object(json!({"inserted": boolean("A new one (false: the one there was rewritten)")}), &["inserted"]),
             run: bibliography,
         },
+        Spec {
+            name: "citations.zoteroField",
+            title: "Zotero field for a citation",
+            description: "What a citation of library works is in Zotero's own form, for an app Key does not edit: `code`, Word's field code (` ADDIN ZOTERO_ITEM CSL_CITATION {…} `), and `mark`, the name of a LibreOffice reference mark (`ZOTERO_ITEM CSL_CITATION {…} RND…`). Key's Word and LibreOffice add-ins insert them, so Zotero and Key (round-trip mode) both read the citation. `csl` carries the works as CSL-JSON; `text` is the citation as key-cite formatted it.",
+            kinds: BOTH,
+            mutates: false,
+            params: || {
+                object(
+                    json!({
+                        "items": array(cite_item(), "The works it cites, with locators"),
+                        "csl": array(any("A work as CSL-JSON, with its library `id`"), "The cited works"),
+                        "text": string("The citation as formatted"),
+                        "noteIndex": integer("Footnote number; 0 or absent in the text"),
+                    }),
+                    &["items", "csl", "text"],
+                )
+            },
+            result: || object(json!({"code": string("Word's field code"), "mark": string("LibreOffice's reference mark name")}), &["code", "mark"]),
+            run: |c, p| {
+                items_of(p, "items")?;
+                c.call("cite.zoteroField", p.clone())
+            },
+        },
     ]
 }
 
@@ -234,7 +257,10 @@ fn use_key_format(c: &Ctx, p: &Value) -> Result<Value, String> {
 /// `replace`: plain text the citation takes the place of (citations.scan's `text` and
 /// `occurrence`).
 pub fn replace_schema() -> Value {
-    object(json!({"text": string("The text, exactly as in the document"), "occurrence": integer("Which match of it in the body, 0-based (default 0)")}), &["text"])
+    object(
+        json!({"text": string("The text, exactly as in the document"), "occurrence": integer("Which match of it in the body, 0-based (default 0)")}),
+        &["text"],
+    )
 }
 
 /// Selects the `occurrence`th match of `text` in a Word document's body.

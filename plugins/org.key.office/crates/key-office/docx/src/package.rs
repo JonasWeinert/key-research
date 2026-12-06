@@ -735,7 +735,11 @@ fn restore_endnote_part(xml: &str, kept: &[(String, serde_json::Value)]) -> Opti
         }
         let data = s(&k["data"]);
         if !data.trim().is_empty() {
-            edits.push((b, b + BEGIN.len(), format!("<w:fldChar w:fldCharType=\"begin\"><w:fldData xml:space=\"preserve\">{data}</w:fldData></w:fldChar>")));
+            edits.push((
+                b,
+                b + BEGIN.len(),
+                format!("<w:fldChar w:fldCharType=\"begin\"><w:fldData xml:space=\"preserve\">{data}</w:fldData></w:fldChar>"),
+            ));
         }
         edits.push((body, end, escape(&s(&k["code"]))));
         if let Some(nested) = k.get("nested").filter(|n| n.is_object()) {
@@ -809,7 +813,10 @@ fn record_field_codes(xml: &str, out: &mut Vec<serde_json::Value>) {
                 }
                 _ => {}
             }
-        } else if tag.starts_with(OPEN) && (tag.as_bytes().get(OPEN.len()) == Some(&b'>') || tag.as_bytes().get(OPEN.len()) == Some(&b' ')) && !tag.ends_with("/>") {
+        } else if tag.starts_with(OPEN)
+            && (tag.as_bytes().get(OPEN.len()) == Some(&b'>') || tag.as_bytes().get(OPEN.len()) == Some(&b' '))
+            && !tag.ends_with("/>")
+        {
             let Some(end) = xml[at..].find(CLOSE).map(|c| at + c) else { break };
             if let Some(code) = stack.last_mut() {
                 code.push_str(&xml[at..end]);
@@ -909,6 +916,84 @@ pub fn restore_endnote_data(saved: &[u8], recorded: &[u8]) -> Option<Vec<u8>> {
         }
     }
     rewrite_entries(&mut z, saved.len(), &changed)
+}
+
+// ── Zotero's reference marks in OpenDocument ─────────────────────────────────
+
+/// A saved OpenDocument file (`.odt` package or flat `.fodt`) with each bookmark named as Zotero
+/// names its LibreOffice citations (`ZOTERO_ITEM CSL_CITATION {…} RND…`) written as the reference
+/// mark it was: the engine reads reference marks as bookmarks and writes them back as bookmarks,
+/// which Zotero's LibreOffice plugin does not read. `None` when there is none.
+pub fn zotero_reference_marks(name: &str, saved: &[u8]) -> Option<Vec<u8>> {
+    if name.to_ascii_lowercase().ends_with(".fodt") {
+        return zotero_marks_xml(std::str::from_utf8(saved).ok()?).map(String::into_bytes);
+    }
+    let mut z = zip::ZipArchive::new(Cursor::new(saved)).ok()?;
+    let mut changed: Vec<(usize, String)> = Vec::new();
+    for i in 0..z.len() {
+        let Ok(mut f) = z.by_index(i) else { continue };
+        if !matches!(f.name(), "content.xml" | "styles.xml") {
+            continue;
+        }
+        let mut xml = String::new();
+        if f.read_to_string(&mut xml).is_err() {
+            continue;
+        }
+        if let Some(out) = zotero_marks_xml(&xml) {
+            changed.push((i, out));
+        }
+    }
+    if changed.is_empty() {
+        return None;
+    }
+    let mut w = zip::ZipWriter::new(Cursor::new(Vec::with_capacity(saved.len())));
+    for i in 0..z.len() {
+        if let Some((_, xml)) = changed.iter().find(|(k, _)| *k == i) {
+            let name = z.by_index(i).ok()?.name().to_string();
+            let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+            w.start_file(name, opts).ok()?;
+            w.write_all(xml.as_bytes()).ok()?;
+        } else {
+            let f = z.by_index_raw(i).ok()?;
+            w.raw_copy_file(f).ok()?;
+        }
+    }
+    Some(w.finish().ok()?.into_inner())
+}
+
+/// [`zotero_reference_marks`] over one XML file.
+fn zotero_marks_xml(xml: &str) -> Option<String> {
+    const MARK: &str = "ZOTERO_ITEM ";
+    if !xml.contains(&format!("text:name=\"{MARK}")) {
+        return None;
+    }
+    let mut out = String::with_capacity(xml.len());
+    let mut rest = xml;
+    let mut changed = false;
+    while let Some(at) = rest.find("<text:bookmark") {
+        out.push_str(&rest[..at]);
+        let tag_end = rest[at..].find('>').map(|e| at + e + 1);
+        let Some(tag_end) = tag_end else { break };
+        let tag = &rest[at..tag_end];
+        let elem = tag[1..].split(|c: char| c.is_whitespace() || c == '/' || c == '>').next().unwrap_or("");
+        let mark = match elem {
+            "text:bookmark" => Some("text:reference-mark"),
+            "text:bookmark-start" => Some("text:reference-mark-start"),
+            "text:bookmark-end" => Some("text:reference-mark-end"),
+            _ => None,
+        };
+        let name = tag.split_once("text:name=\"").and_then(|(_, n)| n.split_once('"')).map(|(n, _)| n);
+        match (mark, name) {
+            (Some(mark), Some(name)) if name.starts_with(MARK) && tag.ends_with("/>") => {
+                out.push_str(&format!("<{mark} text:name=\"{name}\"/>"));
+                changed = true;
+            }
+            _ => out.push_str(tag),
+        }
+        rest = &rest[tag_end..];
+    }
+    out.push_str(rest);
+    changed.then_some(out)
 }
 
 #[cfg(test)]

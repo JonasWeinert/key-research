@@ -5,6 +5,7 @@ members = [
     "crates/key-favicons",
     "crates/key-reflow",
     "crates/key-models",
+    "crates/key-process",
     "crates/key-extension-package",
     "crates/key-extension-wasm",
     "crates/key-plugin-host",

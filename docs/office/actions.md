@@ -125,6 +125,7 @@ A bookmark takes inline text.
 | `citations.setData` | docx/pptx | yes | doc, data |
 | `citations.bibliography` | docx/pptx | yes | doc, entries, hangingIndent?, anchor?, position?, slide?, title? |
 | `citations.scanText` | docx |  | doc, library? |
+| `citations.zoteroField` | docx |  | items, csl, text, noteIndex? |
 | `engine.commands` | docx/pptx |  | doc?, kind?, filter? |
 | `engine.command` | docx/pptx | yes | doc, id, params? |
 | `engine.query` | docx/pptx |  | doc, name, params? |
@@ -132,6 +133,9 @@ A bookmark takes inline text.
 | `citations.refresh` (Key) | docx/pptx | yes | doc, workspaceId, style?, locale?, bibliography? |
 | `citations.cite` (Key) | docx/pptx | yes | doc, workspaceId, items, anchor?, position?, slide?, shape?, notes?, replace?, style?, locale?, bibliography? |
 | `citations.scan` (Key) | docx |  | doc, workspaceId |
+| `addins.status` (Key) | — |  | app |
+| `addins.install` (Key) | — | yes | app |
+| `addins.setup` (Key) | — | yes | app |
 
 `key-office-host actions` prints every schema in full; the descriptions there are the reference.
 Notes on some:

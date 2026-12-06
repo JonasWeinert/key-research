@@ -7,11 +7,16 @@
 // profile bit from `extensions.autoDisableScopes`; the plugin puts that pref back the first
 // time it starts. Zotero rewrites prefs.js when it quits, so these edits wait until it is
 // closed: Key applies them when it sees Zotero closed, or quits Zotero politely to restart it.
-import { execFile, execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
+//
+// The steps every add-in Key installs shares (detect, copy, states, polite restart) are
+// integrations/installer/external-addin.ts; what is Zotero's is here.
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
+import { addinStatus, installAddin, newer, openApp, processRunning, quitByBundleId, restartApp, run, settleAddin, type AddinStatus, type ExternalApp } from "../../../integrations/installer/external-addin";
 
+export { newer };
 export const PLUGIN_ID = "key-sync@key.dev";
 const MARK = "extensions.key-sync.restoreAutoDisableScopes";
 /** Zotero's add-on scope for the profile's extensions folder. */
@@ -67,14 +72,7 @@ export function zoteroProfile(): string | null {
 }
 
 /** Whether Zotero is running, by its executable. */
-export function zoteroRunning(): boolean {
-  try {
-    execFileSync("pgrep", ["-f", join(appPath(), "Contents/MacOS/zotero")], { stdio: "ignore" });
-    return true;
-  } catch {
-    return false;
-  }
-}
+export const zoteroRunning = (): boolean => processRunning(join(appPath(), "Contents/MacOS/zotero"));
 
 const versionOf = (xpi: string): string | null => {
   try {
@@ -82,14 +80,6 @@ const versionOf = (xpi: string): string | null => {
   } catch {
     return null;
   }
-};
-
-/** Whether version a is newer than b ("1.0.10" > "1.0.9"). */
-export const newer = (a: string, b: string) => {
-  const pa = a.split(".").map(Number);
-  const pb = b.split(".").map(Number);
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
-  return false;
 };
 
 const registered = (profile: string): { version?: string; active?: boolean; userDisabled?: boolean; appDisabled?: boolean; path?: string } | undefined => {
@@ -100,27 +90,6 @@ const registered = (profile: string): { version?: string; active?: boolean; user
     return undefined;
   }
 };
-
-const target = (profile: string) => join(profile, "extensions", `${PLUGIN_ID}.xpi`);
-
-export function installStatus(bundle: string | null): InstallStatus {
-  const profile = zoteroProfile();
-  const running = zoteroRunning();
-  const bundledVersion = bundle ? versionOf(bundle) : null;
-  if (!profile) return { state: "no-zotero", running, profile, installedVersion: null, bundledVersion };
-  const entry = registered(profile);
-  const file = target(profile);
-  const fileVersion = existsSync(file) ? versionOf(file) : null;
-  const installedVersion = entry?.version ?? null;
-  let state: InstallState;
-  if (!fileVersion) state = "not-installed";
-  else if (bundledVersion && newer(bundledVersion, fileVersion)) state = "outdated";
-  else if (!entry || entry.version !== fileVersion) state = "pending";
-  else if (entry.userDisabled) state = "disabled";
-  else if (entry.appDisabled) state = "incompatible";
-  else state = "installed";
-  return { state, running, profile, installedVersion, bundledVersion };
-}
 
 const userPref = (prefs: string, name: string): string | undefined =>
   prefs.match(new RegExp(`^user_pref\\("${name.replace(/\./g, "\\.")}",\\s*(.+?)\\);\\s*$`, "m"))?.[1];
@@ -162,53 +131,36 @@ function writeAtomic(file: string, text: string) {
   renameSync(temp, file);
 }
 
+/** Zotero as an app Key installs an add-in into: Key Sync in the default profile's extensions. */
+export const zotero: ExternalApp = {
+  name: "Zotero",
+  location: zoteroProfile,
+  target: (profile) => join(profile, "extensions", `${PLUGIN_ID}.xpi`),
+  running: zoteroRunning,
+  versionOf,
+  registered,
+  prepare: (profile) => void prepareProfile(profile),
+  restore: restoreProfile,
+  // A Zotero elsewhere (tests) is asked to quit by its process, never the user's one by id.
+  quit: () => (process.env.KEY_ZOTERO_APP ? run("pkill", ["-TERM", "-f", join(appPath(), "Contents/MacOS/zotero")]) : quitByBundleId("org.zotero.zotero")),
+  open: () => run("open", [appPath()]),
+};
+
+const asZotero = ({ location, state, ...rest }: AddinStatus): InstallStatus => ({ ...rest, state: state === "no-app" ? "no-zotero" : state, profile: location });
+
+export const installStatus = (bundle: string | null): InstallStatus => asZotero(addinStatus(zotero, bundle));
+
 /** Applies pending profile edits when Zotero is closed, so a quit-and-reopen by hand works too. */
-export function settleInstall(bundle: string | null): InstallStatus {
-  const status = installStatus(bundle);
-  try {
-    if (status.profile && !status.running) {
-      if (status.state === "pending") prepareProfile(status.profile);
-      else if (status.state === "installed" || status.state === "disabled" || status.state === "incompatible") restoreProfile(status.profile);
-    }
-  } catch (e) {
-    console.warn("Key Sync install:", e);
-  }
-  return status;
-}
+export const settleInstall = (bundle: string | null): InstallStatus => asZotero(settleAddin(zotero, bundle));
 
 /** Copies the plugin into the profile; when Zotero is closed it is ready for its next start. */
 export function installPlugin(bundle: string | null): InstallStatus {
   if (!bundle) throw new Error("Key could not find its Zotero plugin.");
-  const profile = zoteroProfile();
-  if (!profile) throw new Error("Key could not find a Zotero profile on this Mac.");
-  const file = target(profile);
-  const temp = join(profile, `${PLUGIN_ID}.key-sync-tmp`);
-  mkdirSync(dirname(file), { recursive: true });
-  copyFileSync(bundle, temp);
-  renameSync(temp, file);
-  return settleInstall(bundle);
+  if (!zoteroProfile()) throw new Error("Key could not find a Zotero profile on this Mac.");
+  return asZotero(installAddin(zotero, bundle));
 }
-
-const run = (cmd: string, args: string[], timeout = 15_000) =>
-  new Promise<void>((resolve, reject) => execFile(cmd, args, { timeout }, (e) => (e ? reject(e) : resolve())));
 
 /** Quits Zotero the way the user would (it may ask to save), then starts it again. */
-export async function restartZotero(bundle: string | null): Promise<InstallStatus> {
-  if (zoteroRunning()) {
-    // A Zotero elsewhere (tests) is asked to quit by its process, never the user's one by id.
-    if (process.env.KEY_ZOTERO_APP) await run("pkill", ["-TERM", "-f", join(appPath(), "Contents/MacOS/zotero")]).catch(() => {});
-    else await run("osascript", ["-e", 'tell application id "org.zotero.zotero" to quit']).catch(() => {});
-    const until = Date.now() + 30_000;
-    while (zoteroRunning() && Date.now() < until) await new Promise((r) => setTimeout(r, 300));
-    if (zoteroRunning()) throw new Error("Zotero did not quit. Quit it yourself, then open it again.");
-    // Zotero writes prefs.js as it quits; give the file a moment.
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  return openZotero(bundle);
-}
+export const restartZotero = async (bundle: string | null): Promise<InstallStatus> => asZotero(await restartApp(zotero, bundle));
 
-export async function openZotero(bundle: string | null): Promise<InstallStatus> {
-  settleInstall(bundle);
-  await run("open", [appPath()]);
-  return installStatus(bundle);
-}
+export const openZotero = async (bundle: string | null): Promise<InstallStatus> => asZotero(await openApp(zotero, bundle));

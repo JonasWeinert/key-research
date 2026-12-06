@@ -255,6 +255,23 @@ fn a_review_runs_from_search_to_documents() {
     let text = std::fs::read_to_string(&md).unwrap();
     assert_eq!(text.matches("![PRISMA 2020 flow diagram](prisma.svg)").count(), 1, "{text}");
     assert!(f.fails("review_output_insert", json!({ "output": { "kind": "prisma" }, "target": "file" })).contains("path"));
+
+    // Key Cite in LibreOffice or Word: insert queues the output in the outbox, which the add-in
+    // reads (rendered again for its app); other targets and older inserts stay out.
+    let before = f.run("review_output_outbox", json!({ "target": "libreOffice" }))["now"].as_i64().unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    f.run("review_output_insert", json!({ "output": { "id": "prisma", "kind": "prisma" }, "target": "libreOffice" }));
+    let outbox = f.run("review_output_outbox", json!({ "target": "libreOffice", "after": before }));
+    let items = outbox["items"].as_array().unwrap();
+    assert_eq!(items.len(), 1, "{outbox}");
+    assert_eq!((items[0]["outputId"].clone(), items[0]["reviewId"].clone()), (json!("prisma"), json!(f.id)));
+    assert_eq!(items[0]["payload"]["target"], "libreOffice");
+    assert_eq!(items[0]["payload"]["marker"], format!("key-review:{}/prisma", f.id));
+    assert!(items[0]["payload"]["html"].as_str().unwrap().contains("data:image/svg+xml;base64,"));
+    assert_eq!(f.run("review_output_outbox", json!({ "target": "wordDesktop", "after": before }))["items"], json!([]));
+    let later = outbox["now"].as_i64().unwrap() + 1;
+    assert_eq!(f.run("review_output_outbox", json!({ "target": "libreOffice", "after": later }))["items"], json!([]));
+    assert!(f.fails("review_output_outbox", json!({ "target": "docx" })).contains("wordDesktop or libreOffice"));
 }
 
 /// The generated R script against the user's R (metafor), in a renv project prepared offline

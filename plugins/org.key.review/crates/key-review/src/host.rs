@@ -549,6 +549,38 @@ impl Review {
                 }
                 json!(payload)
             }
+            "review_output_outbox" => {
+                // What was inserted for an add-in (Key Cite in Word or LibreOffice) since `after`,
+                // newest first, rendered again from the saved options; the add-in places it.
+                let target = Target::parse(&arg::<String>(a, "target")?)?;
+                if !target.is_addin() {
+                    return Err("The outbox is for wordDesktop or libreOffice".into());
+                }
+                let after = arg::<Option<i64>>(a, "after")?.unwrap_or_else(|| now() - OUTBOX_WINDOW_MS);
+                let review = arg::<Option<String>>(a, "reviewId")?;
+                let mut queued = Vec::new();
+                for spec in self.specs().list()? {
+                    if review.as_ref().is_some_and(|r| *r != spec.id) {
+                        continue;
+                    }
+                    for record in &spec.outputs {
+                        let at = record.inserted.iter().filter(|p| p["target"] == json!(target)).filter_map(|p| p["at"].as_i64()).max();
+                        if let Some(at) = at.filter(|at| *at > after) {
+                            queued.push((at, spec.clone(), record.clone()));
+                        }
+                    }
+                }
+                queued.sort_by(|x, y| y.0.cmp(&x.0));
+                queued.truncate(OUTBOX_LIMIT);
+                let mut items = Vec::new();
+                for (at, spec, record) in queued {
+                    let mut payload = self.output(&spec, &record.options, target)?;
+                    payload.target = target;
+                    let label = payload.figure.as_ref().map(|f| f.alt.clone()).filter(|alt| !alt.is_empty()).unwrap_or_else(|| output_label(&record.kind).to_string());
+                    items.push(json!({ "reviewId": spec.id, "review": spec.title, "outputId": record.id, "kind": record.kind, "label": label, "output": record.options, "at": at, "payload": payload }));
+                }
+                json!({ "items": items, "now": now() })
+            }
             "review_output_refresh" => {
                 // A document's text (LaTeX source, HTML): every marked output of this review
                 // is rendered again from its saved options and replaced in place.
@@ -588,6 +620,25 @@ impl Review {
                 None => return Err(format!("Unknown review command {other}")),
             },
         })
+    }
+}
+
+/// How far back the add-ins' outbox reaches without `after`, and how many it answers.
+const OUTBOX_WINDOW_MS: i64 = 24 * 60 * 60 * 1000;
+const OUTBOX_LIMIT: usize = 20;
+
+/// An output's name where the add-ins list what waits for them.
+fn output_label(kind: &str) -> &str {
+    match kind {
+        "prisma" => "PRISMA flow diagram",
+        "studyTable" => "Study table",
+        "coverage" => "Coverage table",
+        "rob" => "Risk of bias",
+        "forest" => "Forest plot",
+        "funnel" => "Funnel plot",
+        "sof" => "Summary of findings",
+        "snippet" => "Text",
+        other => other,
     }
 }
 

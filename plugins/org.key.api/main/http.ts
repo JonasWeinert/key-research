@@ -14,6 +14,9 @@ export interface ApiHttpDependencies {
   version?: string;
   /** `POST /v1/pair` (no token): Key asks the person, then issues a token (B3 `key login`). */
   pairing?: Pick<ApiPairing, "pair">;
+  /** `GET /addins/<add-in>/<file>` (no token): the files of an add-in Key carries for another app
+   *  (Key Cite's task pane in Word), which loads them from here so its requests share the API's origin. */
+  addins?: { file(addin: string, file: string): Promise<{ type: string; body: Uint8Array } | undefined> };
   /** `GET|DELETE /v1/session`: who this client is, its grant and workspaces; DELETE revokes it. */
   session?: { workspaces(): Promise<PairingWorkspace[]>; current(id: string): Promise<import("../ui/api").ApiClient | undefined>; revoke(id: string): Promise<void> };
 }
@@ -37,6 +40,14 @@ export class ApiHttpHandler {
         const cancel = new AbortController(), gone = () => cancel.abort();
         response.once("close", gone);
         try { return json(response, 200, await this.deps.pairing.pair(body, cancel.signal)); } finally { response.off("close", gone); }
+      }
+      const addin = /^\/addins\/([a-z0-9-]{1,64})\/([A-Za-z0-9][A-Za-z0-9._-]{0,127})$/.exec(url.pathname);
+      if (addin && url.search === "" && this.deps.addins && !addin[2].includes("..")) {
+        if (request.method !== "GET") return this.method(response, "GET");
+        const file = await this.deps.addins.file(addin[1], addin[2]);
+        if (!file) return rejectRequest(404, "not_found", "No such add-in file");
+        response.writeHead(200, { "Content-Type": file.type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+        return void response.end(file.body);
       }
       const client = await this.deps.credentials.authenticate(bearer(request));
       if (!client) return rejectRequest(401, "unauthorized", "Invalid or revoked API token");

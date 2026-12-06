@@ -218,6 +218,12 @@ fn write_autosave(job: &SaveJob) -> Result<Value, String> {
     {
         bytes = b;
     }
+    if round_trips(&job.path)
+        && job.password.is_none()
+        && let Some(b) = crate::package::zotero_reference_marks(&job.path, &bytes)
+    {
+        bytes = b;
+    }
     let target = std::path::Path::new(&job.path);
     if let Some((mtime, size)) = job.expect {
         match file_stamp(target) {
@@ -487,7 +493,7 @@ impl Core {
         e.s.stamp_save();
         let mut doc = wordcraft_engine::cmd::insert::saved_copy(&e.s).unwrap_or_else(|| e.s.doc.clone());
         // Round-trip documents: the citations go back to their manager's format.
-        if let Some(rt) = e.roundtrip.as_ref().filter(|_| is_word_package(&path)) {
+        if let Some(rt) = e.roundtrip.as_ref().filter(|_| round_trips(&path)) {
             doc = rt.write_back(&doc);
         }
         let opts = wordcraft_engine::cmd::file::export_options(&e.s, &json!({}));
@@ -782,6 +788,8 @@ impl Core {
                 e.format = ext_of(&path);
                 if is_word_package(&path) {
                     finish_word_save(e, std::path::Path::new(&path))?;
+                } else if round_trips(&path) {
+                    finish_open_document_save(e, std::path::Path::new(&path))?;
                 }
                 let patch = self.patch_of(a, false, false)?;
                 j(json!({"path": path, "patch": patch}))
@@ -791,10 +799,16 @@ impl Core {
                 let format = arg_str(a, "format").unwrap_or("docx").trim_start_matches('.').to_ascii_lowercase();
                 let pw = e.s.password.as_ref().map(|p| p.as_str().to_string());
                 let word = is_word_package(&format!(".{format}"));
-                let converted = if word { exported_citations(e, a)? } else { None };
+                let converted = if round_trips(&format!(".{format}")) { exported_citations(e, a)? } else { None };
                 let doc = converted.as_ref().unwrap_or(&e.s.doc);
                 let mut bytes = wordcraft_engine::io::save_bytes_with(&format!("document.{format}"), doc, pw.as_deref(), &Default::default())?;
                 if word && let Some(b) = restored_sources_for(e, doc, &bytes) {
+                    bytes = b;
+                } else if !word
+                    && pw.is_none()
+                    && round_trips(&format!(".{format}"))
+                    && let Some(b) = crate::package::zotero_reference_marks(&format!("document.{format}"), &bytes)
+                {
                     bytes = b;
                 }
                 Ok(Reply::with_bytes(json!({"bytes": bytes.len()}), bytes))
@@ -1064,6 +1078,8 @@ impl Core {
                 r["patch"] = to_json(&self.patch_of(a, false, true)?);
                 j(r)
             }
+            // What Key's Word and LibreOffice add-ins insert: needs no open document.
+            "cite.zoteroField" => j(crate::roundtrip::zotero_field_command(a)?),
             c if c.starts_with("cite.") => {
                 let snaps = self.snaps.clone();
                 let e = self.entry(a)?;
@@ -1164,7 +1180,7 @@ impl Core {
 /// Another manager's citations in a Word file just opened are Key's for the session, and go back
 /// to its format on every save (`roundTrip: false` keeps them as they are).
 fn open_round_trip(s: &mut Session, name: &str, a: &Value) -> Option<crate::roundtrip::RoundTrip> {
-    if !is_word_package(name) || a.get("roundTrip").and_then(Value::as_bool) == Some(false) {
+    if !round_trips(name) || a.get("roundTrip").and_then(Value::as_bool) == Some(false) {
         return None;
     }
     let rt = crate::roundtrip::open(&mut s.doc)?;
@@ -1317,6 +1333,13 @@ fn is_word_package(name: &str) -> bool {
     [".docx", ".docm", ".dotx", ".dotm"].iter().any(|e| n.ends_with(e))
 }
 
+/// Files whose other managers' citations open in round-trip mode: Word packages, and
+/// OpenDocument text (Zotero's reference marks, as LibreOffice and Key's LibreOffice add-in write them).
+fn round_trips(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    is_word_package(&n) || [".odt", ".fodt"].iter().any(|e| n.ends_with(e))
+}
+
 /// A saved Word package with the document's original sources part put back (see
 /// `package::restore_sources`), or `None` when nothing changes.
 fn restored_sources(e: &DocEntry, saved: &[u8]) -> Option<Vec<u8>> {
@@ -1345,6 +1368,28 @@ fn finish_package(saved: &[u8], doc: &wordcraft_doc::Document, kept: Option<(&cr
     let endnote = endnote.or(tags);
     let codes = doc.passthrough.get(crate::package::FIELD_CODES).and_then(|t| crate::package::restore_field_codes(endnote.as_deref().unwrap_or(saved), t));
     codes.or(endnote)
+}
+
+/// After the engine saved OpenDocument text: a round-trip document's file is written again with
+/// its citations as Zotero's reference marks.
+fn finish_open_document_save(e: &mut DocEntry, path: &std::path::Path) -> Result<(), String> {
+    let name = path.to_string_lossy().to_string();
+    let bytes = match &e.roundtrip {
+        Some(rt) => {
+            let doc = wordcraft_engine::cmd::insert::saved_copy(&e.s).unwrap_or_else(|| e.s.doc.clone());
+            let doc = rt.write_back(&doc);
+            let opts = wordcraft_engine::cmd::file::export_options(&e.s, &json!({}));
+            let bytes = wordcraft_engine::io::save_bytes_with(&name, &doc, None, &opts)?;
+            crate::package::zotero_reference_marks(&name, &bytes).unwrap_or(bytes)
+        }
+        None if e.s.password.is_none() => {
+            let saved = std::fs::read(path).map_err(|e| format!("{name}: {e}"))?;
+            let Some(bytes) = crate::package::zotero_reference_marks(&name, &saved) else { return Ok(()) };
+            bytes
+        }
+        None => return Ok(()),
+    };
+    std::fs::write(path, bytes).map_err(|e| format!("{name}: {e}"))
 }
 
 /// After the engine saved a Word package: a round-trip document's file is written again with its

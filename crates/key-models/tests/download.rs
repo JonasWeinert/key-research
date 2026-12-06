@@ -353,3 +353,59 @@ fn an_automatic_download_waits_while_the_person_waits_on_the_network() {
     drop(person);
     assert!(server.hits.load(Ordering::SeqCst) >= 3);
 }
+
+/// An engine for one platform: its archive comes from Key's mirror like a model's files, is
+/// verified, unpacked once beside itself through process.run, and its program runs there.
+#[test]
+#[cfg(unix)]
+fn an_engine_downloads_unpacks_and_runs_through_process_run() {
+    use key_models::{EnginePlatform, EngineSpec};
+    use key_process::{LocalProcess, Process, ProcessRequest};
+    // The fixture engine: a shell script in a .tar.gz, as a release archive would hold it.
+    let build = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(build.path().join("echo-engine/bin")).unwrap();
+    std::fs::write(build.path().join("echo-engine/bin/echo-engine"), "#!/bin/sh\necho \"transcribed $1\"\n").unwrap();
+    let made = std::process::Command::new("/usr/bin/tar").args(["-czf", "engine.tar.gz", "echo-engine"]).current_dir(build.path()).status().unwrap();
+    assert!(made.success());
+    let archive = std::fs::read(build.path().join("engine.tar.gz")).unwrap();
+    let server = mock([("/JonasWeinert/key-echo-engine/resolve/rev1/test-os/engine.tar.gz".to_string(), archive.clone())].into());
+    let engine = EngineSpec {
+        id: "echo-engine".into(),
+        name: "Echo".into(),
+        title: "Echo engine".into(),
+        purpose: "Tests".into(),
+        version: "1.0.0".into(),
+        repo: "JonasWeinert/key-echo-engine".into(),
+        revision: "rev1".into(),
+        license: "MIT".into(),
+        license_url: "https://opensource.org/license/mit".into(),
+        upstream: "https://example.org".into(),
+        used_by: "org.key.transcribe".into(),
+        release: None,
+        platforms: [(
+            "test-os".to_string(),
+            EnginePlatform {
+                files: vec![FileSpec { path: "test-os/engine.tar.gz".into(), size: archive.len() as u64, sha256: hash(&archive), upstream: None, legacy: None }],
+                archive: Some("test-os/engine.tar.gz".into()),
+                binary: "test-os/echo-engine/bin/echo-engine".into(),
+            },
+        )]
+        .into(),
+    };
+    let root = tempfile::tempdir().unwrap();
+    let models = Models::with_manifest(root.path(), vec![], Some(server.base.clone())).with_engines(vec![engine.clone()], "test-os");
+    assert!(models.engine_path("echo-engine").is_none());
+    assert_eq!(models.status("echo-engine").unwrap().state, "missing");
+    let binary = models.engine_binary("echo-engine").unwrap();
+    assert!(binary.ends_with("test-os/echo-engine/bin/echo-engine"));
+    assert_eq!(models.engine_path("echo-engine"), Some(binary.clone()));
+    let hits = server.hits.load(Ordering::SeqCst);
+    assert_eq!(models.engine_binary("echo-engine").unwrap(), binary, "reused");
+    assert_eq!(server.hits.load(Ordering::SeqCst), hits, "no second download");
+    let work = tempfile::tempdir().unwrap();
+    let (code, out) = LocalProcess::new().run(&ProcessRequest { argv: vec![binary.to_string_lossy().into(), "audio.wav".into()], cwd: work.path().into(), ..Default::default() }).unwrap();
+    assert_eq!((code, out.trim()), (0, "transcribed audio.wav"));
+    // Another platform has no build: said plainly.
+    let other = Models::with_manifest(root.path(), vec![], Some(server.base.clone())).with_engines(vec![engine], "plan9-mips");
+    assert!(other.engine_binary("echo-engine").unwrap_err().contains("no build for this computer (plan9-mips)"));
+}

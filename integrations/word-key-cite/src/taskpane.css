@@ -1,0 +1,21 @@
+/* Key Cite runs inside Word, not Key: it follows Word's light or dark look through the system
+   colours rather than Key's --kx-* tokens, which Word's pane does not have. */
+:root { color-scheme: light dark; font: 13px -apple-system, system-ui, sans-serif; }
+body { margin: 0; background: Canvas; color: CanvasText; }
+main { padding: 12px; display: grid; gap: 8px; }
+h1 { font-size: 15px; margin: 0; }
+label { font-weight: 600; }
+input, button { font: inherit; }
+input { padding: 5px 7px; border: 1px solid GrayText; border-radius: 6px; background: Field; color: FieldText; }
+button { padding: 6px 10px; border-radius: 6px; border: 1px solid GrayText; background: ButtonFace; color: ButtonText; }
+button.quiet { border: none; background: none; color: LinkText; justify-self: start; padding: 0; }
+button:disabled { opacity: 0.5; }
+ul { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow: auto; border: 1px solid GrayText; border-radius: 6px; }
+ul:empty { display: none; }
+li { padding: 6px 8px; cursor: default; }
+li[aria-selected="true"] { background: Highlight; color: HighlightText; }
+.note, #message { color: GrayText; margin: 0; }
+#pair-code { font-size: 20px; letter-spacing: 2px; color: CanvasText; }
+h2 { font-size: 13px; margin: 8px 0 0; }
+#waiting li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#waiting button { padding: 3px 8px; }

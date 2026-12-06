@@ -13,6 +13,8 @@ publish = false
 [dependencies]
 key-plugin = { path = "../../../../crates/key-plugin" }
 key-store = { path = "../../../../crates/key-store" }
+# R and Python runs: the kernel's process.run seam.
+key-process = { path = "../../../../crates/key-process" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # The ported engine (src/port): its queries over the projected records, text rules, and zip

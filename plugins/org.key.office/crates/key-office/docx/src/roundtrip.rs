@@ -100,6 +100,9 @@ pub struct RoundTrip {
     control: Option<ContentControl>,
     /// Zotero's bookmarks mode.
     bookmarks: bool,
+    /// Zotero in OpenDocument: citations are reference marks (bookmarks here) with the code in
+    /// their names.
+    marks: bool,
 }
 
 fn manager_name(kind: &str) -> &'static str {
@@ -678,6 +681,7 @@ pub fn open(doc: &mut Document) -> Option<RoundTrip> {
         parts: Vec::new(),
         control: None,
         bookmarks: format == "zotero" && zotero_prefs(doc).contains("name=\"fieldType\" value=\"Bookmark\""),
+        marks: format == "zotero" && found.iter().any(|f| f.bref.as_deref().is_some_and(|b| b.starts_with(cite::ZOTERO_MARK))),
     };
     let key = cite::data_key(doc).unwrap_or_else(|| cite::DATA_PART.to_string());
     for k in [key, cite::EMBEDDED_PARTS.to_string(), cite::CUSTOM_XML_ROOTS.to_string()] {
@@ -836,6 +840,7 @@ impl RoundTrip {
             parts: Vec::new(),
             control: None,
             bookmarks: false,
+            marks: false,
         }
     }
 
@@ -961,6 +966,7 @@ impl RoundTrip {
     fn new_form(&self) -> Form {
         match self.format {
             "word" => Form::Simple,
+            "zotero" if self.marks => Form::Bookmark(format!("{}RND{}", cite::ZOTERO_MARK, fresh_id(10))),
             "zotero" if self.bookmarks => Form::Bookmark(format!("{ZOTERO_BREF}{}", fresh_id(12))),
             "mendeley" if self.control.is_some() && !self.originals.iter().any(|o| o.kind == "mendeley" && o.form == Form::Range) => Form::Control,
             _ => Form::Range,
@@ -1100,10 +1106,14 @@ impl RoundTrip {
                 d.insert_object(&cur, InlineObject::ControlEnd, base).map_err(e)?;
             }
             Form::Bookmark(name) => {
+                let mark = name.starts_with(cite::ZOTERO_MARK);
+                let name = if mark { mark_name(code, name) } else { name.clone() };
                 let cur = d.insert_object(at, InlineObject::BookmarkStart { name: name.clone() }, base).map_err(e)?;
                 let cur = d.insert_text(&cur, text, base).map_err(e)?;
                 d.insert_object(&cur, InlineObject::BookmarkEnd { name: name.clone() }, base).map_err(e)?;
-                set_bookmark_code(d, name, code);
+                if !mark {
+                    set_bookmark_code(d, &name, code);
+                }
             }
         }
         Ok(())
@@ -1498,6 +1508,37 @@ fn word_source(d: &Document, pending: &[Source], csl: Option<&Value>, id: &str) 
     }
 }
 
+/// A reference mark's name for `code`: the code, then the ` RND<id>` of `old` (or a new one).
+fn mark_name(code: &str, old: &str) -> String {
+    let rnd = old.rfind(" RND").map(|i| old[i..].to_string()).or_else(|| old.rfind("RND").map(|i| format!(" {}", &old[i..])));
+    format!("{}{}", code.trim(), rnd.unwrap_or_else(|| format!(" RND{}", fresh_id(10))))
+}
+
+/// `cite.zoteroField {items: [CiteItemRef], csl: [CSL-JSON], text, noteIndex?}`: a Zotero
+/// citation as Key's Word and LibreOffice add-ins insert it, so a file they wrote opens in
+/// round-trip mode (and in Zotero) as Zotero's: `code` for Word's field (`ADDIN ZOTERO_ITEM
+/// CSL_CITATION {…}`), `mark` for LibreOffice's reference mark (the same, with ` RND<id>`).
+pub fn zotero_field_command(a: &Value) -> Result<Value, String> {
+    let items: Vec<CiteItemRef> = serde_json::from_value(a.get("items").cloned().unwrap_or(json!([]))).map_err(|e| format!("items: {e}"))?;
+    if items.is_empty() {
+        return Err("name the works to cite (`items`)".into());
+    }
+    let csl: Vec<Value> = a.get("csl").and_then(Value::as_array).cloned().unwrap_or_default();
+    let text = a.get("text").and_then(Value::as_str).ok_or("`text` is required")?;
+    let note = a.get("noteIndex").and_then(Value::as_u64).unwrap_or(0) as u32;
+    let (code, mark) = zotero_field(&items, &csl, text, note);
+    Ok(json!({"code": code, "mark": mark}))
+}
+
+/// A new Zotero citation of `items` shown as `text`: the Word field code and the OpenDocument
+/// reference mark's name.
+pub fn zotero_field(items: &[CiteItemRef], csl: &[Value], text: &str, note: u32) -> (String, String) {
+    let by: HashMap<String, Value> = csl.iter().filter_map(|c| csl_id(c).map(|id| (id, c.clone()))).collect();
+    let j = csl_citation("zotero", &Form::Range, None, items, text, note, &Records { by: Vec::new() }, &by);
+    let body = serde_json::to_string(&j).unwrap_or_default();
+    (format!(" ADDIN ZOTERO_ITEM CSL_CITATION {body} "), format!("ZOTERO_ITEM CSL_CITATION {body} RND{}", fresh_id(10)))
+}
+
 fn set_bookmark_code(d: &mut Document, name: &str, code: &str) {
     cite::drop_bookmark_code(d, name);
     let chars: Vec<char> = code.chars().collect();
@@ -1527,6 +1568,18 @@ fn rewrite_original(d: &mut Document, at: &Pos, end: &Pos, form: &Form, code: &s
         d.para(a.story, &a.path).map(|p| CharProps { link: None, del: None, ..p.props_of_char(if b.off > a.off { a.off } else { at.off }).clone() });
     cite::replace_text(d, &a, &b, text, None, base)?;
     match form {
+        Form::Bookmark(name) if name.starts_with(cite::ZOTERO_MARK) => {
+            // The code is the reference mark's name: both its ends are renamed.
+            let new = mark_name(code, name);
+            for (pos, off) in [(at, at.off), (end, end.off - obj)] {
+                let p = d.para_mut(pos.story, &pos.path).map_err(|e| e.to_string())?;
+                match p.object_at_mut(off) {
+                    Some(InlineObject::BookmarkStart { name: n } | InlineObject::BookmarkEnd { name: n }) => *n = new.clone(),
+                    _ => return Err("the citation put back is not where it was".into()),
+                }
+                p.touch();
+            }
+        }
         Form::Bookmark(name) => set_bookmark_code(d, name, code),
         _ => {
             let p = d.para_mut(at.story, &at.path).map_err(|e| e.to_string())?;

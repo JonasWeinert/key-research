@@ -10,7 +10,7 @@ import type { IconName } from "../icons";
 import { ContributionPoint, useContributionPoint, type PluginId } from "./registry";
 
 /** What the engine builds a payload for (key-review's `outputs::insert::Target`). */
-export type InsertKind = "docx" | "note" | "latex" | "googleDocs" | "generic" | "file" | "wordDesktop";
+export type InsertKind = "docx" | "note" | "latex" | "googleDocs" | "generic" | "file" | "wordDesktop" | "libreOffice";
 
 /** The engine's payload (key-review's `Payload`): HTML, text or LaTeX, wrapped in its marker. */
 export interface InsertPayload {

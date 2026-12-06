@@ -3,6 +3,9 @@
   "deprecatedSince": "2026-11-30",
   "aliases": {
     "actions.batch": "office.batch.run",
+    "addins.install": "office.addin.install",
+    "addins.setup": "office.addin.setup",
+    "addins.status": "office.addin.status",
     "citations.bibliography": "office.bibliography.insert",
     "citations.cite": "office.citation.cite",
     "citations.convert": "office.citation.convert",
@@ -16,6 +19,7 @@
     "citations.setData": "office.citation.data.set",
     "citations.update": "office.citation.update",
     "citations.useKeyFormat": "office.citation.adoptKeyFormat",
+    "citations.zoteroField": "office.citation.zoteroField",
     "document.close": "office.document.close",
     "document.export": "office.document.export",
     "document.exportFor": "office.document.exportFor",

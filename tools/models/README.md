@@ -16,6 +16,22 @@ the files at the paths above. Until a manifest revision is a commit id, `main` i
 the hashes still pin the bytes; when the Key repository cannot be reached, a file is taken
 from its original source (`upstream` in the manifest), which must match the same hash.
 
+## Engines
+
+Programs a feature downloads on first need (speech-to-text, OCR) are `engines` in the same
+manifest: per engine a pinned upstream `version`, Key's mirror (`repo`, `revision`), the licence
+(no GPL or AGPL), the plugin it serves (`usedBy`) and per platform (`macos-aarch64`,
+`linux-x86_64`, `windows-x86_64`, …) its files with sizes and SHA-256, the `archive` among them
+and the `binary`. The store downloads and verifies them like models, unpacks the archive once
+through the kernel's `process.run` (`crates/key-process`) and answers the program's path
+(`Models::engine_binary`); features run it through `process.run` too.
+
+```
+node tools/engine-update.mjs check [id] [--strict]          # newer upstream releases
+node tools/engine-update.mjs update <id> --version X [--revision <mirror commit>]
+node tools/engine-update.mjs verify [id]                     # offline; the merge gate runs it
+```
+
 ## Development and smokes
 
 ```

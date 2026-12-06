@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Key Cite for Word. Key writes this file into Word's sideload folder with {{ORIGIN}} set to its
+     local API (http://localhost:<port>), which serves the task pane. -->
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="TaskPaneApp">
+  <Id>9f8d6ca0-6ba5-42bc-a63b-f2f2dc8b2084</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>Key</ProviderName>
+  <DefaultLocale>en-US</DefaultLocale>
+  <DisplayName DefaultValue="Key Cite"/>
+  <Description DefaultValue="Cite works from your Key library. Citations are saved as Zotero writes them, so Zotero and Key both read them."/>
+  <IconUrl DefaultValue="{{ORIGIN}}/addins/word-key-cite/icon-32.png"/>
+  <HighResolutionIconUrl DefaultValue="{{ORIGIN}}/addins/word-key-cite/icon-64.png"/>
+  <SupportUrl DefaultValue="{{ORIGIN}}/addins/word-key-cite/taskpane.html"/>
+  <AppDomains>
+    <AppDomain>{{ORIGIN}}</AppDomain>
+  </AppDomains>
+  <Hosts>
+    <Host Name="Document"/>
+  </Hosts>
+  <DefaultSettings>
+    <SourceLocation DefaultValue="{{ORIGIN}}/addins/word-key-cite/taskpane.html"/>
+  </DefaultSettings>
+  <Permissions>ReadWriteDocument</Permissions>
+</OfficeApp>

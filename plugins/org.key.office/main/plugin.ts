@@ -6,15 +6,17 @@
 // `org.key.office.main`, which main/shell-main.ts asks for at each use. Turned off, every open document
 // is saved and closed, the engine ends and shows close; documents stay on disk and in the library,
 // and their tabs keep their place until Office is on again.
+import { dirname } from "node:path";
 import type { MainPlugin, MainPluginContext } from "../../../apps/key-office/apps/key/src/main/app-plugins";
 import { OFFICE_APP_SEAM, OFFICE_MAIN_SEAM, type OfficeAppServices, type OfficeMain } from "./api";
 import type { DocumentFiles } from "./document-files";
 import type { DocumentTabs } from "./document-tabs";
+import type { ActionHosts } from "./office-actions";
 
 /** Starts Office's main half over the app's services. Its modules load here, when it starts: the
  *  app's plugin list (main/app-plugins.ts) loads every main half, and Office's need Electron's
  *  windows, dialogs and IPC only once it runs. */
-export async function startOffice(app: OfficeAppServices): Promise<OfficeMain> {
+export async function startOffice(app: OfficeAppServices, extras: { addins?: ActionHosts["addins"] } = {}): Promise<OfficeMain> {
   const [{ DocumentFiles }, { OfficeActions }, { OfficeHost }, { SlideShows }, { DocumentTabs }] = await Promise.all([import("./document-files"), import("./office-actions"), import("./office-host"), import("./slide-show"), import("./document-tabs")]);
   let documents: DocumentFiles | undefined;
   let tabs: DocumentTabs | undefined;
@@ -34,6 +36,7 @@ export async function startOffice(app: OfficeAppServices): Promise<OfficeMain> {
   const actions = new OfficeActions({
     office: (command, args) => host.invoke(command, args),
     library: (command, args, workspaceId) => app.library(command, args, workspaceId),
+    addins: extras.addins,
   });
   documents = new DocumentFiles({
     host,
@@ -90,7 +93,18 @@ const plugin: MainPlugin = {
   async activate(context: MainPluginContext) {
     const app = context.service<OfficeAppServices>(OFFICE_APP_SEAM);
     if (!app) throw new Error("The app lends Office no document services");
-    const office = await startOffice(app);
+    // Key Cite for Word and LibreOffice: offered in sheets on the front window.
+    const { OfficeAddins } = await import("./addins");
+    const { bundledAddin } = await import("../../../integrations/installer/external-addin");
+    const { app: electron } = await import("electron");
+    const where = () => ({ packaged: electron.isPackaged, resources: process.resourcesPath, appPath: electron.getAppPath() });
+    const addins = new OfficeAddins({
+      bundle: (name) => (name === "word" ? bundledAddin("word-key-cite", "word-key-cite", where()) : bundledAddin("libreoffice-key-cite", "key-cite.oxt", where())),
+      pluginsDir: dirname(context.directory),
+      directory: context.directory,
+      ask: async (prompt) => (await context.ask(undefined, prompt))?.response,
+    });
+    const office = await startOffice(app, { addins });
     // The File menu's entries, the shell's tab actions for documents, the tabs' Save and
     // closing, and the editors' IPC: all go with the plugin.
     office.tabs.register(context);

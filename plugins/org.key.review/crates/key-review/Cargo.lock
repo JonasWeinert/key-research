@@ -880,12 +880,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "key-process"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "key-review"
 version = "0.2.0"
 dependencies = [
  "key-biblio",
  "key-kernel",
  "key-plugin",
+ "key-process",
  "key-store",
  "regex",
  "resvg",

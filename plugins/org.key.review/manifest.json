@@ -1378,7 +1378,7 @@
                 "string",
                 "null"
               ],
-              "description": "docx, note, latex, googleDocs, generic, file (a .tex or Markdown file, with path) or wordDesktop"
+              "description": "docx, note, latex, googleDocs, generic, file (a .tex or Markdown file, with path), wordDesktop or libreOffice (Key Cite takes it from review.output.outbox)"
             },
             "anchor": {
               "type": [
@@ -1468,6 +1468,49 @@
             "workspaceId",
             "reviewId",
             "section"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.output.outbox",
+        "title": "Outputs waiting for an add-in",
+        "description": "What was inserted for Key Cite in Word (wordDesktop) or LibreOffice (libreOffice) since a time, newest first, rendered again from the saved options, for the add-in to place.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "target": {
+              "type": "string",
+              "description": "wordDesktop or libreOffice"
+            },
+            "reviewId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "One review; every review when left out"
+            },
+            "after": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Only outputs inserted after this time (ms since 1970); the last day when left out"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "target"
           ],
           "type": "object"
         },
@@ -8103,6 +8146,9 @@
             "channel": "library-changed"
           }
         ]
+      },
+      {
+        "command": "review_output_outbox"
       },
       {
         "command": "review_pair_resolve",

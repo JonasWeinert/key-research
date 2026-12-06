@@ -84,6 +84,9 @@ pub const SEAMS: &[SeamDefinition] = &[
     seam("kernel.updates", Single, true, "kernel"),
     seam("kernel.audit", Single, true, "kernel"),
     seam("kernel.history", Single, true, "kernel"),
+    // Running programs (the user's R and Python, Key's on-demand engines): confined runs only
+    // the kernel starts (crates/key-process); a replacement would see and run anything.
+    seam("process.run", Single, true, "kernel"),
     // Open kernel seams: replaceable, interceptable.
     seam("kernel.sync.transport", Single, false, "kernel"),
     seam("kernel.settings.storage", Single, false, "kernel"),

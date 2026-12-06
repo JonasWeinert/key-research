@@ -1,4 +1,5 @@
-import { join } from "node:path";
+import { readFile } from "node:fs/promises";
+import { extname, join } from "node:path";
 import type { createServer } from "node:http";
 import type { ActionCatalogueService } from "../../../apps/key-office/apps/key/src/main/actions";
 import type { ActionSpec } from "../../../apps/key-office/apps/key/src/shared/actions";
@@ -37,6 +38,24 @@ export interface LocalApiRuntimeOptions {
   workspaces?(): Promise<PairingWorkspace[]>;
   /** A native sheet for pairing requests; without it, `POST /v1/pair` is not offered. */
   ask?(workspaceId: string | undefined, prompt: PairingPrompt): Promise<PairingAnswer | undefined>;
+  /** The folder of an add-in's files Key serves at `/addins/<name>/` (Key Cite's Word task pane). */
+  addinDirectory?(name: string): string | null;
+}
+
+/** The add-ins whose files the API serves, and the types it serves them as. */
+export const SERVED_ADDINS = ["word-key-cite"];
+const ADDIN_TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".png": "image/png", ".xml": "application/xml; charset=utf-8" };
+
+/** One file of a served add-in, or undefined (unknown add-in, type or file). */
+export async function addinFile(directory: ((name: string) => string | null) | undefined, name: string, file: string): Promise<{ type: string; body: Uint8Array } | undefined> {
+  const type = ADDIN_TYPES[extname(file).toLowerCase()];
+  const dir = SERVED_ADDINS.includes(name) ? directory?.(name) : null;
+  if (!type || !dir || file.includes("/") || file.includes("..")) return undefined;
+  try {
+    return { type, body: await readFile(join(dir, file)) };
+  } catch {
+    return undefined;
+  }
 }
 /** Composition only: the existing catalogue remains the one action engine. */
 export class LocalApiRuntime {
@@ -67,10 +86,10 @@ export class LocalApiRuntime {
     const stopChanges = options.onCatalogueChange?.(() => this.actions.invalidate());
     this.stopMcpRevocations = () => { stopRevocations(); stopChanges?.(); };
     const workspaces = options.workspaces ?? (async () => []);
-    const pairing = options.ask ? new ApiPairing({ credentials: this.credentials, workspaces, ask: options.ask, enabled: async () => (await kernel().plugins()).plugins.some((p) => p.id === "org.key.cli" && p.state !== "disabled") }) : undefined;
+    const pairing = options.ask ? new ApiPairing({ credentials: this.credentials, workspaces, ask: options.ask, enabled: async () => (await kernel().plugins()).plugins.some((p) => p.id === "org.key.cli" && p.state !== "disabled"), addinsEnabled: async () => (await kernel().plugins()).plugins.some((p) => p.id === "org.key.office" && p.state !== "disabled") }) : undefined;
     this.handler = new ApiHttpHandler({
       credentials: this.credentials, actions: this.actions, events: this.events, mcp: (id, workspaceId, request, response) => this.mcp.handle(id, workspaceId, request, response), seen: id => { this.lastSeen.set(id, new Date().toISOString()); },
-      version: options.version, pairing, session: { workspaces, current: id => this.credentials.current(id), revoke: id => this.credentials.revoke(id) },
+      version: options.version, pairing, addins: { file: (name, file) => addinFile(options.addinDirectory, name, file) }, session: { workspaces, current: id => this.credentials.current(id), revoke: id => this.credentials.revoke(id) },
     });
     this.server = new LocalApiServer({ file: join(options.directory, "settings.json"), connectionFile: join(options.directory, "connection.json"), version: options.version, handler: this.handler, create: options.createServer, disconnect: () => { this.events.disconnect(); this.mcp.disconnect(); } });
     this.settings = new ApiSettings(this.server, this.credentials, () => {

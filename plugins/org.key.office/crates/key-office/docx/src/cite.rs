@@ -549,9 +549,23 @@ fn control_citations(doc: &Document, story: StoryRef, note: u32) -> Vec<Found> {
 }
 
 const ZOTERO_BREF: &str = "ZOTERO_BREF_";
+/// Zotero's citations in OpenDocument (LibreOffice, and Key's LibreOffice add-in): reference
+/// marks named `ZOTERO_ITEM CSL_CITATION {…} RND<id>`, the code in the name; read as bookmarks.
+pub(crate) const ZOTERO_MARK: &str = "ZOTERO_ITEM ";
+
+/// Whether a bookmark is a Zotero citation's: bookmarks mode, or an OpenDocument reference mark.
+pub(crate) fn zotero_bookmark(name: &str) -> bool {
+    name.starts_with(ZOTERO_BREF) || name.starts_with(ZOTERO_MARK)
+}
+
+/// A reference mark's code: its name without the ` RND<id>` that keeps names apart.
+pub(crate) fn mark_code(name: &str) -> Option<&str> {
+    name.starts_with(ZOTERO_MARK).then(|| name.rfind(" RND").map_or(name, |i| &name[..i]).trim_end())
+}
 
 /// Zotero's citations in bookmarks mode: bookmarks `ZOTERO_BREF_<id>` around the text, the field
-/// code in the document properties `ZOTERO_BREF_<id>_1`, `_2`… (in order).
+/// code in the document properties `ZOTERO_BREF_<id>_1`, `_2`… (in order); and OpenDocument's
+/// reference marks, the code in the name.
 fn bookmark_citations(doc: &Document, story: StoryRef, note: u32) -> Vec<Found> {
     let obj = OBJ.len_utf8();
     let mut starts: Vec<(String, Pos)> = Vec::new();
@@ -560,10 +574,10 @@ fn bookmark_citations(doc: &Document, story: StoryRef, note: u32) -> Vec<Found> 
         let Some(p) = doc.para(story, &path) else { continue };
         for (off, o) in p.objects_with_offsets() {
             match o {
-                InlineObject::BookmarkStart { name } if name.starts_with(ZOTERO_BREF) => {
+                InlineObject::BookmarkStart { name } if zotero_bookmark(name) => {
                     starts.push((name.clone(), Pos { story, path: path.clone(), off }))
                 }
-                InlineObject::BookmarkEnd { name } if name.starts_with(ZOTERO_BREF) => {
+                InlineObject::BookmarkEnd { name } if zotero_bookmark(name) => {
                     let Some(i) = starts.iter().position(|(n, _)| n == name) else { continue };
                     let (name, at) = starts.remove(i);
                     let code = bookmark_code(doc, &name);
@@ -597,6 +611,9 @@ fn bookmark_citations(doc: &Document, story: StoryRef, note: u32) -> Vec<Found> 
 
 /// A bookmarks-mode citation's field code, from its numbered document properties.
 pub(crate) fn bookmark_code(doc: &Document, name: &str) -> String {
+    if let Some(code) = mark_code(name) {
+        return code.to_string();
+    }
     let prefix = format!("{name}_");
     let mut parts: Vec<(u32, &str)> = doc
         .custom_props

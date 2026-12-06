@@ -1,0 +1,208 @@
+"""Key Cite's logic without LibreOffice: finding Key's local API, pairing with it as an add-in,
+searching the library, and a citation as Zotero writes it in LibreOffice (a reference mark whose
+name Key builds: office.citation.zoteroField), so Zotero and Key both read it. key_cite.py adds
+LibreOffice; test/test_core.py runs this module with plain Python."""
+
+import json
+import os
+import random
+import urllib.error
+import urllib.request
+
+ADDIN_NAME = "Key Cite for LibreOffice"
+
+
+class KeyCiteError(Exception):
+    def __init__(self, code, message, status=None):
+        super().__init__(message)
+        self.code = code
+        self.status = status
+
+
+def key_user_data(env=None, home=None):
+    """Key's user data folder: KEY_USER_DATA (as Key reads it) or Electron's default."""
+    env = os.environ if env is None else env
+    if env.get("KEY_USER_DATA"):
+        return env["KEY_USER_DATA"]
+    return os.path.join(home or os.path.expanduser("~"), "Library", "Application Support", "Key")
+
+
+def api_origin(env=None, home=None):
+    """Key's local API address from the connection file Key writes while the API listens."""
+    env = os.environ if env is None else env
+    if env.get("KEY_API_URL"):
+        return env["KEY_API_URL"].rstrip("/")
+    path = os.path.join(key_user_data(env, home), "plugins", "org.key.api", "connection.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            port = int(json.load(f)["port"])
+    except (OSError, ValueError, KeyError, TypeError):
+        raise KeyCiteError("not_running", "Key's local API is not on. Open Key and turn it on in Settings › Local API.")
+    return "http://127.0.0.1:%d" % port
+
+
+def token_file(env=None, home=None):
+    """Where this add-in keeps its token (its own file, readable only by the user)."""
+    return os.path.join(key_user_data(env, home), "addins", "libreoffice-key-cite.json")
+
+
+def load_token(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            saved = json.load(f)
+        return saved if saved.get("token") and saved.get("workspaceId") else None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def save_token(path, token, workspace_id):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    temp = path + ".tmp"
+    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump({"token": token, "workspaceId": workspace_id}, f)
+    os.replace(temp, path)
+
+
+def forget_token(path):
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
+
+def pair_code(rand=None):
+    """A six-digit code the person compares with the one Key shows."""
+    n = int((rand or random.random)() * 1_000_000)
+    s = "%06d" % n
+    return "%s-%s" % (s[:3], s[3:])
+
+
+def http_json(url, body=None, token=None, timeout=30, opener=None):
+    """POSTs JSON (GETs without a body) and answers the reply's JSON, or raises KeyCiteError."""
+    data = None if body is None else json.dumps(body).encode("utf-8")
+    request = urllib.request.Request(url, data=data, method="GET" if body is None else "POST")
+    if body is not None:
+        request.add_header("Content-Type", "application/json")
+    if token:
+        request.add_header("Authorization", "Bearer " + token)
+    try:
+        with (opener or urllib.request.urlopen)(request, timeout=timeout) as response:
+            value = json.loads(response.read().decode("utf-8") or "null")
+            status = response.status
+    except urllib.error.HTTPError as e:
+        status = e.code
+        try:
+            value = json.loads(e.read().decode("utf-8") or "null")
+        except ValueError:
+            value = None
+    except (urllib.error.URLError, OSError) as e:
+        raise KeyCiteError("not_running", "Key did not answer (%s). Is Key open?" % getattr(e, "reason", e))
+    if status < 400 and not (isinstance(value, dict) and value.get("ok") is False):
+        return value
+    error = (value or {}).get("error") or {} if isinstance(value, dict) else {}
+    raise KeyCiteError(error.get("code") or "http_%d" % status, error.get("message") or "Key answered %d" % status, status)
+
+
+def pair(origin, code, post=http_json):
+    """Asks the person at Key to allow this add-in (waits for the answer): (token, workspaceId)."""
+    answer = post(origin + "/v1/pair", {"name": ADDIN_NAME, "code": code, "addin": True}, None, 600)
+    return answer["token"], answer["workspaceId"]
+
+
+class Client:
+    """Key's actions with a paired token in one workspace."""
+
+    def __init__(self, origin, token, workspace_id, post=http_json):
+        self.origin, self.token, self.workspace_id, self.post = origin, token, workspace_id, post
+
+    def run(self, action, params):
+        url = "%s/v1/actions/%s?workspaceId=%s" % (self.origin, urllib.request.quote(action, safe=""), urllib.request.quote(self.workspace_id, safe=""))
+        reply = self.post(url, params, self.token, 60)
+        return reply.get("result") if isinstance(reply, dict) and "result" in reply else reply
+
+
+def describe(source):
+    """A work's line in the results: "Doe, Roe · 2020 · Sleep and memory"."""
+    s = source or {}
+    names = [c.get("family") or c.get("literal") or c.get("name") or "" for c in s.get("creators") or []]
+    names = [n for n in names if n]
+    who = "%s et al." % names[0] if len(names) > 2 else ", ".join(names)
+    return " · ".join(p for p in [who, str(s["year"]) if s.get("year") else "", s.get("title") or ""] if p)
+
+
+def search(key, text, limit=20):
+    found = key.run("library.source.search", {"workspaceId": key.workspace_id, "text": text, "limit": limit})
+    return [{"id": h["sourceId"], "label": describe(h.get("source") or {"title": h.get("title")})} for h in (found or {}).get("hits") or []]
+
+
+def cite(key, picks, note_index=0):
+    """One citation of picks ([{id, locator?}]): its text as Key formats it, Word's field code and
+    the reference-mark name LibreOffice's Zotero plugin reads."""
+    items = [{"id": p["id"], "locator": str(p["locator"])} if p.get("locator") else {"id": p["id"]} for p in picks if p and p.get("id")]
+    if not items:
+        raise KeyCiteError("nothing_picked", "Pick a work to cite.")
+    csl = key.run("library.cite.items", {"workspaceId": key.workspace_id, "ids": [i["id"] for i in items]})
+    rendered = key.run("library.cite.render", {"workspaceId": key.workspace_id, "citations": [{"items": items}]})
+    text = ((rendered or {}).get("citations") or [{}])[0].get("text") or ""
+    if not text:
+        raise KeyCiteError("not_formatted", "Key could not format this citation.")
+    params = {"items": items, "csl": csl.get("items", csl) if isinstance(csl, dict) else csl, "text": text}
+    if note_index:
+        params["noteIndex"] = note_index
+    field = key.run("office.citation.zoteroField", params)
+    return {"text": text, "code": field["code"], "mark": field["mark"]}
+
+
+def waiting(key, placed=()):
+    """Review outputs Key sent to LibreOffice (review.output.outbox) not placed yet, newest first:
+    [{id, label, marker, section, html, text}]. `placed` holds the ids already placed."""
+    found = key.run("review.output.outbox", {"workspaceId": key.workspace_id, "target": "libreOffice"}) or {}
+    done = set(placed or ())
+    items = []
+    for item in found.get("items") or []:
+        payload = item.get("payload") or {}
+        entry = {
+            "id": "%s/%s@%s" % (item.get("reviewId"), item.get("outputId"), item.get("at")),
+            "label": " · ".join(p for p in [item.get("review"), item.get("label") or item.get("outputId")] if p),
+            "marker": payload.get("marker") or "",
+            "section": section_name(payload.get("marker") or ""),
+            "html": payload.get("html") or "",
+            "text": payload.get("text") or "",
+        }
+        if entry["id"] not in done and (entry["html"] or entry["text"]):
+            items.append(entry)
+    return items
+
+
+def section_name(marker):
+    """The Writer section an output sits in, named for its marker (key-review:r/o → KeyReview r o),
+    so sending it again replaces it."""
+    rest = marker.split(":", 1)[-1]
+    return "KeyReview " + "".join(c if c.isalnum() or c in "-_" else " " for c in rest).strip()
+
+
+def html_document(item):
+    """The output as a whole HTML file, for Writer's HTML import."""
+    body = item["html"] or "<p>%s</p>" % item["text"].replace("&", "&amp;").replace("<", "&lt;")
+    return '<!doctype html><html><head><meta charset="utf-8"></head><body>%s</body></html>' % body
+
+
+def placed_file(env=None, home=None):
+    return os.path.join(key_user_data(env, home), "addins", "libreoffice-key-cite-placed.json")
+
+
+def load_placed(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            value = json.load(f)
+        return [str(v) for v in value] if isinstance(value, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def save_placed(path, ids):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(list(ids)[-200:], f)
+    os.replace(path + ".tmp", path)
