@@ -7,7 +7,7 @@
     "id": "org.key",
     "name": "Key"
   },
-  "description": "Rules that fix source metadata: on the library now and on every source added later.",
+  "description": "Rules that fix source metadata, on the library now and on every source added later, and journal and series abbreviations.",
   "license": "LicenseRef-Key",
   "layer": "app",
   "keyApi": "^0.1",
@@ -26,6 +26,18 @@
           "required": [
             "field",
             "op"
+          ]
+        }
+      },
+      {
+        "name": "abbreviations",
+        "scope": "plugin",
+        "schema": {
+          "type": "object",
+          "required": [
+            "kind",
+            "full",
+            "short"
           ]
         }
       }
@@ -53,6 +65,22 @@
         "command": "store_rules_apply",
         "class": "interactive",
         "changesSources": true
+      },
+      {
+        "command": "store_abbreviations",
+        "class": "interactive"
+      },
+      {
+        "command": "store_abbreviation_save",
+        "class": "interactive"
+      },
+      {
+        "command": "store_abbreviation_delete",
+        "class": "interactive"
+      },
+      {
+        "command": "store_abbreviations_learn",
+        "class": "interactive"
       }
     ]
   },
@@ -463,6 +491,219 @@
             "checkpoint",
             "operation"
           ]
+        }
+      },
+      {
+        "name": "rules.abbreviations.list",
+        "title": "List abbreviations",
+        "description": "The workspace's journal and series abbreviations: the person's own (learned false) and those learned from the library.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "journal",
+                  "series"
+                ]
+              },
+              "full": {
+                "type": "string"
+              },
+              "short": {
+                "type": "string"
+              },
+              "learned": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "full",
+              "short",
+              "learned"
+            ]
+          }
+        }
+      },
+      {
+        "name": "rules.abbreviations.save",
+        "title": "Save an abbreviation",
+        "description": "Add or replace the short form of a journal or series name (case and punctuation ignored). It wins over a learned one, fills the short journal name of sources added later and is used when citations are formatted. Undoable.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "journal",
+                "series"
+              ]
+            },
+            "full": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "short": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "kind",
+            "full",
+            "short"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "journal",
+                "series"
+              ]
+            },
+            "full": {
+              "type": "string"
+            },
+            "short": {
+              "type": "string"
+            },
+            "learned": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "full",
+            "short",
+            "learned"
+          ]
+        }
+      },
+      {
+        "name": "rules.abbreviations.delete",
+        "title": "Delete an abbreviation",
+        "description": "Delete an abbreviation by id. Undoable.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "boolean"
+        }
+      },
+      {
+        "name": "rules.abbreviations.learn",
+        "title": "Learn abbreviations",
+        "description": "Learn abbreviations from the library: each journal's most used short name, and each series' tex.shortseries line in Extra. The person's own entries stay. Answers the entries added or changed.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "journal",
+                  "series"
+                ]
+              },
+              "full": {
+                "type": "string"
+              },
+              "short": {
+                "type": "string"
+              },
+              "learned": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "full",
+              "short",
+              "learned"
+            ]
+          }
         }
       }
     ]

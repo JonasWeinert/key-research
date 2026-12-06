@@ -4,6 +4,7 @@
 //! is deliberately `!Send`: construct and use it on the single worker thread
 //! that owns PDFium work.
 
+mod export;
 mod ops;
 
 use key_pdf_core::TextLayer;
@@ -20,6 +21,7 @@ use std::{
     thread::{self, ThreadId},
 };
 
+pub use export::{Exported, Mark, MarkKind};
 pub use ops::{MAX_PAGE_TEXT_CHARS, MAX_RASTER_DIMENSION, MAX_TILE_DIMENSION};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -775,5 +777,36 @@ mod tests {
             .expect("a later request should resume the retained page walk");
         assert!(!completed.is_empty());
         assert!(!document.partial_text.contains_key(&0));
+    }
+
+    #[test]
+    fn export_writes_markup_annotations_with_their_notes_into_a_copy() {
+        use pdfium_render::prelude::{PdfPageAnnotationCommon, PdfPageAnnotationType};
+        let _guard = PDFIUM_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+        let output = env::temp_dir().join(format!("key-pdfium-export-{}.pdf", std::process::id()));
+        let mut engine = PdfiumEngine::new(PdfiumLibraryConfig::new([test_library()]).with_system_fallback(true));
+        let mark = |kind, rects: Vec<[f32; 4]>, contents: Option<&str>| Mark { page: 0, kind, rects, color: [255, 185, 60], contents: contents.map(str::to_string), author: Some("Key".into()) };
+        let marks = [
+            mark(MarkKind::Highlight, vec![[0.1, 0.1, 0.5, 0.12], [0.1, 0.12, 0.3, 0.14]], Some("Key claim")),
+            mark(MarkKind::Underline, vec![[0.1, 0.2, 0.5, 0.22]], None),
+            mark(MarkKind::StrikeOut, vec![[0.1, 0.3, 0.5, 0.32]], None),
+            mark(MarkKind::Square, vec![[0.2, 0.4, 0.6, 0.7]], Some("Figure")),
+            Mark { page: 99, ..mark(MarkKind::Highlight, vec![[0.1, 0.1, 0.2, 0.2]], None) },
+        ];
+        let exported = engine.export_annotated(PdfiumDocumentSource::file(test_fixture()), &marks, &output).unwrap();
+        assert_eq!(exported, Exported { written: 4, skipped: 1 });
+        let pdfium = engine.pdfium().unwrap();
+        let document = pdfium.load_pdf_from_file(&output, None).unwrap();
+        let page = document.pages().get(0).unwrap();
+        let found: Vec<(PdfPageAnnotationType, Option<String>)> = page.annotations().iter().filter(|a| a.annotation_type() != PdfPageAnnotationType::Link).map(|a| (a.annotation_type(), a.contents())).collect();
+        assert!(found.contains(&(PdfPageAnnotationType::Highlight, Some("Key claim".into()))), "{found:?}");
+        for kind in [PdfPageAnnotationType::Underline, PdfPageAnnotationType::Strikeout, PdfPageAnnotationType::Square] {
+            assert!(found.iter().any(|(k, _)| *k == kind), "{kind:?} in {found:?}");
+        }
+        let highlight = page.annotations().iter().find(|a| a.annotation_type() == PdfPageAnnotationType::Highlight).unwrap();
+        let bounds = highlight.bounds().unwrap();
+        let height = page.height().value;
+        assert!((bounds.top().value - height * 0.9).abs() < 1.0 && (bounds.bottom().value - height * 0.86).abs() < 1.0, "{bounds:?}");
+        let _ = std::fs::remove_file(&output);
     }
 }

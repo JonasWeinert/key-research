@@ -647,6 +647,118 @@
             "notFound"
           ]
         }
+      },
+      {
+        "name": "annotation.merge",
+        "title": "Merge highlights",
+        "description": "Merge two or more text highlights of one source's PDF into the first in reading order: their rectangles together, texts joined, comments as paragraphs, tags together and mergedFrom naming the others. Links and quotes in notes that pointed at the others point at the merged one. Undoable in one step.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 2,
+              "maxItems": 500
+            }
+          },
+          "required": [
+            "workspaceId",
+            "ids"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "annotation": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "annotation"
+          ]
+        }
+      },
+      {
+        "name": "annotation.move",
+        "title": "Move annotations to another source",
+        "description": "Move annotations (or, with copy, copies of them) to another source, such as another attachment of the same work. Text highlights in a PDF are found again by their quote in the other source's PDF; those whose text is not there stay where they were and are listed. A move takes its links along. Undoable in one step.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "maxItems": 2000
+            },
+            "toSource": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "copy": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId",
+            "ids",
+            "toSource"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "approximate": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "notFound": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "ids",
+            "approximate",
+            "notFound"
+          ]
+        }
       }
     ]
   },
@@ -714,6 +826,26 @@
       },
       {
         "command": "annotations_reanchor",
+        "slow": true,
+        "notices": [
+          {
+            "channel": "annotations-changed",
+            "payload": {}
+          }
+        ]
+      },
+      {
+        "command": "annotations_merge",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "annotations-changed",
+            "payload": {}
+          }
+        ]
+      },
+      {
+        "command": "annotations_move",
         "slow": true,
         "notices": [
           {

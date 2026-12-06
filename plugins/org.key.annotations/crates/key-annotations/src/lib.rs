@@ -13,6 +13,10 @@
 //! - `annotation.reanchor` (F12): a source's PDF annotations found again by their quote in its
 //!   current PDF (`key_store::reanchor`, PDFium's text through the host's `pdf.text` seam).
 //!
+//! - `annotation.merge` and `annotation.move` (R10): highlights of one source merged into one, and
+//!   annotations moved or copied to another source, PDF highlights re-anchored in its PDF (F12);
+//!   links and note quotes follow (`key_store::annotations`), each one undoable operation.
+//!
 //! Turned off, its actions are refused; the readers keep reading and writing their annotations
 //! (the host's commands are the PDF reader's), and colours fall back to their last values.
 pub mod palette;
@@ -37,6 +41,8 @@ key_plugin::register! {
         "annotation.palette.reorder" => "annotations_palette_reorder",
         "annotation.recolor" => "annotations_recolor",
         "annotation.reanchor" => "annotations_reanchor",
+        "annotation.merge" => "annotations_merge",
+        "annotation.move" => "annotations_move",
     },
 }
 
@@ -101,6 +107,36 @@ impl Annotations {
         Ok(json!({ "anchored": upserts.len(), "approximate": approximate, "notFound": missing }))
     }
 
+    /// `annotation.move`: the annotations as they are to be on `to_source`, PDF text highlights
+    /// found again in its PDF; those not found stay where they are.
+    fn move_to(&self, ids: &[String], to_source: &str, copy: bool) -> Result<Json, String> {
+        let mut wanted: Vec<Json> = Vec::new();
+        for source in self.store.annotation_sources(ids)? {
+            wanted.extend(self.store.annotations(&source)?.into_iter().filter(|p| p["id"].as_str().is_some_and(|id| ids.iter().any(|i| i == id))));
+        }
+        if wanted.is_empty() {
+            return Err("No such annotations".into());
+        }
+        let text = |p: &Json| (p["anchor"]["kind"].as_str().unwrap_or("pdf-text") == "pdf-text" && p.get("anchor").is_some() || p.get("range").is_some()) && p["text"].as_str().is_some_and(|t| !t.trim().is_empty());
+        let pages = if wanted.iter().any(text) { Some(self.pdf_pages(to_source)?) } else { None };
+        let (mut placed, mut approximate, mut missing) = (Vec::new(), 0, Vec::new());
+        for payload in wanted {
+            if !text(&payload) {
+                placed.push(payload);
+                continue;
+            }
+            match key_store::reanchor::reanchor(&payload, pages.as_deref().unwrap_or_default()) {
+                Some(moved) => {
+                    approximate += usize::from(moved["anchor"]["approximate"] == true);
+                    placed.push(moved);
+                }
+                None => missing.push(payload["id"].as_str().unwrap_or_default().to_string()),
+            }
+        }
+        let ids = if placed.is_empty() { Vec::new() } else { self.store.move_annotations(to_source, &placed, copy)?.0 };
+        Ok(json!({ "ids": ids, "approximate": approximate, "notFound": missing }))
+    }
+
     fn run(&self, command: &str, args: &Json) -> Option<Result<Json, String>> {
         let palette = palette::Palette(&self.store);
         let answer = |r: Result<Vec<palette::Entry>, String>| r.map(|entries| json!(entries));
@@ -123,6 +159,12 @@ impl Annotations {
                 let source: String = arg(args, "sourceId")?;
                 let ids: Option<Vec<String>> = arg(args, "ids")?;
                 self.reanchor(&source, ids)
+            })(),
+            "annotations_merge" => arg::<Vec<String>>(args, "ids").and_then(|ids| Ok(json!({ "annotation": self.store.merge_annotations(&ids)?.0 }))),
+            "annotations_move" => (|| {
+                let ids: Vec<String> = arg(args, "ids")?;
+                let to: String = arg(args, "toSource")?;
+                self.move_to(&ids, &to, arg::<Option<bool>>(args, "copy")?.unwrap_or(false))
             })(),
             _ => return None,
         })
@@ -197,5 +239,28 @@ mod tests {
         let a = store.annotations(&source).unwrap().into_iter().find(|a| a["id"] == "a").unwrap();
         assert_eq!(a["range"], json!({"start":{"page":1,"index":9},"end":{"page":1,"index":29}}));
         assert_eq!(a["anchor"]["pages"][0]["page"], 1);
+    }
+
+    #[test]
+    fn merge_and_move_actions_reach_the_store() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let plugins = key_plugin::Plugins::new(vec![plugin()], Host::new(store.clone()));
+        let run = |action: &str, params: Json| {
+            let mut params = params;
+            params["workspaceId"] = json!("w1");
+            let prepared = plugins.prepare(action, params).unwrap().unwrap();
+            plugins.dispatch(prepared.command, &prepared.args).unwrap()
+        };
+        let source = |title: &str| store.insert_source(serde_json::from_value(json!({"kind": "reference", "title": title})).unwrap()).unwrap().id;
+        let (a, b) = (source("A"), source("B"));
+        let text = |id: &str, page: i64| json!({"id": id, "color": "blue", "text": id, "anchor": {"kind": "pdf-text", "pages": [{"page": page, "bounds": []}]}});
+        let region = json!({"id": "r", "kind": "region", "color": "blue", "anchor": {"kind": "region", "page": 0, "x": 0, "y": 0, "width": 1, "height": 1}});
+        store.apply_annotations(&a, &[text("t1", 0), text("t2", 1), region], &[]).unwrap();
+        assert_eq!(run("annotation.merge", json!({"ids": ["t2", "t1"]})).unwrap()["annotation"]["id"], "t1");
+        // A region needs no text to move; a PDF text highlight needs the other source's PDF.
+        assert_eq!(run("annotation.move", json!({"ids": ["r"], "toSource": b})).unwrap(), json!({"ids": ["r"], "approximate": 0, "notFound": []}));
+        assert!(run("annotation.move", json!({"ids": ["t1"], "toSource": b, "copy": true})).unwrap_err().contains("PDF"));
+        assert_eq!(store.annotations(&b).unwrap().len(), 1);
     }
 }

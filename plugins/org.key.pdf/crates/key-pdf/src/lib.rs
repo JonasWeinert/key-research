@@ -8,7 +8,11 @@
 //! lead's decision). Like every package command they are refused by name while the plugin is
 //! off. The host's indexer, reference worker and the reader's companion reach the engine through
 //! `pdf_engine` (key_store::pdf's shapes).
+//!
+//! `pdf.export.annotated` (R15, export.rs): a copy of a source's PDF with its annotations written in
+//! as standard PDF annotations, by a helper process.
 mod engine;
+mod export;
 mod layout;
 mod process;
 mod read_aloud;
@@ -23,7 +27,7 @@ key_plugin::register! {
     manifest: "../../../manifest.json",
     commands: [
         "native_open_buffer", "native_render", "native_cancel_render", "native_text", "native_search",
-        "native_hibernate", "native_close", "pdf_engine",
+        "native_hibernate", "native_close", "pdf_engine", "pdf_export_annotated",
         "read_aloud_start", "read_aloud_control", "read_aloud_status", "read_aloud_voices",
     ],
     start: Pdf::start,
@@ -33,6 +37,7 @@ key_plugin::register! {
         "pdf.readAloud.control" => "read_aloud_control",
         "pdf.readAloud.status" => "read_aloud_status",
         "pdf.readAloud.voices" => "read_aloud_voices",
+        "pdf.export.annotated" => "pdf_export_annotated",
     },
     workspace: [],
     helper: Some(helper),
@@ -42,7 +47,7 @@ key_plugin::register! {
 /// process, the whole-document extraction (`--key-preprocess-helper INPUT OUTPUT`) and the
 /// layout helper (`--key-layout-helper`, `--key-layout-regions`: layout.rs).
 fn helper() -> Option<i32> {
-    process::maybe_run_interactive_helper().or_else(run_extraction_helper).or_else(layout::maybe_run)
+    process::maybe_run_interactive_helper().or_else(run_extraction_helper).or_else(export::run_helper).or_else(layout::maybe_run)
 }
 
 fn run_extraction_helper() -> Option<i32> {
@@ -66,11 +71,12 @@ fn run_extraction_helper() -> Option<i32> {
 struct Pdf {
     service: NativePdfService,
     read_aloud: read_aloud::ReadAloud,
+    store: key_plugin::Store,
 }
 
 impl Pdf {
-    fn start(_host: &Host) -> Result<Arc<dyn Instance>, String> {
-        Ok(Arc::new(Pdf { service: NativePdfService::start(), read_aloud: read_aloud::ReadAloud::default() }))
+    fn start(host: &Host) -> Result<Arc<dyn Instance>, String> {
+        Ok(Arc::new(Pdf { service: NativePdfService::start(), read_aloud: read_aloud::ReadAloud::default(), store: host.store.clone() }))
     }
 
     /// `pdf_engine`: the indexer, the reference worker, the reader's companion. Each request
@@ -207,6 +213,7 @@ impl Instance for Pdf {
     fn call(&self, command: &str, args: &Json, input: &[u8]) -> Option<Result<Payload, String>> {
         Some(match command {
             "native_render" => self.render(args).map(Payload::Binary),
+            "pdf_export_annotated" => export::export(&self.store, args).map(Payload::Json),
             "pdf_engine" => key_plugin::serde_json::from_value::<EngineRequest>(args.clone())
                 .map_err(|e| e.to_string())
                 .map(|request| Payload::Binary(encode_reply(&self.engine(request, input)))),

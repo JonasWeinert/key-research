@@ -1241,3 +1241,52 @@ pub(crate) fn resolve_item_refs_in(db: &Connection, refs: &[ItemRef]) -> Result<
     }
     Ok(out)
 }
+
+/// Points every link to highlight `from` (on source `from_source`) at highlight `to` on
+/// `to_source` instead: the links table and the Markdown of the notes that write them
+/// (`key://source/<id>#highlight:<id>` mentions and ```quote fences). The journal sees the rows
+/// it changes through `recorder`, so the merge or move that calls this is undone with them.
+pub(crate) fn rewrite_highlight(db: &Connection, recorder: &mut crate::journal::Recorder, from_source: &str, from: &str, to_source: &str, to: &str) -> Result<()> {
+    let (old_anchor, new_anchor) = (format!("highlight:{from}"), format!("highlight:{to}"));
+    let links: Vec<String> = {
+        let mut statement = db.prepare("SELECT id FROM links WHERE to_kind = 'source' AND to_id = ?1 AND to_anchor = ?2").map_err(e)?;
+        statement.query_map(params![from_source, old_anchor], |r| r.get::<_, i64>(0)).map_err(e)?.map(|r| r.map(|id| id.to_string())).collect::<std::result::Result<_, _>>().map_err(e)?
+    };
+    let notes: Vec<(String, String)> = {
+        let mut statement = db.prepare("SELECT id, body FROM notes WHERE instr(body, ?1) > 0").map_err(e)?;
+        statement.query_map([from], |r| Ok((r.get(0)?, r.get(1)?))).map_err(e)?.collect::<std::result::Result<_, _>>().map_err(e)?
+    };
+    let rewritten: Vec<(String, String)> = notes.into_iter().filter_map(|(id, body)| rewrite_note(&body, from_source, from, to_source, to).map(|b| (id, b))).collect();
+    recorder.watch_in(db, "links", "id", &links)?;
+    recorder.watch_in(db, "notes", "id", &rewritten.iter().map(|(id, _)| id.clone()).collect::<Vec<_>>())?;
+    db.execute(
+        "UPDATE links SET to_id = ?3, to_anchor = ?4, broken_at = NULL WHERE to_kind = 'source' AND to_id = ?1 AND to_anchor = ?2",
+        params![from_source, old_anchor, to_source, new_anchor],
+    )
+    .map_err(e)?;
+    let now = now_ms();
+    for (id, body) in rewritten {
+        db.execute("UPDATE notes SET body = ?2, updated_at = ?3, indexed_at = NULL WHERE id = ?1", params![id, body, now]).map_err(e)?;
+    }
+    Ok(())
+}
+
+/// A note's Markdown with its references to highlight `from` turned to `to`; `None` when it has none.
+fn rewrite_note(body: &str, from_source: &str, from: &str, to_source: &str, to: &str) -> Option<String> {
+    let mention = |source: &str, id: &str| format!("{}source/{source}#highlight:{id}", crate::note_links::LINK_SCHEME);
+    let mut out = body.replace(&mention(from_source, from), &mention(to_source, to));
+    let fenced = format!("highlight=\"{from}\"");
+    if out.contains(&fenced) {
+        out = out
+            .split_inclusive('\n')
+            .map(|line| {
+                if crate::note_links::fence(line).is_some() && line.contains(&fenced) {
+                    line.replace(&fenced, &format!("highlight=\"{to}\"")).replace(&format!("source=\"{from_source}\""), &format!("source=\"{to_source}\""))
+                } else {
+                    line.to_string()
+                }
+            })
+            .collect();
+    }
+    (out != body).then_some(out)
+}

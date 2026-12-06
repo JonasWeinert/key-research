@@ -135,6 +135,20 @@ fn clean_doi(doi: &str) -> String {
     doi.to_string()
 }
 
+/// Fills an item's missing short journal and series names (`container-title-short`,
+/// `collection-title-short`) from `lookup(kind, full name)`: the workspace's abbreviations.
+pub fn abbreviate(item: &mut Json, lookup: impl Fn(&str, &str) -> Option<String>) {
+    let Some(item) = item.as_object_mut() else { return };
+    for (full, short, kind) in [("container-title", "container-title-short", "journal"), ("collection-title", "collection-title-short", "series")] {
+        if item.get(short).and_then(Json::as_str).is_some_and(|s| !s.trim().is_empty()) {
+            continue;
+        }
+        if let Some(found) = item.get(full).and_then(Json::as_str).and_then(|name| lookup(kind, name)) {
+            item.insert(short.into(), json!(found));
+        }
+    }
+}
+
 /// The CSL-JSON item for a source. `id` is the source id; fields Key leaves empty are left out.
 pub fn from_source(source: &Source) -> Json {
     let mut item = Map::new();
@@ -193,7 +207,16 @@ pub fn from_source(source: &Source) -> Json {
     put("language", field("language"));
     put("license", field("rights"));
     put("citation-key", field("citationKey"));
-    put("note", field("extra"));
+    // Extra's `tex.*` lines are Better BibTeX's fields for BibTeX, not a note: the short
+    // series name is CSL's, the rest stays out of the item.
+    if let Some(extra) = field("extra") {
+        let tex = key_store::rules::tex_lines(extra);
+        let note: Vec<&str> = extra.lines().filter(|line| key_store::rules::tex_lines(line).is_empty()).collect();
+        put("note", Some(note.join("\n").trim()).filter(|n| !n.is_empty()));
+        if let Some((_, short)) = tex.iter().find(|(k, _)| k == "shortseries") {
+            put("collection-title-short", Some(short.as_str()));
+        }
+    }
     // Theses and reports name their institution where CSL expects the publisher.
     put("publisher", field("publisher").or_else(|| field("institution")));
     if let Some(doi) = field("doi") {

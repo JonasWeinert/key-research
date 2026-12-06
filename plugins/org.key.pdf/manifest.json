@@ -486,6 +486,102 @@
             "voices"
           ]
         }
+      },
+      {
+        "name": "pdf.export.annotated",
+        "title": "Export PDF with annotations",
+        "description": "Save a copy of each source's PDF with its annotations written in as standard PDF annotations that other PDF readers show: text highlights, underlines and strike-throughs on their lines and regions as rectangles, in their palette colours, each with its comment as its note. The source's own PDF is not changed. path names the copy when one source is exported; otherwise copies go to the Downloads folder as \"<name> (annotated).pdf\". annotations limits it to those annotation ids. Ink is not written yet; skipped counts annotations with nothing to draw.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 500
+            },
+            "sourceId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "annotations": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "path": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "sourceId": {
+                    "type": "string"
+                  },
+                  "path": {
+                    "type": "string"
+                  },
+                  "written": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "skipped": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "sourceId",
+                  "path",
+                  "written",
+                  "skipped"
+                ]
+              }
+            }
+          },
+          "required": [
+            "files"
+          ]
+        }
+      }
+    ],
+    "menus": [
+      {
+        "menu": "item/context",
+        "action": "pdf.export.annotated",
+        "title": "Export PDF with Annotations",
+        "group": "share",
+        "when": "item.kind == 'source' && item.hasFile"
       }
     ]
   }

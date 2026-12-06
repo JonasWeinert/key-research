@@ -16,6 +16,63 @@ use serde_json::{Map, Value as Json, json};
 
 pub const RULES_PLUGIN: &str = "org.key.rules";
 pub const RULES_COLLECTION: &str = "rules";
+/// Journal and series abbreviations: the person's list and pairs learned from the library.
+pub const ABBREVIATIONS: &str = "abbreviations";
+/// The kinds of abbreviation: a journal's (`containerShort`) and a series' (`tex.shortseries`).
+pub const ABBREVIATION_KINDS: &[&str] = &["journal", "series"];
+
+/// A full name and its short form.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Abbreviation {
+    #[serde(default)]
+    pub id: String,
+    pub kind: String,
+    pub full: String,
+    pub short: String,
+    /// Learned from the library; an entry the person added or edited is not, and wins.
+    #[serde(default)]
+    pub learned: bool,
+}
+
+/// How a name is matched: case, punctuation and spacing ignored.
+fn fold(name: &str) -> String {
+    name.chars().map(|c| if c.is_alphanumeric() { c.to_lowercase().next().unwrap_or(c) } else { ' ' }).collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The record id of a kind and full name (one entry per name).
+pub fn abbreviation_id(kind: &str, full: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(format!("{kind}\n{}", fold(full)).as_bytes());
+    digest[..12].iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// `tex.<field>: value` lines in a source's Extra (Better BibTeX's), as (field, value).
+pub fn tex_lines(extra: &str) -> Vec<(String, String)> {
+    extra
+        .lines()
+        .filter_map(|line| {
+            let (key, value) = line.trim().strip_prefix("tex.")?.split_once(':')?;
+            let (key, value) = (key.trim(), value.trim());
+            (!key.is_empty() && !value.is_empty() && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')).then(|| (key.to_ascii_lowercase(), value.to_string()))
+        })
+        .collect()
+}
+
+/// The short form of a journal or series name, while org.key.rules' data is active.
+pub(crate) fn lookup(db: &Connection, kind: &str, full: &str) -> Result<Option<String>> {
+    if full.trim().is_empty() {
+        return Ok(None);
+    }
+    let mut statement = db
+        .prepare_cached(
+            "SELECT json_extract(r.data, '$.short') FROM plugin_records r JOIN plugin_data_plugins p ON p.plugin_id = r.plugin_id
+             WHERE r.plugin_id = ?1 AND r.collection = ?2 AND r.id = ?3 AND p.state = 'active'",
+        )
+        .map_err(e)?;
+    let short: Option<Option<String>> = statement.query_row(params![RULES_PLUGIN, ABBREVIATIONS, abbreviation_id(kind, full)], |r| r.get(0)).optional().map_err(e)?;
+    Ok(short.flatten().filter(|s| !s.trim().is_empty()))
+}
 
 /// What a rule does to its field.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -150,6 +207,16 @@ fn current(db: &Connection, id: &str, column: &str) -> Result<Option<String>> {
 /// given) and records their origins. Answers the fields they wrote with their new values; the
 /// caller syncs the graph and the search row as for any patch.
 pub(crate) fn run(db: &Connection, id: &str, fields: Option<&[String]>, chosen: Option<&[String]>) -> Result<Map<String, Json>> {
+    let active = db
+        .prepare_cached("SELECT 1 FROM plugin_data_plugins WHERE plugin_id = ?1 AND state = 'active'")
+        .map_err(e)?
+        .query_row([RULES_PLUGIN], |_| Ok(()))
+        .optional()
+        .map_err(e)?
+        .is_some();
+    if !active {
+        return Ok(Map::new());
+    }
     let rules = load(db)?;
     let mut written = Map::new();
     let mut origins: Vec<(String, String, Json)> = Vec::new();
@@ -171,6 +238,16 @@ pub(crate) fn run(db: &Connection, id: &str, fields: Option<&[String]>, chosen: 
             None => origins.push((rule.field.clone(), rule.id.clone(), before.map_or(Json::Null, Json::String))),
         }
     }
+    // A new or merged source's empty journal abbreviation, from the list or what was learned.
+    if chosen.is_none() && fields.is_none_or(|f| f.iter().any(|k| k == "containerTitle" || k == "containerShort")) && current(db, id, "container_short")?.is_none_or(|s| s.trim().is_empty()) {
+        if let Some(short) = lookup(db, "journal", &current(db, id, "container_title")?.unwrap_or_default())? {
+            let mut patch = Map::new();
+            patch.insert("containerShort".into(), Json::String(short.clone()));
+            patch_source_row(db, id, &patch, now)?;
+            written.insert("containerShort".into(), Json::String(short));
+            origins.push(("containerShort".into(), ABBREVIATIONS.into(), Json::Null));
+        }
+    }
     for (field, rule, before) in origins {
         db.execute(
             "INSERT INTO source_field_origins(source_id, field, origin, at, previous) VALUES (?1, ?2, ?3, ?4, ?5)
@@ -186,6 +263,13 @@ pub(crate) fn run(db: &Connection, id: &str, fields: Option<&[String]>, chosen: 
 /// The workspace's rules (org.key.rules' records).
 pub struct Rules<'a>(pub &'a Store);
 
+impl Store {
+    /// The short form of a journal (`kind` journal) or series name, from org.key.rules' list.
+    pub fn abbreviation(&self, kind: &str, full: &str) -> Result<Option<String>> {
+        lookup(&*self.read()?, kind, full)
+    }
+}
+
 impl Rules<'_> {
     fn plugin() -> PluginId {
         PluginId::new(RULES_PLUGIN).expect("the rules plugin's id")
@@ -193,7 +277,11 @@ impl Rules<'_> {
 
     /// org.key.rules' `data` section (its manifest says the same).
     pub fn declaration() -> Declaration {
-        serde_json::from_value(json!({ "version": 1, "collections": [{ "name": RULES_COLLECTION, "scope": "plugin", "schema": { "type": "object", "required": ["field", "op"] } }] })).expect("the rules declaration")
+        serde_json::from_value(json!({ "version": 1, "collections": [
+            { "name": RULES_COLLECTION, "scope": "plugin", "schema": { "type": "object", "required": ["field", "op"] } },
+            { "name": ABBREVIATIONS, "scope": "plugin", "schema": { "type": "object", "required": ["kind", "full", "short"] } }
+        ] }))
+        .expect("the rules declaration")
     }
 
     fn ensure(&self) -> Result<()> {
@@ -236,6 +324,100 @@ impl Rules<'_> {
     pub fn delete(&self, id: &str) -> Result<bool> {
         self.ensure()?;
         self.0.delete_plugin_record(&Self::plugin(), RULES_COLLECTION, id, None, true)
+    }
+
+    /// Every abbreviation, the person's and the learned ones, by kind and name.
+    pub fn abbreviations(&self) -> Result<Vec<Abbreviation>> {
+        self.ensure()?;
+        let mut out = Vec::new();
+        let mut cursor: Option<String> = None;
+        loop {
+            let page = self.0.list_plugin_records(&Self::plugin(), ABBREVIATIONS, None, Some(500), cursor.as_deref(), &NoUpgrader)?;
+            out.extend(page.records.into_iter().filter_map(|r| serde_json::from_value::<Abbreviation>(r.data).ok().map(|a| Abbreviation { id: r.id, ..a })));
+            match page.cursor {
+                Some(next) => cursor = Some(next),
+                None => break,
+            }
+        }
+        out.sort_by(|a, b| (&a.kind, fold(&a.full)).cmp(&(&b.kind, fold(&b.full))));
+        Ok(out)
+    }
+
+    /// Adds or replaces the person's abbreviation of a name (it wins over a learned one); undoable.
+    pub fn save_abbreviation(&self, kind: &str, full: &str, short: &str) -> Result<Abbreviation> {
+        if !ABBREVIATION_KINDS.contains(&kind) {
+            return Err(format!("Unknown kind of abbreviation: {kind}"));
+        }
+        let (full, short) = (full.trim(), short.trim());
+        if fold(full).is_empty() || short.is_empty() {
+            return Err("An abbreviation needs a name and its short form".into());
+        }
+        self.ensure()?;
+        let abbreviation = Abbreviation { id: abbreviation_id(kind, full), kind: kind.into(), full: full.into(), short: short.into(), learned: false };
+        self.put_abbreviations(std::slice::from_ref(&abbreviation))?;
+        Ok(abbreviation)
+    }
+
+    fn put_abbreviations(&self, list: &[Abbreviation]) -> Result<()> {
+        let writes: Vec<RecordWrite> = list
+            .iter()
+            .map(|a| RecordWrite { collection: ABBREVIATIONS.into(), id: Some(a.id.clone()), item: None, data: json!({"kind": a.kind, "full": a.full, "short": a.short, "learned": a.learned}), expected_revision: None })
+            .collect();
+        for chunk in writes.chunks(500) {
+            self.0.put_plugin_records(&Self::plugin(), chunk, true)?;
+        }
+        Ok(())
+    }
+
+    pub fn delete_abbreviation(&self, id: &str) -> Result<bool> {
+        self.ensure()?;
+        self.0.delete_plugin_record(&Self::plugin(), ABBREVIATIONS, id, None, true)
+    }
+
+    /// Learns abbreviations from the library: each journal's most used short form
+    /// (`containerTitle` with `containerShort`) and each series' `tex.shortseries` in Extra.
+    /// The person's own entries stay as they are. Answers the entries added or changed.
+    pub fn learn(&self) -> Result<Vec<Abbreviation>> {
+        let known: std::collections::HashMap<String, Abbreviation> = self.abbreviations()?.into_iter().map(|a| (a.id.clone(), a)).collect();
+        // (kind, folded name) -> (name, short -> uses)
+        let mut seen: std::collections::BTreeMap<(String, String), (String, std::collections::BTreeMap<String, i64>)> = Default::default();
+        {
+            let db = self.0.read()?;
+            let mut add = |kind: &str, full: String, short: String| {
+                let entry = seen.entry((kind.to_string(), fold(&full))).or_insert_with(|| (full, Default::default()));
+                *entry.1.entry(short).or_default() += 1;
+            };
+            let mut statement = db
+                .prepare("SELECT trim(container_title), trim(container_short) FROM sources WHERE trashed_at IS NULL AND trim(coalesce(container_title, '')) <> '' AND trim(coalesce(container_short, '')) <> ''")
+                .map_err(e)?;
+            for row in statement.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))).map_err(e)? {
+                let (full, short) = row.map_err(e)?;
+                if fold(&full) != fold(&short) {
+                    add("journal", full, short);
+                }
+            }
+            let mut statement = db.prepare("SELECT trim(series), extra FROM sources WHERE trashed_at IS NULL AND trim(coalesce(series, '')) <> '' AND extra LIKE '%tex.shortseries%'").map_err(e)?;
+            for row in statement.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))).map_err(e)? {
+                let (full, extra) = row.map_err(e)?;
+                if let Some((_, short)) = tex_lines(&extra).into_iter().find(|(k, _)| k == "shortseries") {
+                    add("series", full, short);
+                }
+            }
+        }
+        let mut changed = Vec::new();
+        for ((kind, _), (full, shorts)) in seen {
+            let Some((short, _)) = shorts.into_iter().max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0))) else { continue };
+            let id = abbreviation_id(&kind, &full);
+            if known.get(&id).is_some_and(|k| !k.learned || k.short == short) {
+                continue;
+            }
+            changed.push(Abbreviation { id, kind, full, short, learned: true });
+        }
+        if !changed.is_empty() {
+            self.ensure()?;
+            self.put_abbreviations(&changed)?;
+        }
+        Ok(changed)
     }
 
     /// The library sources (not in the Trash) a rule's filters match.
@@ -361,5 +543,34 @@ mod tests {
         assert_eq!(store.source(&old).unwrap().unwrap().field("containerTitle"), Some("J. Econ."));
         let new = source(&store, "New paper", "J. Econ.");
         assert_eq!(store.source(&new).unwrap().unwrap().field("containerTitle"), Some("Journal of Economics"));
+    }
+
+    #[test]
+    fn abbreviations_are_learned_from_the_library_kept_from_the_list_and_filled_in() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let mut fields = Map::new();
+        fields.insert("title".into(), json!("A"));
+        fields.insert("containerTitle".into(), json!("Journal of Economics"));
+        fields.insert("containerShort".into(), json!("J. Econ."));
+        fields.insert("series".into(), json!("Lecture Notes in Computer Science"));
+        fields.insert("extra".into(), json!("tex.shortseries: LNCS\ntex.howpublished: online"));
+        store.insert_source(SourceInput { kind: "reference".into(), fields, ..Default::default() }).unwrap();
+        assert_eq!(tex_lines("note\ntex.shortseries: LNCS\ntex.: x"), vec![("shortseries".to_string(), "LNCS".to_string())]);
+        let rules = Rules(&store);
+        let mine = rules.save_abbreviation("journal", "American Economic Review", "Am. Econ. Rev.").unwrap();
+        assert!(rules.save_abbreviation("venue", "X", "Y").is_err());
+        let learned = rules.learn().unwrap();
+        assert_eq!(learned.iter().map(|a| (a.kind.as_str(), a.short.as_str())).collect::<Vec<_>>(), [("journal", "J. Econ."), ("series", "LNCS")]);
+        assert!(rules.learn().unwrap().is_empty(), "nothing new the second time");
+        // Matching ignores case and punctuation; the person's entry stays when learning.
+        assert_eq!(store.abbreviation("journal", "journal of economics").unwrap().as_deref(), Some("J. Econ."));
+        assert_eq!(store.abbreviation("series", "Lecture notes in computer science").unwrap().as_deref(), Some("LNCS"));
+        assert!(rules.abbreviations().unwrap().iter().any(|a| a.id == mine.id && !a.learned));
+        // A new source with a known journal gets its short form.
+        let added = source(&store, "B", "American Economic Review");
+        assert_eq!(store.source(&added).unwrap().unwrap().field("containerShort"), Some("Am. Econ. Rev."));
+        rules.delete_abbreviation(&mine.id).unwrap();
+        assert_eq!(store.abbreviation("journal", "American Economic Review").unwrap(), None);
     }
 }

@@ -11,7 +11,7 @@ import { itemAttrs, selectItems } from "../../../apps/key-office/apps/key/src/re
 import { bridge, type Invoke, type Source, type SourcePage } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import type { DraggedItem } from "../../../apps/key-office/apps/key/src/renderer/item-link";
 import { currentTheme, highlightColor } from "../../../apps/key-office/apps/key/src/renderer/content-colors";
-import { changePalette, colorRgb, loadPalette, paletteEntry, paletteLabel, recolor, usePalette } from "../../org.key.annotations/ui/palette";
+import { changePalette, colorRgb, loadPalette, paletteEntry, paletteLabel, recolor, usePalette } from "../../../apps/key-office/apps/key/src/renderer/annotations/palette";
 import "./highlights-page.css";
 import { EmptyState as Guide } from "../../../apps/key-office/apps/key/src/renderer/explain";
 

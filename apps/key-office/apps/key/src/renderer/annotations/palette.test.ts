@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { changePalette, colorRgb, hexRgb, loadPalette, paletteEntries, paletteId, pickedRgb, publishPaletteForTests, resetPaletteForTests, shortcutEntry } from "../ui/palette";
+import { changePalette, colorRgb, hexRgb, loadPalette, paletteEntries, paletteId, pickedRgb, publishPaletteForTests, resetPaletteForTests, shortcutEntry } from "./palette";
 
 afterEach(() => {
   resetPaletteForTests();

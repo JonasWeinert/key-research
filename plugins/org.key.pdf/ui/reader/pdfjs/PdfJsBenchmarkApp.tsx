@@ -39,8 +39,8 @@ import { Glyph } from '../ui/Glyph';
 import { useReaderOverlay } from './reader-dismiss';
 import { PaletteEditor } from '../ui/PaletteEditor';
 import { OutlinePanel, type OutlineEntry } from './OutlinePanel';
-import { colorRgb, paletteEntry, paletteLabel, shortcutEntry, usePalette } from '../../../../org.key.annotations/ui/palette';
-import { markKindOf, storedMarkKind, useMarkKind, type MarkKind } from '../../../../org.key.annotations/ui/mark-kind';
+import { colorRgb, paletteEntry, paletteLabel, shortcutEntry, usePalette } from '../../../../../apps/key-office/apps/key/src/renderer/annotations/palette';
+import { markKindOf, storedMarkKind, useMarkKind, type MarkKind } from '../../../../../apps/key-office/apps/key/src/renderer/annotations/mark-kind';
 import {
   annotationId,
   boundsForRange,

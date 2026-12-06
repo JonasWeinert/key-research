@@ -1,5 +1,5 @@
-import { colorRgb } from '../../../../org.key.annotations/ui/palette';
-import { markKindOf } from '../../../../org.key.annotations/ui/mark-kind';
+import { colorRgb } from '../../../../../apps/key-office/apps/key/src/renderer/annotations/palette';
+import { markKindOf } from '../../../../../apps/key-office/apps/key/src/renderer/annotations/mark-kind';
 import type {
   NativeBounds,
   NativeLink,

@@ -3,7 +3,7 @@
 // open it); otherwise text selection and links work underneath as before. Coordinates are
 // fractions of the page; the SVG's view box is the page in its own units, so strokes scale with
 // the zoom.
-import { colorRgb } from '../../../../org.key.annotations/ui/palette';
+import { colorRgb } from '../../../../../apps/key-office/apps/key/src/renderer/annotations/palette';
 import type { PageHost, ReaderShape } from './reader-model';
 
 export type DrawTool = 'ink' | 'region';
