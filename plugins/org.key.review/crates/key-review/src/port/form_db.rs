@@ -316,7 +316,7 @@ pub fn mirror(dbs: &dyn Databases, spec: &mut ReviewSpec, state: &State, events:
             Some(d) => d.clone(),
             None => match form {
                 Some(f) => {
-                    let schema = Schema { columns: cols.clone(), title_column: "study".into(), done_column: None, views: vec![view(&cols)] };
+                    let schema = Schema { columns: cols.clone(), title_column: "study".into(), done_column: None, roles: Default::default(), views: vec![view(&cols)] };
                     schema.validate()?;
                     let id = dbs.create(&format!("{} · {}", spec.title, if f.name.is_empty() { "Extraction" } else { &f.name }), &schema)?;
                     spec.databases.extraction.push(id.clone());

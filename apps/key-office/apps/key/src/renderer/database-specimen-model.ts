@@ -278,7 +278,7 @@ export function createDatabaseSpecimen(seedFromHost = false, pagingFixture = fal
       return { fields: fieldColumns } as T;
     }
     if (command === "store_database_open") {
-      return { revision, rowCount: rows.length, schema: { titleColumn: "title", doneColumn, columns, views } } as T;
+      return { revision, rowCount: rows.length, schema: { titleColumn: "title", doneColumn, ...(doneColumn ? { roles: { done: doneColumn } } : {}), columns, views } } as T;
     }
     if (command === "store_database_suggestions") {
       const window = await invoke("store_database_window", { view: { search: String(args.search ?? "") }, offset: 0, limit: 30 });
@@ -399,7 +399,7 @@ export function createDatabaseSpecimen(seedFromHost = false, pagingFixture = fal
           view?: Record<string, unknown>;
           column?: DatabaseColumn;
           rowId?: string;
-          columnId?: string;
+          columnId?: string; role?: string;
           value?: unknown;
           parentId?: string | null;
           after?: string | null;
@@ -414,7 +414,7 @@ export function createDatabaseSpecimen(seedFromHost = false, pagingFixture = fal
           if (doneColumn === op.column.id && op.column.type !== "checkbox") doneColumn = null;
         }
         if (op.type === "deleteColumn" && op.columnId) { columns = columns.filter(column => column.id !== op.columnId); if (doneColumn === op.columnId) doneColumn = null; }
-        if (op.type === "setDoneColumn") doneColumn = op.columnId ?? null;
+        if (op.type === "setDoneColumn" || (op.type === "setRole" && op.role === "done")) doneColumn = op.columnId ?? null;
         if (op.type === "addRow") {
           const id = op.rowId ?? `row-${crypto.randomUUID()}`;
           changed.add(id);

@@ -1282,6 +1282,35 @@
                   {
                     "additionalProperties": false,
                     "properties": {
+                      "columnId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "role": {
+                        "enum": [
+                          "done",
+                          "due",
+                          "assignee",
+                          "status"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "setRole",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "role",
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
                       "body": {
                         "type": "string"
                       },
@@ -2008,6 +2037,93 @@
             "type": "string"
           }
         }
+      },
+      {
+        "name": "database.container.save",
+        "title": "Save a database container",
+        "description": "Create or update a container: one record that keeps several table databases together (their order is the table switcher's). Each member must be a table database. Give the record's revision to update one.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "databases": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 200,
+              "type": "array"
+            },
+            "expectedRevision": {
+              "type": "integer"
+            },
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "title",
+            "databases"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object",
+          "description": "The container's workspace record: id, kind \"container\", title, properties.databases, revision"
+        }
+      },
+      {
+        "name": "database.container.get",
+        "title": "Get a database container",
+        "description": "A container's record and its member databases (id and title, in order; members since deleted are left out).",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "container": {
+              "type": "object",
+              "description": "The container's workspace record: id, kind \"container\", title, properties.databases, revision"
+            },
+            "databases": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            }
+          }
+        }
       }
     ],
     "help": [
@@ -2046,7 +2162,9 @@
       "database.autoAddRules",
       "database.removeAutoAdd",
       "database.sweep",
-      "database.autoAdd.run"
+      "database.autoAdd.run",
+      "database.container.save",
+      "database.container.get"
     ],
     "commands": [
       "database.*"
@@ -2229,6 +2347,20 @@
       {
         "command": "store_database_auto_add",
         "class": "idle",
+        "keepsGeneration": true
+      },
+      {
+        "command": "store_database_container_save",
+        "class": "interactive",
+        "notices": [
+          {
+            "channel": "library-changed"
+          }
+        ]
+      },
+      {
+        "command": "store_database_container_get",
+        "class": "interactive",
         "keepsGeneration": true
       }
     ]

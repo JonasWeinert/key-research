@@ -142,3 +142,32 @@ fn auto_add_runs_one_rule_for_its_automation_and_all_for_the_daily_job() {
     assert_eq!(run(json!({"workspaceId": "w1", "databaseId": id, "ruleId": rule.id})), json!([id]));
     assert_eq!(run(json!({"workspaceId": "w1"})), json!([]), "considered once");
 }
+
+/// A container keeps table databases together, in order; only table databases go in, each once,
+/// and a member deleted since is left out when it is read.
+#[test]
+fn a_container_keeps_table_databases_in_order() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let library = key_library::Library::open(dir.path()).unwrap();
+    let plugins = Plugins::new(vec![key_databases::plugin()], Host::new(store).provide("library.records", records(library.clone())));
+    let run = |name: &str, params: Value| {
+        let call = plugins.prepare(name, params).unwrap().map_err(|e| format!("{e:?}"))?;
+        plugins.dispatch(call.command, &call.args).unwrap()
+    };
+    let table = |title: &str| run("database.create", json!({"workspaceId": "w1", "title": title})).unwrap()["id"].as_str().unwrap().to_string();
+    let (people, projects) = (table("People"), table("Projects"));
+    let page = library.save_record(None, "note", "A note", &json!({}), "", None).unwrap();
+    let saved = run("database.container.save", json!({"workspaceId": "w1", "title": "CRM", "databases": [projects, people]})).unwrap();
+    assert_eq!((saved["kind"].as_str(), saved["properties"]["databases"].clone()), (Some("container"), json!([projects, people])));
+    let id = saved["id"].as_str().unwrap().to_string();
+    assert!(run("database.container.save", json!({"workspaceId": "w1", "title": "CRM", "databases": [people, people]})).is_err());
+    assert!(run("database.container.save", json!({"workspaceId": "w1", "title": "CRM", "databases": [page.id]})).is_err());
+    let got = run("database.container.get", json!({"workspaceId": "w1", "id": id})).unwrap();
+    assert_eq!(got["databases"], json!([{"id": projects, "title": "Projects"}, {"id": people, "title": "People"}]));
+    run("database.delete", json!({"workspaceId": "w1", "databaseId": projects})).unwrap();
+    let got = run("database.container.get", json!({"workspaceId": "w1", "id": id})).unwrap();
+    assert_eq!(got["databases"], json!([{"id": people, "title": "People"}]));
+    // Not among the workspace's records (the sidebar's list): its tables are.
+    assert!(library.records(None, None, 100, 0).unwrap().iter().all(|r| r.kind != "container"));
+}

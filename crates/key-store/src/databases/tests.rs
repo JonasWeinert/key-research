@@ -33,7 +33,7 @@ mod store_tests {
                 },
             ],
             title_column: "title".into(),
-            done_column: None,
+            done_column: None, roles: Default::default(),
             views: vec![],
         }
     }
@@ -1217,7 +1217,7 @@ mod view_tests {
                 },
             ],
             title_column: "title".into(),
-            done_column: None,
+            done_column: None, roles: Default::default(),
             views: vec![],
         }
     }
@@ -1258,6 +1258,47 @@ mod view_tests {
         let saved = store.database("done").unwrap().unwrap();
         store.apply_database_ops("done", saved.revision, &[DatabaseOp::SetDoneColumn { column_id:None }]).unwrap();
         assert_eq!(store.database("done").unwrap().unwrap().schema.done_column, None);
+    }
+
+    #[test]
+    fn roles_follow_their_columns_and_unique_keys_refuse_a_second_value() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let column = |id: &str, kind: &str, config: Json| Column { id: id.into(), name: id.into(), kind: kind.into(), config };
+        let mut schema = schema();
+        schema.columns.push(column("due", "date", json!({})));
+        schema.columns.push(column("key", "text", json!({"unique": true})));
+        // A new client names the done role alone: it is the done column too.
+        schema.roles.done = schema.columns.iter().find(|c| c.kind == "checkbox").map(|c| c.id.clone());
+        let created = store.create_database("tasks", &schema).unwrap();
+        assert_eq!(created.schema.done_column, created.schema.roles.done);
+        assert!(created.schema.done_column.is_some());
+        let revision = created.revision;
+        assert!(store.apply_database_ops("tasks", revision, &[DatabaseOp::SetRole { role: "due".into(), column_id: Some("key".into()) }]).is_err(), "text cannot be due");
+        assert!(store.apply_database_ops("tasks", revision, &[DatabaseOp::SetRole { role: "owner".into(), column_id: None }]).is_err());
+        store.apply_database_ops("tasks", revision, &[DatabaseOp::SetRole { role: "due".into(), column_id: Some("due".into()) }, DatabaseOp::SetRole { role: "done".into(), column_id: None }]).unwrap();
+        let saved = store.database("tasks").unwrap().unwrap();
+        assert_eq!((saved.schema.roles.due.as_deref(), saved.schema.done_column.as_deref()), (Some("due"), None));
+        assert_eq!(serde_json::to_value(&saved.schema).unwrap()["roles"], json!({"due": "due"}));
+        // The due column becomes text: it no longer plays the role.
+        store.apply_database_ops("tasks", saved.revision, &[DatabaseOp::UpdateColumn { column: column("due", "text", json!({})) }]).unwrap();
+        let saved = store.database("tasks").unwrap().unwrap();
+        assert!(saved.schema.roles.is_empty());
+        // Unique key: a second " A-1 " (trimmed, any case) is refused, the batch with it too.
+        let add = |id: &str, key: &str, rank: &str| DatabaseOp::AddRow { row_id: Some(id.into()), rank: rank.into(), subject: None, cells: serde_json::from_value(json!({"key": key})).unwrap(), body: String::new(), parent_id: None };
+        let r = store.apply_database_ops("tasks", saved.revision, &[add("r1", "A-1", "a"), add("r2", "B-2", "b")]).unwrap().revision;
+        let refused = store.apply_database_ops("tasks", r, &[add("r3", "C-3", "c"), add("r4", " a-1 ", "d")]).unwrap_err();
+        assert!(refused.contains("key is a unique key"), "{refused}");
+        assert!(store.database_row("tasks", "r3").unwrap().is_none(), "nothing of the batch stays");
+        let edit = CellEdit { row_id: "r2".into(), column_id: "key".into(), value: json!("a-1") };
+        assert!(store.apply_database_cells("tasks", r, &[edit]).is_err());
+        // Empty values are not keys; a column with duplicates cannot become unique.
+        let r = store.apply_database_ops("tasks", r, &[add("r5", "", "e"), add("r6", "", "f")]).unwrap().revision;
+        let mut text = column("note", "text", json!({}));
+        let r = store.apply_database_ops("tasks", r, &[DatabaseOp::AddColumn { column: text.clone(), index: None }, DatabaseOp::SetCell { row_id: "r1".into(), column_id: "note".into(), value: json!("same") }, DatabaseOp::SetCell { row_id: "r2".into(), column_id: "note".into(), value: json!("same") }]).unwrap().revision;
+        text.config = json!({"unique": true});
+        assert!(store.apply_database_ops("tasks", r, &[DatabaseOp::UpdateColumn { column: text }]).is_err());
+        assert!(store.apply_database_ops("tasks", r, &[DatabaseOp::UpdateColumn { column: column("key", "checkbox", json!({"unique": true})) }]).is_err(), "a checkbox cannot be a key");
     }
 
     #[test]
@@ -2311,7 +2352,7 @@ fn empty_sorts_last_and_cache_is_bounded() {
             },
         ],
         title_column: "t".into(),
-        done_column: None,
+        done_column: None, roles: Default::default(),
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();
@@ -2387,7 +2428,7 @@ fn relations_bound_lookups_backlinks_and_undo() {
             },
         ],
         title_column: "t".into(),
-        done_column: None,
+        done_column: None, roles: Default::default(),
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();
@@ -2539,7 +2580,7 @@ fn missing_relation_and_note_deletion_are_resolved() {
             },
         ],
         title_column: "t".into(),
-        done_column: None,
+        done_column: None, roles: Default::default(),
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();
@@ -2624,7 +2665,7 @@ fn option_order_drives_grouping_and_descending_sort() {
             },
         ],
         title_column: "t".into(),
-        done_column: None,
+        done_column: None, roles: Default::default(),
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();
@@ -2701,7 +2742,7 @@ fn deleting_a_database_drops_owned_links_and_breaks_incoming_row_links() {
             },
         ],
         title_column: "t".into(),
-        done_column: None,
+        done_column: None, roles: Default::default(),
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();
@@ -2769,7 +2810,7 @@ fn bound_topic_lookup_reads_subject_fields() {
             },
         ],
         title_column: "t".into(),
-        done_column: None,
+        done_column: None, roles: Default::default(),
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();

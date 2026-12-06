@@ -11,7 +11,9 @@ export interface DatabaseColumn { id: string; name: string; type: string; config
 export interface DatabaseRollupField { id: string; name: string; type: string; of: "database" | "source" }
 export interface DatabaseFormulaCheck { ok: boolean; resultType?: "text" | "number" | "date" | "boolean"; error?: { message: string; from: number; to: number }; fields: { id: string; name: string; type: string }[]; blocks?: import("./FormulaBuilder").Block | null }
 export type DatabaseLayout = "table" | "board" | "list" | "gallery" | "calendar" | "timeline";
-export interface DatabaseSchema { columns: DatabaseColumn[]; titleColumn: string; doneColumn?: string | null; views: Record<string, unknown>[] }
+/** Column roles every database understands (F11): `done` is `doneColumn`. */
+export type DatabaseRole = "done" | "due" | "assignee" | "status";
+export interface DatabaseSchema { columns: DatabaseColumn[]; titleColumn: string; doneColumn?: string | null; roles?: Partial<Record<DatabaseRole, string>>; views: Record<string, unknown>[] }
 export interface DatabaseRow { id: string; rank: string; subject: DatabaseRef | null; cells: Record<string, unknown>; revision: number; createdAt: number; updatedAt: number }
 export interface DatabaseWindowRow extends DatabaseRow { parentId: string | null; depth: number; childCount: number; childDone: number; context: boolean }
 export interface DatabasePageRow extends DatabaseRow { databaseId: string; body: string; parentId?: string | null }
@@ -27,6 +29,7 @@ export type DatabaseOp =
   | { type: "indent" | "outdent"; rowId: string }
   | { type: "deleteRow"; rowId: string } | { type: "moveRow"; rowId: string; rank: string }
   | { type: "setDoneColumn"; columnId: string | null }
+  | { type: "setRole"; role: DatabaseRole; columnId: string | null }
   | { type: "setBody"; rowId: string; body: string }
   | { type: "addColumn"; column: DatabaseColumn; index?: number } | { type: "updateColumn"; column: DatabaseColumn }
   | { type: "deleteColumn"; columnId: string } | { type: "reorderColumns"; columnIds: string[] }
@@ -123,7 +126,7 @@ export function applySchemaOps(base: DatabaseSchema, ops: DatabaseOp[]): Databas
     else if (op.type === "updateColumn") { columns = columns.map(column => column.id === op.column.id ? op.column : column); if (doneColumn === op.column.id && op.column.type !== "checkbox") doneColumn = null; }
     else if (op.type === "deleteColumn") { columns = columns.filter(column => column.id !== op.columnId); if (doneColumn === op.columnId) doneColumn = null; }
     else if (op.type === "reorderColumns") { const byId = new Map(columns.map(column => [column.id, column])); columns = op.columnIds.flatMap(id => byId.has(id) ? [byId.get(id)!] : []); }
-    else if (op.type === "setDoneColumn") doneColumn = op.columnId;
+    else if (op.type === "setDoneColumn" || (op.type === "setRole" && op.role === "done")) doneColumn = op.columnId;
     else if (op.type === "addView") views = [...views, op.view];
     else if (op.type === "updateView") views = views.map(view => view.id === op.view.id ? op.view : view);
     else if (op.type === "deleteView") views = views.filter(view => view.id !== op.viewId);

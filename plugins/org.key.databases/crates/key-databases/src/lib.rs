@@ -51,6 +51,8 @@ key_plugin::register! {
         "database.removeAutoAdd" => "store_database_remove_auto_add",
         "database.sweep" => "store_database_sweep",
         "database.autoAdd.run" => "store_database_auto_add",
+        "database.container.save" => "store_database_container_save",
+        "database.container.get" => "store_database_container_get",
     },
 }
 
@@ -188,6 +190,13 @@ impl Databases {
                     _ => out(databases.run_auto_add(store, library)?),
                 }
             }
+            "store_database_container_save" => {
+                let id: Option<String> = arg(args, "id")?;
+                let title: String = arg(args, "title")?;
+                let members: Vec<String> = arg(args, "databases")?;
+                out(databases.save_container(library, id.as_deref(), &title, &members, arg(args, "expectedRevision")?)?)
+            }
+            "store_database_container_get" => out(databases.container(library, &arg::<String>(args, "id")?)?),
             "store_database_sweep" => {
                 databases.sweep(store, library)?;
                 out(())

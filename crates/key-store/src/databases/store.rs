@@ -145,6 +145,12 @@ pub enum DatabaseOp {
     SetDoneColumn {
         column_id: Option<String>,
     },
+    /// Gives a column role (`done`, `due`, `assignee`, `status`) to a column, or clears it.
+    SetRole {
+        role: String,
+        #[serde(default)]
+        column_id: Option<String>,
+    },
     AddColumn {
         column: Column,
         #[serde(default)]
@@ -423,7 +429,33 @@ fn validate_rollup_targets(db: &rusqlite::Connection, id: &str, schema: &Schema)
     Ok(())
 }
 
+/// Unique key columns (`config.unique`) hold no value twice among the database's rows: text
+/// compared trimmed and ignoring case, empty cells left out. Checked inside the write's
+/// transaction, after its changes, so a refused batch leaves nothing behind.
+pub(super) fn check_unique(db: &rusqlite::Connection, database_id: &str) -> Result<()> {
+    let schema: String = db.query_row("SELECT schema FROM db_databases WHERE id=?", [database_id], |r| r.get(0)).map_err(e)?;
+    let schema: Schema = serde_json::from_str(&schema).map_err(e)?;
+    for column in schema.columns.iter().filter(|c| is_unique(c)) {
+        let path = format!("$.\"{}\"", column.id.replace('"', "\\\""));
+        let found: Option<String> = db
+            .query_row(
+                "SELECT v FROM (SELECT lower(trim(CAST(json_extract(cells, ?2) AS TEXT))) AS v FROM db_rows WHERE database_id=?1) WHERE v IS NOT NULL AND v<>'' GROUP BY v HAVING count(*)>1 LIMIT 1",
+                params![database_id, path],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(e)?;
+        if let Some(value) = found {
+            return Err(format!("{} is a unique key: more than one row has “{value}”", column.name));
+        }
+    }
+    Ok(())
+}
+
 fn save_schema_in(db: &rusqlite::Connection, id: &str, schema: &Schema) -> Result<i64> {
+    let mut settled = schema.clone();
+    settled.settle_roles();
+    let schema = &settled;
     schema.validate()?;
     validate_rollup_targets(db, id, schema)?;
     let old: String = db
@@ -842,6 +874,9 @@ impl Store {
             current.revision += 1;
             current.updated_at = now;
         }
+        if !rows.is_empty() {
+            check_unique(&tx, database_id)?;
+        }
         let revision = if rows.is_empty() {
             revision
         } else {
@@ -1084,6 +1119,10 @@ impl Store {
                         schema.done_column = column_id.clone();
                         save_schema_in(db, database_id, &schema)?;
                     }
+                    DatabaseOp::SetRole { role, column_id } => {
+                        schema.set_role(role, column_id.as_deref())?;
+                        save_schema_in(db, database_id, &schema)?;
+                    }
                     DatabaseOp::ReorderColumns { column_ids } => {
                         if column_ids.len() != schema.columns.len() || column_ids.iter().collect::<HashSet<_>>().len() != column_ids.len() { return Err("Invalid column order".into()); }
                         let mut reordered = Vec::with_capacity(column_ids.len());
@@ -1139,6 +1178,7 @@ impl Store {
                 *revision = db.query_row("SELECT revision FROM db_databases WHERE id=?", [&*id], |r| r.get(0)).map_err(e)?;
             }
             also_changed.retain(|(id, _)| id != database_id);
+            if touched { check_unique(db, database_id)?; }
             if touched { db.execute("UPDATE db_databases SET revision=revision+1,updated_at=?2 WHERE id=?1", params![database_id,now]).map_err(e)?; }
             let revision = db.query_row("SELECT revision FROM db_databases WHERE id=?", [database_id], |r|r.get(0)).map_err(e)?;
             let rows = changed.into_iter().map(|id| read_row_in(db, database_id, &id)).collect::<Result<Vec<_>>>()?;
@@ -1234,6 +1274,9 @@ impl Store {
             .transpose()
     }
     pub fn create_database(&self, id: &str, schema: &Schema) -> Result<Database> {
+        let mut adopted = schema.clone();
+        adopted.adopt_roles();
+        let schema = &adopted;
         schema.validate()?;
         if id.is_empty() {
             return Err("Invalid database id".into());

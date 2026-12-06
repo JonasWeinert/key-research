@@ -186,7 +186,7 @@ fn default_schema() -> Schema {
             config: serde_json::json!({}),
         }],
         title_column: "title".into(),
-        done_column: None,
+        done_column: None, roles: Default::default(),
         views: vec![
             serde_json::json!({"id":"all","name":"All","layout":"table","filter":null,"sorts":[],"group":null,"columns":[{"id":"title","width":240,"hidden":false,"pinned":false}]}),
         ],
@@ -1314,6 +1314,38 @@ impl Lifecycle {
 
     pub fn remove_auto_add_rule(&self, store: &Store, id: &str, rule: &str) -> Result<bool, String> {
         store.database_remove_auto_add_rule(id, rule)
+    }
+
+    /// Saves a container (F11): one workspace record, kind `container`, that keeps table
+    /// databases together, in order (`properties.databases`). Members must be table databases;
+    /// a database appears once.
+    pub fn save_container(&self, library: &dyn Records, id: Option<&str>, title: &str, members: &[String], expected_revision: Option<i64>) -> Result<WorkspaceRecord, String> {
+        let mut seen = std::collections::HashSet::new();
+        if members.iter().any(|m| !seen.insert(m)) {
+            return Err("A database is in a container once".into());
+        }
+        for member in members {
+            let record = library.workspace_record(member)?.ok_or_else(|| format!("No such database: {member}"))?;
+            if record.kind != "database" || record.properties.get("table").and_then(serde_json::Value::as_bool) != Some(true) {
+                return Err(format!("{} is not a table database", record.title));
+            }
+        }
+        if let Some(id) = id
+            && let Some(old) = library.workspace_record(id)?
+            && old.kind != CONTAINER
+        {
+            return Err("That record is not a container".into());
+        }
+        library.save_record(id, CONTAINER, title, &serde_json::json!({ "databases": members }), "", expected_revision)
+    }
+
+    /// A container and its member databases still there (`{id, title}`, in order).
+    pub fn container(&self, library: &dyn Records, id: &str) -> Result<serde_json::Value, String> {
+        let record = library.workspace_record(id)?.filter(|r| r.kind == CONTAINER).ok_or("No such container")?;
+        let members: Vec<String> = record.properties.get("databases").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default();
+        let found = library.records_by_id(&members)?;
+        let databases: Vec<_> = members.iter().filter_map(|m| found.iter().find(|r| &r.id == m && r.kind == "database")).map(|r| serde_json::json!({ "id": r.id, "title": r.title })).collect();
+        Ok(serde_json::json!({ "container": record, "databases": databases }))
     }
 
     /// Run one auto-add rule (its automation's step); returns the database when it changed.
@@ -4121,3 +4153,6 @@ mod tests {
 fn added(rows: &[String]) -> serde_json::Value {
     serde_json::json!({ "rowIds": rows, "createdRowIds": rows, "deletedRowIds": [], "columns": [] })
 }
+
+/// The workspace record kind of a database container (F11).
+pub const CONTAINER: &str = "container";

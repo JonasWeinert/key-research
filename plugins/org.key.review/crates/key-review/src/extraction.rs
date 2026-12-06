@@ -65,7 +65,7 @@ pub fn schema(fields: &[Field]) -> Result<Schema, String> {
         columns.push(column(&f.id, &f.label, &f.kind, config));
     }
     let shown = Json::Array(columns.iter().map(|c| json!({ "id": c.id, "width": if c.id == "study" { 240 } else { 140 }, "hidden": false, "pinned": c.id == "study" })).collect());
-    let schema = Schema { columns, title_column: "study".into(), done_column: None, views: vec![json!({ "id": "form", "name": "Studies", "layout": "table", "filter": null, "sorts": [], "group": null, "columns": shown })] };
+    let schema = Schema { columns, title_column: "study".into(), done_column: None, roles: Default::default(), views: vec![json!({ "id": "form", "name": "Studies", "layout": "table", "filter": null, "sorts": [], "group": null, "columns": shown })] };
     schema.validate()?;
     Ok(schema)
 }
