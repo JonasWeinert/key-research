@@ -82,7 +82,7 @@ describe("the sheets", () => {
 
   it("adopts a type with each field's column, a new one for Venue", async () => {
     calls.types.mockResolvedValue([paper]);
-    const apply = vi.fn(async () => undefined);
+    const apply = vi.fn(async (_ops: unknown[]) => undefined);
     await act(async () => root.render(<AdoptTypeSheet workspaceId="w" databaseTitle="Reading" columns={columns} adopts={null} onApply={apply} onClose={() => {}} />));
     await act(async () => setValue(host.querySelector<HTMLSelectElement>('[aria-label="Adopts"]')!, "t1"));
     expect(host.querySelector<HTMLSelectElement>('[aria-label="Column for Year"]')!.value).toBe("c_year");

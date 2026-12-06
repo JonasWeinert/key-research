@@ -22,6 +22,7 @@ import { databaseCommands } from "../../../apps/key-office/apps/key/src/renderer
 import { toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { contributeHost } from "../../../apps/key-office/apps/key/src/renderer/contributions/hosts";
 import { openSharedTypes, SharedTypesHost } from "./SharedTypeSheets";
+import { openTemplates, TemplatesHost } from "./TemplateSheets";
 import "./help";
 
 const OWNER = "org.key.databases";
@@ -50,6 +51,13 @@ contributeHost(OWNER, { id: "shared-types", slot: "app.start", order: 70 }, { re
 contributeMenu<PaletteContext>(OWNER, { action: "database.shared-types", menu: "palette", title: "Shared types…", icon: "database", when: "workspace.open" }, {
   keywords: "shared type fields across databases schema",
   run: ({ workspaceId }) => { if (workspaceId) openSharedTypes(workspaceId); },
+});
+// Templates (B4): Templates… makes and edits them; a database's When a Row Is Added… (its
+// page's command) chooses the one each new row makes.
+contributeHost(OWNER, { id: "templates", slot: "app.start", order: 71 }, { render: () => <TemplatesHost /> });
+contributeMenu<PaletteContext>(OWNER, { action: "database.templates", menu: "palette", title: "Templates…", icon: "database", when: "workspace.open" }, {
+  keywords: "template new row rule tasks placeholders",
+  run: ({ workspaceId }) => { if (workspaceId) openTemplates({ workspaceId }); },
 });
 contributeMenu<PaletteContext>(OWNER, { action: "database.typeView.save", menu: "palette", title: "New view of a type", icon: "database" }, {
   keywords: "shared type across databases combined view",

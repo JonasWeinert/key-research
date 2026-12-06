@@ -30,6 +30,7 @@ import { UserDatabaseToolbar } from "./DatabaseToolbar";
 import { useStatusItems } from "../../../apps/key-office/apps/key/src/renderer/status-bar";
 import { DatabaseAutoAddSheet, DatabaseBoundSheet } from "./DatabaseBoundSheet";
 import { AdoptTypeSheet } from "./SharedTypeSheets";
+import { AddTemplateSheet } from "./TemplateSheets";
 import { useCommands } from "../../../apps/key-office/apps/key/src/renderer/commands/useCommands";
 import { DatabaseRowPeek } from "./DatabaseRowPeek";
 import { ItemPeek, ItemViewDrawer } from "./DatabaseItemView";
@@ -119,10 +120,15 @@ export default function UserDatabasePage(
   const [rulesOpen, setRulesOpen] = useState(false);
   // B3: the shared type this database adopts, and its columns for each field.
   const [adoptOpen, setAdoptOpen] = useState(false);
+  // B4: the template each new row makes.
+  const [ruleOpen, setRuleOpen] = useState(false);
   const [peek, setPeek] = useState<{ id: string; index: number }>();
   // The database's settings sheets: its options menu, and Library › Shared Type… while it is in front.
-  const databaseSettings = useMemo(() => [{ label: "Shared Type…", run: () => setAdoptOpen(true) }], []);
-  useCommands([{ id: "database.adopt-type", title: "This database’s shared type…", category: "Database", keywords: "adopt shared type fields columns map", run: () => setAdoptOpen(true) }]);
+  const databaseSettings = useMemo(() => [{ label: "Shared Type…", run: () => setAdoptOpen(true) }, { label: "When a Row Is Added…", run: () => setRuleOpen(true) }], []);
+  useCommands([
+    { id: "database.adopt-type", title: "This database’s shared type…", category: "Database", keywords: "adopt shared type fields columns map", run: () => setAdoptOpen(true) },
+    { id: "database.add-template-rule", title: "When a row is added to this database…", category: "Database", keywords: "template new row rule make tasks automatically", run: () => setRuleOpen(true) },
+  ]);
   const [itemView, setItemView] = useState<DatabaseRef>();
   const [highlighted, setHighlighted] = useState<string>();
   const [revealScroll, setRevealScroll] = useState<number>();
@@ -626,6 +632,16 @@ export default function UserDatabasePage(
           adopts={client.schema.adopts}
           onApply={async (ops) => { await client.apply(ops); await client.open(); }}
           onClose={() => setAdoptOpen(false)}
+        />
+      )}
+      {ruleOpen && client?.schema && (
+        <AddTemplateSheet
+          workspaceId={workspaceId}
+          databaseId={record.id}
+          databaseTitle={record.title || "This Database"}
+          current={client.schema.addTemplate}
+          onApply={async (ops) => { await client.apply(ops); await client.open(); }}
+          onClose={() => setRuleOpen(false)}
         />
       )}
       {peek && client && (

@@ -23,7 +23,7 @@ export interface DatabaseSharedType { id: string; name: string; fields: Database
 export interface DatabaseTypeView { view: import("./actions-library").LibraryRecord; type: DatabaseSharedType; window: DatabaseWindow; databases: Record<string, string>; databaseTitles: Record<string, string> }
 /** A template (B4): rows a database makes in another (or itself) for each new row. */
 export interface DatabaseTemplate { id: string; name: string; database: string; relation?: string; rows: { cells: Record<string, unknown> }[]; revision: number }
-export interface DatabaseSchema { columns: DatabaseColumn[]; titleColumn: string; doneColumn?: string | null; roles?: Partial<Record<DatabaseRole, string>>; /** The container this table is in (B1). */ container?: string | null; /** The shared type it adopts (B3). */ adopts?: { type: string; fields: Record<string, string> } | null; views: Record<string, unknown>[] }
+export interface DatabaseSchema { columns: DatabaseColumn[]; titleColumn: string; doneColumn?: string | null; roles?: Partial<Record<DatabaseRole, string>>; /** The container this table is in (B1). */ container?: string | null; /** The shared type it adopts (B3). */ adopts?: { type: string; fields: Record<string, string> } | null; /** The template made for each new row (B4). */ addTemplate?: string | null; views: Record<string, unknown>[] }
 export interface DatabaseRow { id: string; rank: string; subject: DatabaseRef | null; cells: Record<string, unknown>; revision: number; createdAt: number; updatedAt: number }
 export interface DatabaseWindowRow extends DatabaseRow { parentId: string | null; depth: number; childCount: number; childDone: number; context: boolean }
 export interface DatabasePageRow extends DatabaseRow { databaseId: string; body: string; parentId?: string | null }
@@ -48,7 +48,9 @@ export type DatabaseOp =
   /** Adds items to a relation cell after its links, each once (two-way partners mirror). */
   | { type: "addCellRefs"; rowId: string; columnId: string; refs: DatabaseRef[] }
   /** Adopts a shared type (B3), each field to a column of its type; `typeId` null stops. */
-  | { type: "adoptType"; typeId: string | null; fields: Record<string, string> };
+  | { type: "adoptType"; typeId: string | null; fields: Record<string, string> }
+  /** Makes a template's rows for each new row (B4); `templateId` null stops. */
+  | { type: "setAddTemplate"; templateId: string | null };
 /** The reserved cell holding links attached to any column: `{columnId: refs}`. */
 export const CELL_LINKS = "$links";
 export function cellLinks(cells: Record<string, unknown>, columnId: string): DatabaseRef[] {
@@ -121,6 +123,13 @@ export function databaseCommands(workspaceId: string, databaseAction: DatabaseAc
     saveType: (type: { id?: string; name: string; fields: DatabaseTypeField[] }, expectedRevision?: number) =>
       databaseAction("database.type.save", { workspaceId, type, ...(expectedRevision !== undefined ? { expectedRevision } : {}) }),
     deleteType: (id: string) => databaseAction("database.type.delete", { workspaceId, id }),
+    /** Templates each new row of a database can make (B4). */
+    templates: () => databaseAction("database.template.list", { workspaceId }),
+    saveTemplate: (template: Omit<DatabaseTemplate, "id" | "revision"> & { id?: string }, expectedRevision?: number) =>
+      databaseAction("database.template.save", { workspaceId, template, ...(expectedRevision !== undefined ? { expectedRevision } : {}) }),
+    deleteTemplate: (id: string) => databaseAction("database.template.delete", { workspaceId, id }),
+    /** The workspace's records (table databases among them), for pickers. */
+    records: () => databaseAction("library.record.list", { workspaceId, limit: 1000 }),
     typeView: (id: string, offset: number, limit: number) => databaseAction("database.typeView.window", { workspaceId, id, offset, limit }),
     saveTypeView: (title: string, typeId: string, id?: string, expectedRevision?: number) =>
       databaseAction("database.typeView.save", { workspaceId, title, typeId, ...(id ? { id } : {}), ...(expectedRevision !== undefined ? { expectedRevision } : {}) }),
