@@ -63,7 +63,10 @@ fn the_host_stops_the_engine_refuses_its_commands_and_keeps_annotations() {
     let bytes = fixture();
     let paper = store.insert_source(serde_json::from_value(json!({"kind": "pdf", "title": "Paper"})).unwrap()).unwrap().id;
     let highlight = json!({"id": "h1", "text": "Select this sentence", "color": "green", "anchor": {"pages": [{"page": 0}]}});
-    store.apply_annotations(&paper, &[highlight.clone()], &[]).unwrap();
+    store.apply_annotations(&paper, &[highlight], &[]).unwrap();
+    // As the store keeps it (normalised to the current annotation model).
+    let saved = store.annotations(&paper).unwrap();
+    assert_eq!(saved.len(), 1);
 
     let Ok(EngineReply::Document(document)) = engine(&plugins, EngineRequest::OpenBytes { id: "a".into() }, &bytes) else { panic!("opens") };
     assert!(!document.pages.is_empty());
@@ -82,7 +85,7 @@ fn the_host_stops_the_engine_refuses_its_commands_and_keeps_annotations() {
     assert_eq!(plugins.call("native_render", &render, &[]).map(|r| r.err()), Some(Some(off.into())));
     assert_eq!(engine(&plugins, EngineRequest::Text { id: "a".into(), page: 0 }, &[]).err(), Some(off.into()));
     // Its data is the library's and stays where it is.
-    assert_eq!(store.annotations(&paper).unwrap(), vec![highlight.clone()]);
+    assert_eq!(store.annotations(&paper).unwrap(), saved);
 
     plugins.set_disabled(&[]);
     // A new engine: documents open again (the old one's handles went with it).
@@ -92,5 +95,5 @@ fn the_host_stops_the_engine_refuses_its_commands_and_keeps_annotations() {
     assert!(!matches.is_empty());
     let Ok(EngineReply::Search(cached)) = engine(&plugins, EngineRequest::SearchPages { pages: vec![text], query: "sentence".into() }, &[]) else { panic!("searches pages") };
     assert_eq!(cached.len(), matches.iter().filter(|m| m.page == 0).count());
-    assert_eq!(store.annotations(&paper).unwrap(), vec![highlight]);
+    assert_eq!(store.annotations(&paper).unwrap(), saved);
 }
