@@ -163,7 +163,7 @@ pub fn leave_citation(s: &mut Session) {
     let Some(ts) = st.selection.text.clone() else { return };
     let Some(body) = deckcraft_engine::cmd::text::body_of(st, &ts) else { return };
     let spans = |para: usize| -> Vec<(usize, usize)> {
-        body.paragraphs.get(para).map(|p| crate::cite::in_paragraph(p).into_iter().map(|(_, _, a, b)| (a, b)).collect()).unwrap_or_default()
+        body.paragraphs.get(para).map(|p| crate::cite::in_paragraph(p).into_iter().map(|c| (c.start, c.end)).collect()).unwrap_or_default()
     };
     let (from, to) = ts.ordered();
     let (anchor, caret) = if !ts.is_range() {

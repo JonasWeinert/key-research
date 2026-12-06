@@ -15,7 +15,7 @@ use std::sync::Arc;
 use deckcraft_engine::model::text::{Action, Hyperlink, Paragraph, Run, RunProps, TextBody};
 use deckcraft_engine::model::{ColorRef, Fill, Presentation, SchemeSlot, Shape, ShapeId, ShapeKind, edit as ed};
 use deckcraft_engine::{DocState, Session, Target, TextSel};
-use key_office_kit::cite::{is_key_link, items_of_href};
+use key_office_kit::cite::{CiteItemRef, Piece, group_items, is_key_link, items_of_href, pieces};
 use serde_json::{Value, json};
 
 use crate::doc::{DocEntry, host_edit};
@@ -36,8 +36,15 @@ pub struct Place {
 #[derive(Clone, Debug)]
 pub struct Found {
     pub id: String,
+    /// Its first link's address (each link carries all the citation's works).
     pub href: String,
     pub text: String,
+    /// One link per work: the citation's group id, its works, the older one-link form, and links
+    /// that no longer match it (split or edited by hand), rewritten at the next refresh.
+    pub group: Option<String>,
+    pub items: Vec<CiteItemRef>,
+    pub legacy: bool,
+    pub repair: bool,
     pub place: Place,
     pub para: usize,
     pub start: usize,
@@ -53,8 +60,9 @@ fn url_of(r: &Run) -> Option<&str> {
     }
 }
 
-/// Citations in one paragraph: (href, text, start, end) in characters.
-pub(crate) fn in_paragraph(p: &Paragraph) -> Vec<(String, String, usize, usize)> {
+/// Key's links in one paragraph: (href, text, start, end) in characters; consecutive runs with
+/// the same address are one link.
+fn links_in(p: &Paragraph) -> Vec<(String, String, usize, usize)> {
     let mut out: Vec<(String, String, usize, usize)> = Vec::new();
     let mut at = 0;
     let mut open = false;
@@ -78,6 +86,39 @@ pub(crate) fn in_paragraph(p: &Paragraph) -> Vec<(String, String, usize, usize)>
     out
 }
 
+/// One citation in a paragraph: its links joined by their group (one link per work), or an older
+/// one-link citation.
+#[derive(Clone, Debug)]
+pub(crate) struct Span {
+    pub href: String,
+    pub text: String,
+    pub start: usize,
+    pub end: usize,
+    pub group: pieces::Group,
+}
+
+/// Citations in one paragraph, in characters: adjacent links of one group are one citation.
+pub(crate) fn in_paragraph(p: &Paragraph) -> Vec<Span> {
+    let links = links_in(p);
+    if links.is_empty() {
+        return Vec::new();
+    }
+    let chars: Vec<char> = p.text().chars().collect();
+    let slice = |a: usize, b: usize| chars[a.min(chars.len())..b.min(chars.len())].iter().collect::<String>();
+    let seen: Vec<pieces::Seen> = links
+        .iter()
+        .enumerate()
+        .map(|(i, (href, text, a, _))| pieces::Seen { href: href.clone(), text: text.clone(), between: (i > 0).then(|| slice(links[i - 1].3, *a)) })
+        .collect();
+    pieces::reconcile(&seen)
+        .into_iter()
+        .map(|g| {
+            let (first, last) = (&links[g.links[0]], &links[*g.links.last().unwrap_or(&g.links[0])]);
+            Span { href: first.0.clone(), text: slice(first.2, last.3), start: first.2, end: last.3, group: g }
+        })
+        .collect()
+}
+
 fn snippet(p: &Paragraph, start: usize, end: usize) -> (String, String) {
     let t: Vec<char> = p.text().chars().collect();
     let b: String = t[start.saturating_sub(60).min(t.len())..start.min(t.len())].iter().collect();
@@ -87,9 +128,24 @@ fn snippet(p: &Paragraph, start: usize, end: usize) -> (String, String) {
 
 fn scan_body(body: &TextBody, place: &Place, out: &mut Vec<Found>) {
     for (pi, p) in body.paragraphs.iter().enumerate() {
-        for (href, text, start, end) in in_paragraph(p) {
-            let (before, after) = snippet(p, start, end);
-            out.push(Found { id: String::new(), href, text, place: place.clone(), para: pi, start, end, before, after });
+        for c in in_paragraph(p) {
+            let (before, after) = snippet(p, c.start, c.end);
+            let items = if c.group.group.is_some() || c.group.repair { group_items(&c.group) } else { items_of_href(&c.href) };
+            out.push(Found {
+                id: String::new(),
+                href: c.href,
+                text: c.text,
+                group: c.group.group.clone(),
+                items,
+                legacy: c.group.legacy,
+                repair: c.group.repair,
+                place: place.clone(),
+                para: pi,
+                start: c.start,
+                end: c.end,
+                before,
+                after,
+            });
         }
     }
 }
@@ -243,7 +299,10 @@ fn to_citation(f: &Found, p: &Presentation, rects: Vec<PageRect>) -> DocCitation
         kind: "key".into(),
         href: Some(f.href.clone()),
         text: f.text.clone(),
-        items: Some(items_of_href(&f.href)),
+        items: Some(f.items.clone()),
+        group: f.group.clone(),
+        legacy: f.legacy,
+        repair: f.repair,
         note_index: 0,
         where_,
         rects: (!rects.is_empty()).then_some(rects),
@@ -335,6 +394,34 @@ fn put_citation(p: &mut Presentation, place: &Place, para: usize, start: usize, 
     Some(ed::insert(body, at, text, Some(props)))
 }
 
+/// Replaces characters `start..end` of paragraph `para` with a citation's pieces, one link per
+/// work (pieces without an address are its plain text), in the look of the text there.
+fn put_pieces(p: &mut Presentation, place: &Place, para: usize, start: usize, end: usize, list: &[Piece]) -> Option<(usize, usize)> {
+    let pos = (para, if end > start { start + 1 } else { start });
+    let mut props = ed::props_at(body_mut(p, place)?, pos);
+    let (fill, underline) = plain_look(p, place, para, &props);
+    let body = body_mut(p, place)?;
+    let mut at = if end > start { ed::delete(body, (para, start), (para, end)) } else { (para, start) };
+    props.fill.get_or_insert(fill);
+    props.underline.get_or_insert(underline);
+    for piece in list.iter().filter(|x| !x.text.is_empty()) {
+        let mut look = props.clone();
+        look.link = piece.href.as_deref().map(link);
+        at = ed::insert(body, at, &piece.text, Some(look));
+    }
+    Some(at)
+}
+
+/// A command's `pieces` (one link per work), when every link is Key's.
+fn pieces_arg(a: &Value) -> Result<Option<Vec<Piece>>, String> {
+    let Some(v) = a.get("pieces").filter(|v| !v.is_null()) else { return Ok(None) };
+    let list: Vec<Piece> = serde_json::from_value(v.clone()).map_err(|e| format!("`pieces`: {e}"))?;
+    if list.iter().any(|x| x.href.as_deref().is_some_and(|h| !is_key_link(h))) {
+        return Err("a citation's links are Key's addresses".into());
+    }
+    Ok((!list.is_empty()).then_some(list))
+}
+
 /// Each shape's `KEY_CITATIONS` tag: the works its text cites, space-separated (none: no tag).
 fn retag(p: &mut Presentation) {
     fn works(sh: &Shape) -> Vec<String> {
@@ -345,8 +432,8 @@ fn retag(p: &mut Presentation) {
         }
         for b in bodies {
             for para in &b.paragraphs {
-                for (href, ..) in in_paragraph(para) {
-                    for it in items_of_href(&href) {
+                for c in in_paragraph(para) {
+                    for it in group_items(&c.group) {
                         if !out.contains(&it.id) {
                             out.push(it.id);
                         }
@@ -498,6 +585,7 @@ pub fn dispatch(e: &mut DocEntry, command: &str, a: &Value) -> Result<Value, Str
             if !is_key_link(&href) {
                 return Err("a citation's address is key://source/…".into());
             }
+            let parts = pieces_arg(a)?;
             // A selected shape with text: the citation goes at its end.
             let st = e.s.active().ok_or("no presentation open")?;
             if st.selection.text.is_none() {
@@ -516,7 +604,11 @@ pub fn dispatch(e: &mut DocEntry, command: &str, a: &Value) -> Result<Value, Str
                 }
                 // A range over several paragraphs is cut back to them first.
                 let (a, b) = if a.0 != b.0 { (ed::delete(body, a, b), ed::delete(body, a, a)) } else { (a, b) };
-                let end = put_citation(p, &place, a.0, a.1, b.1.max(a.1), &text, &href).ok_or("this text can't hold a citation")?;
+                let end = match &parts {
+                    Some(list) => put_pieces(p, &place, a.0, a.1, b.1.max(a.1), list),
+                    None => put_citation(p, &place, a.0, a.1, b.1.max(a.1), &text, &href),
+                }
+                .ok_or("this text can't hold a citation")?;
                 if let Some(t) = sel.text.as_mut() {
                     t.anchor = end;
                     t.caret = end;
@@ -533,23 +625,28 @@ pub fn dispatch(e: &mut DocEntry, command: &str, a: &Value) -> Result<Value, Str
             let updates: Vec<Value> = a.get("updates").and_then(Value::as_array).cloned().unwrap_or_default();
             let found = find(e);
             // Last first, so earlier offsets in the same paragraph stay right.
-            let mut todo: Vec<(Found, String, String)> = Vec::new();
+            let mut todo: Vec<(Found, String, String, Option<Vec<Piece>>)> = Vec::new();
             for u in &updates {
                 let id = arg_str(u, "id").ok_or("each update needs an `id`")?;
                 let f = found.iter().find(|f| f.id == id).ok_or_else(|| format!("no citation {id}"))?.clone();
                 let text = arg_str(u, "text").unwrap_or(&f.text).to_string();
-                let href = arg_str(u, "href").map_or_else(|| f.href.clone(), str::to_string);
-                todo.push((f, text, href));
+                let list = pieces_arg(u)?;
+                let href = list.as_ref().and_then(|l| l.iter().find_map(|x| x.href.clone())).or_else(|| arg_str(u, "href").map(str::to_string)).unwrap_or_else(|| f.href.clone());
+                todo.push((f, text, href, list));
             }
             todo.sort_by_key(|x| std::cmp::Reverse((x.0.place.slide, x.0.para, x.0.start)));
             let bib = a.get("bibliography").cloned().filter(|b| !b.is_null());
-            let rekeys: Vec<(String, String)> = todo.iter().filter(|(f, _, h)| *h != f.href).map(|(f, _, h)| (f.id.clone(), h.clone())).collect();
+            let rekeys: Vec<(String, String)> = todo.iter().filter(|(f, _, h, _)| *h != f.href).map(|(f, _, h, _)| (f.id.clone(), h.clone())).collect();
             host_edit(&mut e.s, "Update Citations", |p, sel| {
-                for (f, text, href) in &todo {
-                    if f.text == *text && f.href == *href {
+                for (f, text, href, list) in &todo {
+                    if f.text == *text && f.href == *href && !f.repair && (list.is_none() || !f.legacy) {
                         continue;
                     }
-                    let end = put_citation(p, &f.place, f.para, f.start, f.end, text, href).ok_or("a citation's text is gone")?;
+                    let end = match list {
+                        Some(list) => put_pieces(p, &f.place, f.para, f.start, f.end, list),
+                        None => put_citation(p, &f.place, f.para, f.start, f.end, text, href),
+                    }
+                    .ok_or("a citation's text is gone")?;
                     map_caret(sel, f, end.1);
                 }
                 if let Some(b) = &bib {

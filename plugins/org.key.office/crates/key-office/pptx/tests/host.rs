@@ -1319,3 +1319,40 @@ fn rich_comments_keep_plain_text_in_the_file_and_markdown_in_a_record() {
     let p = cmds.as_array().unwrap().iter().find(|x| x["id"] == "comment.add").unwrap()["params"].as_str().unwrap().to_string();
     assert!(p.contains("markdown"), "{p}");
 }
+
+#[test]
+fn a_slide_citation_is_one_link_per_work_and_reads_back_as_one() {
+    let mut h = H::new();
+    let doc = h.open();
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 1}}));
+    let body = h.shape(doc, 1, "Content Placeholder 2")["id"].as_u64().unwrap();
+    h.call("cmd.run", json!({"doc": doc, "id": "text.edit", "params": {"id": body, "at": [0, 11]}}));
+    let items = vec![json!({"id": "a"}), json!({"id": "b", "locator": "4"})];
+    let parts = [
+        key_office_kit::cite::pieces::Part { text: " (".into(), item: None },
+        key_office_kit::cite::pieces::Part { text: "A".into(), item: Some(0) },
+        key_office_kit::cite::pieces::Part { text: "; ".into(), item: None },
+        key_office_kit::cite::pieces::Part { text: "B, p. 4".into(), item: Some(1) },
+        key_office_kit::cite::pieces::Part { text: ")".into(), item: None },
+    ];
+    let pieces = key_office_kit::cite::pieces::build_key(&items, "grp1", &parts, " (A; B, p. 4)").unwrap();
+    assert_eq!(pieces.len(), 2);
+    let href = pieces[0].href.clone().unwrap();
+    let r = h.call("cite.insert", json!({"doc": doc, "href": href, "text": " (A; B, p. 4)", "pieces": pieces}));
+    let list = h.call("cite.list", json!({"doc": doc}));
+    assert_eq!(list.as_array().unwrap().len(), 1, "{list}");
+    let c = &list[0];
+    assert_eq!((c["id"].as_str(), c["text"].as_str(), c["group"].as_str()), (r["id"].as_str(), Some(" (A; B, p. 4)"), Some("grp1")));
+    assert_eq!(c["items"], json!([{"id": "a"}, {"id": "b", "locator": "4"}]));
+    // An older one-link citation reads as before and is written per work when rewritten.
+    let old = "key://source/c?cite=%5B%7B%22id%22%3A%22c%22%7D%5D";
+    h.call("cmd.run", json!({"doc": doc, "id": "text.select", "params": {"anchor": [0, 0], "caret": [0, 0]}}));
+    let o = h.call("cite.insert", json!({"doc": doc, "href": old, "text": "(C) "}));
+    let legacy = h.call("cite.list", json!({"doc": doc})).as_array().unwrap().iter().find(|x| x["id"] == o["id"]).unwrap().clone();
+    assert_eq!((legacy["legacy"].as_bool(), legacy["items"][0]["id"].as_str()), (Some(true), Some("c")));
+    let one = key_office_kit::cite::pieces::build_key(&[json!({"id": "c"})], "grp2", &[], "(C) ").unwrap();
+    h.call("cite.apply", json!({"doc": doc, "updates": [{"id": o["id"], "text": "(C) ", "pieces": one}]}));
+    let now = h.call("cite.list", json!({"doc": doc}));
+    assert!(now.as_array().unwrap().iter().any(|x| x["group"] == "grp2" && x["legacy"].is_null()), "{now}");
+    assert_eq!(now.as_array().unwrap().len(), 2);
+}
