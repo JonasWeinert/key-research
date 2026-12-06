@@ -15,7 +15,7 @@ use serde_json::{Map, Value as Json, json};
 use std::collections::{BTreeSet, HashMap};
 
 mod history;
-pub use history::{Conflict, HistorySettings, HistoryStats, Reverted};
+pub use history::{Conflict, FieldChange, HistoryPage, HistoryQuery, HistorySettings, HistoryStats, Reverted, RolledBack};
 
 /// The most entries one history list returns. How long entries are kept is the history
 /// settings' (`journal/history.rs`: a year, at most 1 GB, compacted after 30 days).
@@ -82,6 +82,13 @@ struct Payload {
     /// here: the caller that undoes or redoes the entry puts it back (see `journal_external`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     external: Vec<Json>,
+    /// Entries this one undid as a whole (a roll back): applying it marks them undone,
+    /// undoing it marks them in effect again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    undoes: Vec<i64>,
+    /// Entries this one put back in effect (a reverted roll back): the other way round.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    redoes: Vec<i64>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -114,7 +121,15 @@ fn move_files(renames: &[(String, String)]) -> Result<()> {
 
 impl Payload {
     fn is_empty(&self) -> bool {
-        self.changes.is_empty() && self.moves.is_empty() && self.pairs.is_empty() && self.rows.is_empty() && self.created.is_empty() && self.files.is_empty() && self.external.is_empty()
+        self.changes.is_empty()
+            && self.moves.is_empty()
+            && self.pairs.is_empty()
+            && self.rows.is_empty()
+            && self.created.is_empty()
+            && self.files.is_empty()
+            && self.external.is_empty()
+            && self.undoes.is_empty()
+            && self.redoes.is_empty()
     }
 }
 
@@ -149,6 +164,16 @@ pub struct JournalEntry {
     /// A checkpoint or an entry the person pinned: never compacted or dropped.
     #[serde(default)]
     pub pinned: bool,
+    /// The values it changed, compact (history lists only; `history::entry_changes`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub changes: Vec<FieldChange>,
+    /// Changes past the ones listed in `changes`.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub more_changes: usize,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -202,11 +227,14 @@ pub struct Recorder {
     created: Vec<String>,
     /// Rows of other tables written as they are (a revert's), journaled with the watches'.
     rows: Vec<RowChange>,
+    /// Entries the operation undid or put back in effect as a whole (a revert of a roll back).
+    undoes: Vec<i64>,
+    redoes: Vec<i64>,
 }
 
 impl Recorder {
     fn new() -> Self {
-        Recorder { order: Vec::new(), before: HashMap::new(), moves: Vec::new(), pairs: Vec::new(), watches: Vec::new(), created: Vec::new(), rows: Vec::new() }
+        Recorder { order: Vec::new(), before: HashMap::new(), moves: Vec::new(), pairs: Vec::new(), watches: Vec::new(), created: Vec::new(), rows: Vec::new(), undoes: Vec::new(), redoes: Vec::new() }
     }
 
     /// Records a source the operation is about to change.
@@ -699,6 +727,8 @@ fn read_entry(r: &rusqlite::Row) -> rusqlite::Result<(JournalEntry, String)> {
             hlc: r.get(9)?,
             device: r.get(10)?,
             pinned: r.get(11)?,
+            changes: Vec::new(),
+            more_changes: 0,
         },
         payload,
     ))
@@ -776,6 +806,8 @@ impl Store {
             pairs: std::mem::take(&mut recorder.pairs),
             created: std::mem::take(&mut recorder.created),
             rows: std::mem::take(&mut recorder.rows),
+            undoes: std::mem::take(&mut recorder.undoes),
+            redoes: std::mem::take(&mut recorder.redoes),
             ..Default::default()
         };
         for watch in std::mem::take(&mut recorder.watches) {
@@ -1013,6 +1045,13 @@ fn apply_entry(tx: &Connection, payload: &Payload, undo: bool) -> Result<()> {
         }
     }
     trash_created(tx, &payload.created, undo)?;
+    // A roll back's entries: undone with it (off the redo stack, as undone entries are once a
+    // new operation is made), in effect again when it is undone.
+    for (seqs, undone) in [(&payload.undoes, !undo), (&payload.redoes, undo)] {
+        for seq in seqs {
+            tx.execute("UPDATE journal SET undone = ?2, dropped = ?2 WHERE seq = ?1", params![seq, undone]).map_err(e)?;
+        }
+    }
     // Notes that moved count towards a different source's search text.
     for m in &payload.moves {
         if m.table == "notes" {
@@ -1135,6 +1174,8 @@ fn record(db: &Connection, kind: &str, label: &str, payload: Payload) -> Result<
         hlc: Some(stamp.hlc),
         device: Some(stamp.device),
         pinned,
+        changes: Vec::new(),
+        more_changes: 0,
     })
 }
 
@@ -1831,5 +1872,142 @@ mod tests {
         // Past the keep time only pinned entries remain.
         store.set_history_settings(&super::HistorySettings { keep_days: Some(30), ..Default::default() }).unwrap();
         assert_eq!((store.history_stats().unwrap().entries, store.history_settings().unwrap().keep_days), (1, Some(30)));
+    }
+
+    fn title(store: &Store, id: &str) -> String {
+        store.source(id).unwrap().unwrap().field("title").unwrap_or_default().to_string()
+    }
+
+    fn set_title(store: &Store, id: &str, title: &str) -> super::JournalEntry {
+        store.edit_sources(&[id.to_string()], &edit(json!({"patch": {"title": title}})), Some(&format!("Title {title}"))).unwrap().entry.unwrap()
+    }
+
+    #[test]
+    fn history_pages_list_each_entrys_changes_and_page_by_cursor() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let a = source(&store, "First", &[]);
+        set_title(&store, &a, "Second");
+        let long = "x".repeat(500);
+        set_title(&store, &a, &long);
+        let page = store.history_page(&super::HistoryQuery { limit: 20, ..Default::default() }).unwrap();
+        let newest = &page.state.entries[0];
+        let change = newest.changes.iter().find(|c| c.field == "title").unwrap();
+        assert_eq!((change.source_id.as_deref(), change.label.as_str(), &change.before), (Some(a.as_str()), "title", &json!("Second")));
+        assert!(change.truncated && change.after.as_str().unwrap().len() < 300, "{change:?}");
+        assert!(newest.changes.iter().all(|c| c.field != "editedFields"));
+        let older = page.state.entries[1].changes.iter().find(|c| c.field == "title").unwrap();
+        assert_eq!((&older.before, &older.after, older.truncated), (&json!("First"), &json!("Second"), false));
+        assert_eq!(page.next, None);
+        // Without a cursor the list is what it was; with one, pages follow without gaps or repeats.
+        for i in 0..7 {
+            set_title(&store, &a, &format!("T{i}"));
+        }
+        let all: Vec<i64> = store.journal_state(200).unwrap().entries.iter().map(|e| e.seq).collect();
+        let first = store.history_page(&super::HistoryQuery { limit: 200, ..Default::default() }).unwrap();
+        assert_eq!(first.state.entries.iter().map(|e| e.seq).collect::<Vec<_>>(), all);
+        let (mut seen, mut before) = (Vec::new(), None);
+        loop {
+            let page = store.history_page(&super::HistoryQuery { limit: 3, before, ..Default::default() }).unwrap();
+            assert!(page.state.entries.len() <= 3);
+            seen.extend(page.state.entries.iter().map(|e| e.seq));
+            match page.next {
+                Some(next) => before = Some(next),
+                None => break,
+            }
+        }
+        assert_eq!(seen, all);
+        // One source's pages.
+        let b = source(&store, "Other", &[]);
+        set_title(&store, &b, "Other 2");
+        let only: Vec<i64> = store.history_page(&super::HistoryQuery { limit: 200, source: Some(&b), ..Default::default() }).unwrap().state.entries.iter().map(|e| e.seq).collect();
+        assert_eq!(only.len(), 1);
+        let page = store.history_page(&super::HistoryQuery { limit: 4, source: Some(&a), ..Default::default() }).unwrap();
+        let rest = store.history_page(&super::HistoryQuery { limit: 200, source: Some(&a), before: page.next, ..Default::default() }).unwrap();
+        assert_eq!(page.state.entries.len() + rest.state.entries.len(), all.len());
+        assert!(rest.next.is_none() && !rest.state.entries.iter().any(|e| only.contains(&e.seq)));
+    }
+
+    #[test]
+    fn rollback_undoes_later_entries_in_one_entry_that_one_undo_reverses() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let (a, b) = (source(&store, "A0", &[]), source(&store, "B0", &[]));
+        let first = set_title(&store, &a, "A1");
+        let checkpoint = store.checkpoint("Before rule").unwrap();
+        let second = set_title(&store, &b, "B1");
+        let third = set_title(&store, &a, "A2");
+        let done = store.rollback(first.seq, None, false).unwrap();
+        assert!(done.conflicts.is_empty() && done.outside.is_empty());
+        assert_eq!(done.undone, vec![third.seq, second.seq]);
+        assert_eq!((title(&store, &a), title(&store, &b)), ("A1".to_string(), "B0".to_string()));
+        let rolled = done.entry.unwrap();
+        assert!(rolled.label.starts_with("Roll back to:") && rolled.kind == "rollback");
+        assert!(store.journal_entry(second.seq).unwrap().unwrap().1 && store.journal_entry(third.seq).unwrap().unwrap().1);
+        assert!(!store.journal_entry(checkpoint.seq).unwrap().unwrap().1);
+        assert!(store.journal_state(0).unwrap().redo.is_none());
+        // One Undo puts everything back, and the rolled-back entries are in effect again.
+        assert_eq!(store.undo().unwrap().unwrap().seq, rolled.seq);
+        assert_eq!((title(&store, &a), title(&store, &b)), ("A2".to_string(), "B1".to_string()));
+        assert!(!store.journal_entry(second.seq).unwrap().unwrap().1 && !store.journal_entry(third.seq).unwrap().unwrap().1);
+        assert_eq!(store.journal_state(0).unwrap().undo.unwrap().seq, third.seq);
+        // Redo rolls back again.
+        assert_eq!(store.redo().unwrap().unwrap().seq, rolled.seq);
+        assert_eq!((title(&store, &a), title(&store, &b)), ("A1".to_string(), "B0".to_string()));
+        assert!(store.journal_entry(third.seq).unwrap().unwrap().1);
+        assert!(store.journal_state(0).unwrap().redo.is_none());
+        // The roll back's own list entry says what it changed.
+        let listed = store.history_page(&super::HistoryQuery { limit: 1, ..Default::default() }).unwrap().state.entries.remove(0);
+        assert!(listed.changes.iter().any(|c| c.field == "title" && c.after == json!("A1")));
+        // Nothing later: an error, nothing written.
+        assert!(store.rollback(rolled.seq, None, false).is_err());
+        assert!(store.rollback(rolled.seq + 100, None, false).is_err());
+    }
+
+    #[test]
+    fn rollback_with_conflicts_writes_nothing_unless_forced() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let (a, b) = (source(&store, "A0", &[]), source(&store, "B0", &[]));
+        let first = set_title(&store, &a, "A1");
+        set_title(&store, &a, "A2");
+        let later = set_title(&store, &b, "B1");
+        // A change the journal did not record: B's title is not what the later entry left.
+        super::unjournaled(|| set_title_unjournaled(&store, &b, "B9"));
+        let entries = store.history_stats().unwrap().entries;
+        let warned = store.rollback(first.seq, None, false).unwrap();
+        assert!(warned.entry.is_none() && warned.undone.is_empty());
+        assert_eq!(warned.conflicts, vec![super::Conflict { id: b.clone(), field: "title".into(), expected: json!("B1"), current: json!("B9") }]);
+        assert_eq!((title(&store, &a), title(&store, &b)), ("A2".to_string(), "B9".to_string()));
+        assert_eq!(store.history_stats().unwrap().entries, entries);
+        assert!(!store.journal_entry(later.seq).unwrap().unwrap().1);
+        let forced = store.rollback(first.seq, None, true).unwrap();
+        assert!(forced.entry.is_some() && forced.conflicts.len() == 1);
+        assert_eq!((title(&store, &a), title(&store, &b)), ("A1".to_string(), "B0".to_string()));
+    }
+
+    fn set_title_unjournaled(store: &Store, id: &str, title: &str) {
+        store.edit_sources(&[id.to_string()], &edit(json!({"patch": {"title": title}})), Some("Unjournaled")).unwrap();
+    }
+
+    #[test]
+    fn rollback_of_one_source_undoes_only_the_later_entries_that_changed_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let (a, b) = (source(&store, "A0", &[]), source(&store, "B0", &[]));
+        let first = set_title(&store, &a, "A1");
+        let other = set_title(&store, &b, "B1");
+        let both = store.edit_sources(&[a.clone(), b.clone()], &edit(json!({"patch": {"volume": "3"}})), Some("Volume")).unwrap().entry.unwrap();
+        let mine = set_title(&store, &a, "A2");
+        let done = store.rollback(first.seq, Some(&a), false).unwrap();
+        assert_eq!(done.undone, vec![mine.seq, both.seq]);
+        assert_eq!((title(&store, &a), title(&store, &b)), ("A1".to_string(), "B1".to_string()));
+        // The whole of an entry goes back, other items' changes too.
+        assert_eq!(store.source(&b).unwrap().unwrap().field("volume"), None);
+        assert!(!store.journal_entry(other.seq).unwrap().unwrap().1);
+        let rolled = done.entry.unwrap();
+        assert!(store.history_page(&super::HistoryQuery { limit: 1, source: Some(&a), ..Default::default() }).unwrap().state.entries[0].seq == rolled.seq);
+        store.undo().unwrap();
+        assert_eq!((title(&store, &a), store.source(&b).unwrap().unwrap().field("volume")), ("A2".to_string(), Some("3")));
     }
 }

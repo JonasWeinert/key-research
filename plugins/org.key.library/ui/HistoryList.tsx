@@ -1,6 +1,7 @@
-// The rows of a history (history-model.ts): who made each change, when, what it was, and its
-// actions: Undo (that change on its own), Apply Again (an undone change), Roll Back to Here
-// (every later change undone, after a sheet asks) and Pin. One tab stop for the list; the arrow
+// The rows of a history (history-model.ts): who made each change, when, what it was, the values
+// it wrote (before and after), and its actions: Undo (that change on its own), Apply Again (an
+// undone change), Roll Back to Here (every later change undone in one step, after a sheet asks)
+// and Pin. One tab stop for the list; the arrow
 // keys, Home and End move between rows, and a row's buttons follow it.
 import { useState, type ReactNode } from "react";
 import { Button } from "@key/design-system";
@@ -9,12 +10,16 @@ import { GlobalDrawer } from "../../../apps/key-office/apps/key/src/renderer/Glo
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { ago } from "../../../apps/key-office/apps/key/src/renderer/reference-managers-api";
 import { SheetFooter, SheetHeader } from "../../../apps/key-office/apps/key/src/renderer/sheet";
-import { CHECKPOINT, applyAgain, changes, kindText, pinEntry, plural, rollBack, rollBackPlan, undoOne, whoText, type JournalEntry } from "./history-model";
+import { CHECKPOINT, applyAgain, changes, fieldText, kindText, pinEntry, plural, rollBack, rollBackPlan, undoOne, valueText, whoText, type FieldChange, type JournalEntry } from "./history-model";
 import "./history.css";
 
 type Ask =
   | { kind: "rollback"; entry: JournalEntry; seqs: number[]; elsewhere: number }
-  | { kind: "conflicts"; entry: JournalEntry; conflicts: number };
+  | { kind: "conflicts"; entry: JournalEntry; conflicts: number; rollback?: boolean };
+
+/** Values a row shows; the rest are counted. */
+const SHOWN_CHANGES = 4;
+const TABLES: Record<string, string> = { collections: "Collection", notes: "Note", property_definitions: "Property", annotations: "Highlight", links: "Link" };
 
 const fullDate = (at: number) => new Date(at).toLocaleString(undefined, { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" });
 
@@ -93,12 +98,26 @@ export function HistoryList({
     const plan = rollBackPlan(all, entry, sourceId);
     if (plan.seqs.length) setAsk({ kind: "rollback", entry, ...plan });
   };
+  const rollBackTo = (entry: JournalEntry, force = false) =>
+    run(async () => {
+      const done = await rollBack(workspaceId, entry.seq, { sourceId, force });
+      if (done.conflicts) {
+        setAsk({ kind: "conflicts", entry, conflicts: done.conflicts, rollback: true });
+        return undefined;
+      }
+      const outside = done.outside ? ` ${done.outside === 1 ? "One of them" : `${done.outside} of them`} also changed a linked review, which stays as it is.` : "";
+      return `Rolled back ${changes(done.undone)}.${outside}`;
+    });
   const confirm = () => {
     const current = ask;
     setAsk(undefined);
-    if (current?.kind === "rollback")
-      void run(async () => `Rolled back ${changes(await rollBack(workspaceId, current.seqs))}`);
-    else if (current?.kind === "conflicts") void again(current.entry, true);
+    if (current?.kind === "rollback") void rollBackTo(current.entry);
+    else if (current?.kind === "conflicts") void (current.rollback ? rollBackTo(current.entry, true) : again(current.entry, true));
+  };
+  const changeText = (entry: JournalEntry, change: FieldChange) => {
+    const item = entry.ids.length > 1 && change.sourceId ? titles?.get(change.sourceId) : undefined;
+    const table = change.table ? `${TABLES[change.table] ?? change.table.replace(/_/g, " ")} ` : "";
+    return `${item ? `${item}: ` : ""}${table ? table + change.label : fieldText(change)}`;
   };
   const pin = (entry: JournalEntry) =>
     run(async () => {
@@ -150,6 +169,29 @@ export function HistoryList({
                   {devices.size > 1 && entry.device && ` · on device ${entry.device.slice(0, 6)}`}
                   {entry.undone && " · Undone"}
                 </span>
+                {!!entry.changes?.length && (
+                  <ul className="kx-history-changes" aria-label={`Values “${entry.label}” changed`}>
+                    {entry.changes.slice(0, SHOWN_CHANGES).map((change, i) => {
+                      const [before, after] = [valueText(change.before, change.truncated), valueText(change.after, change.truncated)];
+                      return (
+                        <li key={i} className="kx-history-change">
+                          <span className="kx-history-field">{changeText(entry, change)}</span>{" "}
+                          <span className="kx-history-before" title={before}>
+                            {before}
+                          </span>
+                          <span aria-hidden="true"> → </span>
+                          <span className="kx-visually-hidden"> to </span>
+                          <span className="kx-history-after" title={after}>
+                            {after}
+                          </span>
+                        </li>
+                      );
+                    })}
+                    {entry.changes.length + (entry.moreChanges ?? 0) > SHOWN_CHANGES && (
+                      <li className="kx-history-more">and {plural(entry.changes.length + (entry.moreChanges ?? 0) - SHOWN_CHANGES, "more value")}</li>
+                    )}
+                  </ul>
+                )}
                 {named.length > 0 && (
                   <span className="kx-history-items">
                     {named.slice(0, 3).map(([id, title]) =>
@@ -209,10 +251,11 @@ export function HistoryList({
 
 function ConfirmSheet({ ask, onCancel, onConfirm }: { ask: Ask; onCancel: () => void; onConfirm: () => void }) {
   const rollback = ask.kind === "rollback";
-  const title = rollback ? `Roll back to “${ask.entry.label}”?` : `Apply “${ask.entry.label}” again?`;
+  const rollingBack = rollback || !!ask.rollback;
+  const title = rollingBack ? `Roll back to “${ask.entry.label}”?` : `Apply “${ask.entry.label}” again?`;
   const text = rollback
-    ? `This undoes ${changes(ask.seqs.length)} made after it, newest first.${ask.elsewhere ? ` ${ask.elsewhere === 1 ? "One of them also changed" : `${ask.elsewhere} of them also changed`} other items, which go back too.` : ""} Each can be applied again from the history.`
-    : `${plural(ask.conflicts, "value has", "values have")} changed since. Applying it again replaces ${ask.conflicts === 1 ? "it" : "them"}.`;
+    ? `This undoes ${changes(ask.seqs.length)} made after it, in one step that Undo reverses.${ask.elsewhere ? ` ${ask.elsewhere === 1 ? "One of them also changed" : `${ask.elsewhere} of them also changed`} other items, which go back too.` : ""} Each can be applied again from the history.`
+    : `${plural(ask.conflicts, "value has", "values have")} changed since. ${rollingBack ? "Rolling back" : "Applying it again"} replaces ${ask.conflicts === 1 ? "it" : "them"}.`;
   return (
     <GlobalDrawer presentation="sheet" label={title} onClose={onCancel}>
       <form
@@ -233,8 +276,8 @@ function ConfirmSheet({ ask, onCancel, onConfirm }: { ask: Ask; onCancel: () => 
           <Button type="button" onClick={onCancel}>
             Cancel
           </Button>
-          <Button type="submit" variant={rollback ? "danger" : "primary"} autoFocus>
-            {rollback ? "Roll Back" : "Apply Again"}
+          <Button type="submit" variant={rollingBack ? "danger" : "primary"} autoFocus>
+            {rollingBack ? "Roll Back" : "Apply Again"}
           </Button>
         </SheetFooter>
       </form>

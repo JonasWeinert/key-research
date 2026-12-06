@@ -100,7 +100,7 @@
     {
       "name": "history.list",
       "title": "Library edit history",
-      "description": "Read the existing workspace journal; limit defaults to 20 (at most 200; with actor, 1000: an agent thread's entries are kept 30 days or the latest 1000). With actor (\"agent:<threadId>\"), only the entries that agent thread made; with sourceId, only the entries that changed that source. Each entry says its actor (null: the person), its stable id, clock (hlc), device and whether it is pinned.",
+      "description": "Read the existing workspace journal, newest first; limit defaults to 20 (at most 200 a page; with actor, 1000: an agent thread's entries are kept 30 days or the latest 1000). With actor (\"agent:<threadId>\"), only the entries that agent thread made; with sourceId, only the entries that changed that source; with before, only entries older than that seq. next is the before of the following page (null at the end). Each entry says its actor (null: the person), its stable id, clock (hlc), device, whether it is pinned, and changes: the values it changed ({sourceId or table, field, label, before, after, truncated when shortened}; at most 30, moreChanges counts the rest).",
       "kinds": [
         "library"
       ],
@@ -111,6 +111,12 @@
           "actor": {
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "before": {
+            "type": [
+              "integer",
               "null"
             ]
           },
@@ -263,6 +269,82 @@
         "required": [
           "entry",
           "conflicts",
+          "state"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "history.rollback",
+      "title": "Roll back library edits",
+      "description": "Roll back to one journal entry (by seq): every later entry still in effect is undone as a whole, newest first, in one step that one Undo reverses; with sourceId, only the later entries that changed that source (with all their changes). Values changed since those entries come back as conflicts and nothing is written, unless force is true. undone lists the entries rolled back; outside, those whose changes outside the library stay.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "force": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "seq": {
+            "type": "integer"
+          },
+          "sourceId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "seq"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "conflicts": {
+            "type": "array"
+          },
+          "entry": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "outside": {
+            "type": "array"
+          },
+          "state": {
+            "type": "object"
+          },
+          "undone": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "entry",
+          "conflicts",
+          "undone",
+          "outside",
           "state"
         ],
         "type": "object"

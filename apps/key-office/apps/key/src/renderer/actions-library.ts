@@ -234,12 +234,14 @@ export interface LibraryActionContract {
   "note.delete": [Id, null];
   "history.undo": [Empty, HistoryStep];
   "history.redo": [Empty, HistoryStep];
-  /** `actor`: only the entries that actor made ("agent:<threadId>"). */
-  "history.list": [{ limit?: number | null; actor?: string | null; sourceId?: string | null }, { undo: JournalEntry | null; redo: JournalEntry | null; entries: JournalEntry[] }];
+  /** `actor`: only the entries that actor made ("agent:<threadId>"); `before`: entries older than that seq (the last page's `next`, null at the end). Entries carry `changes` (the values they wrote). */
+  "history.list": [{ limit?: number | null; actor?: string | null; sourceId?: string | null; before?: number | null }, { undo: JournalEntry | null; redo: JournalEntry | null; entries: JournalEntry[]; next?: number | null }];
   /** One entry undone out of order; later edits keep theirs. */
   "history.undoEntry": [{ seq: number }, HistoryStep];
   /** The reverse of one entry as a new one (an undone entry is re-applied); changed values come back as conflicts unless `force`. */
   "history.revert": [{ seq: number; fields?: string[] | null; force?: boolean | null }, { entry: JournalEntry | null; conflicts: { id: string; field: string; expected: unknown; current: unknown }[]; state: Record<string, unknown> }];
+  /** Every later entry (with sourceId: the later entries that changed that source) undone in one step one Undo reverses; changed values come back as conflicts and nothing is written unless `force`. */
+  "history.rollback": [{ seq: number; sourceId?: string | null; force?: boolean | null }, { entry: JournalEntry | null; conflicts: { id: string; field: string; expected: unknown; current: unknown }[]; undone: number[]; outside: number[]; state: Record<string, unknown> }];
   /** Keeps (or stops keeping) one entry past the history's limits; false when there is no such entry. */
   "history.pin": [{ seq: number; pinned: boolean }, boolean];
   "history.settings.get": [Empty, HistorySettings];

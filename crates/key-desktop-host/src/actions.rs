@@ -955,6 +955,35 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn history_lists_changes_pages_by_cursor_and_rolls_back_in_one_undoable_step() {
+        with_action_host(|_legacy, run| {
+            let source = run("library.source.create", json!({"source":{"kind":"reference","title":"T0"}}));
+            let id = source["id"].as_str().unwrap();
+            for title in ["T1", "T2", "T3"] {
+                run("library.source.update", json!({"ids":[id],"edit":{"patch":{"title":title},"byHand":true},"label":format!("Title {title}")}));
+            }
+            let all = run("history.list", json!({"sourceId":id,"limit":200}));
+            let seqs: Vec<i64> = all["entries"].as_array().unwrap().iter().map(|e| e["seq"].as_i64().unwrap()).collect();
+            assert!(all["next"].is_null() && seqs.len() >= 3, "{all}");
+            let change = all["entries"][0]["changes"].as_array().unwrap().iter().find(|c| c["field"] == "title").cloned().unwrap();
+            assert_eq!((&change["sourceId"], &change["before"], &change["after"]), (&json!(id), &json!("T2"), &json!("T3")));
+            let first = run("history.list", json!({"sourceId":id,"limit":2}));
+            let rest = run("history.list", json!({"sourceId":id,"limit":200,"before":first["next"]}));
+            let paged: Vec<i64> = first["entries"].as_array().unwrap().iter().chain(rest["entries"].as_array().unwrap()).map(|e| e["seq"].as_i64().unwrap()).collect();
+            assert_eq!(paged, seqs);
+            let rolled = run("history.rollback", json!({"seq":seqs[2],"sourceId":id}));
+            assert_eq!(rolled["undone"], json!([seqs[0], seqs[1]]), "{rolled}");
+            assert!(rolled["entry"]["seq"].is_i64() && rolled["conflicts"] == json!([]));
+            assert_eq!(run("library.source.get", json!({"id":id}))["title"], "T1");
+            run("history.undo", json!({}));
+            assert_eq!(run("library.source.get", json!({"id":id}))["title"], "T3");
+            let after = run("history.list", json!({"sourceId":id,"limit":1}));
+            assert_eq!(after["entries"][0]["undone"], true);
+            assert_eq!(after["entries"][0]["kind"], "rollback");
+        });
+    }
+
+    #[test]
     fn history_pin_settings_and_stats_round_trip_through_the_store() {
         with_action_host(|_legacy, run| {
             let source = run("library.source.create", json!({"source":{"kind":"reference","title":"Before"}}));

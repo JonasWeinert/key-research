@@ -1,19 +1,38 @@
 // The workspace's change history (history v2, key-store journal/history.rs) as the History
 // section of a source page, the History view and Workspace Settings › History read and change
-// it. Everything goes through the journal's actions: history.list (newest first, at most 200),
-// history.undoEntry (one change on its own), history.revert (an undone change applied again).
+// it. Everything goes through the journal's actions: history.list (newest first, a page at a time
+// with the values each change wrote; `next` reads the page after), history.undoEntry (one change on
+// its own), history.revert (an undone change applied again) and history.rollback (every later
+// change undone in one step that one Undo reverses).
 // Pinning, the retention settings and the history's size are asked for by name and offered
 // only while the window's catalogue has them (history.pin, history.settings.get/set,
 // history.stats).
 import { libraryAction, type HistorySettings, type HistoryStats } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 import { bridge } from "../../../apps/key-office/apps/key/src/renderer/library-api";
-import type { JournalEntry } from "./library-hygiene";
+import type { JournalEntry as Entry } from "./library-hygiene";
 
-export type { JournalEntry };
+/** One value a change wrote (key-store FieldChange): a source's field, or a column of another
+ *  table's row. Long values come shortened (`truncated`). */
+export interface FieldChange {
+  sourceId?: string;
+  table?: string;
+  field: string;
+  /** The field's name as the inspector shows it. */
+  label: string;
+  before: unknown;
+  after: unknown;
+  truncated?: boolean;
+}
+/** A history entry with the values it changed (history.list; other actions leave them out). */
+export interface JournalEntry extends Entry {
+  changes?: FieldChange[];
+  /** Changes past the ones listed. */
+  moreChanges?: number;
+}
 /** Rows a page shows before "Show older changes". */
 export const PAGE = 50;
-/** The most history.list returns. */
+/** The most history.list returns in one page (and items whose titles are asked for at once). */
 export const MOST = 200;
 export const CHECKPOINT = "checkpoint";
 
@@ -26,10 +45,24 @@ export function openHistory(workspaceId: string) {
   return shellUi.openContent({ section: "view", view: "history", key: workspaceId, workspaceId, title: "History" });
 }
 
-/** The latest changes, newest first: the workspace's, or one item's. */
-export async function loadHistory(workspaceId: string, options: { sourceId?: string; limit?: number } = {}): Promise<JournalEntry[]> {
-  const journal = await libraryAction("history.list", { workspaceId, limit: Math.min(options.limit ?? PAGE, MOST), sourceId: options.sourceId ?? null });
-  return journal?.entries ?? [];
+export interface HistoryPage {
+  entries: JournalEntry[];
+  /** Where the page after this one starts (history.list's `before`); null at the end. */
+  next: number | null;
+}
+
+/** Changes newest first, the workspace's or one item's: `limit` of them (read a page at most
+ *  `MOST` at a time), older than `before` when given. */
+export async function loadHistory(workspaceId: string, options: { sourceId?: string; limit?: number; before?: number | null } = {}): Promise<HistoryPage> {
+  const want = options.limit ?? PAGE;
+  const entries: JournalEntry[] = [];
+  let before = options.before ?? null;
+  for (;;) {
+    const journal = await libraryAction("history.list", { workspaceId, limit: Math.min(want - entries.length, MOST), sourceId: options.sourceId ?? null, ...(before != null ? { before } : {}) });
+    entries.push(...((journal?.entries ?? []) as JournalEntry[]));
+    before = journal?.next ?? null;
+    if (before == null || entries.length >= want) return { entries, next: before };
+  }
 }
 
 /** Undoes one change on its own; later changes keep theirs. */
@@ -47,27 +80,46 @@ export async function applyAgain(workspaceId: string, seq: number, force = false
 const live = (entry: JournalEntry) => !entry.undone && entry.kind !== CHECKPOINT;
 
 /** What rolling back to `target` undoes: every later change still in effect, newest first, and
- *  how many of them also changed items other than `sourceId`. */
+ *  how many of them also changed items other than `sourceId`. The loaded entries hold every
+ *  change newer than any of them (pages are read newest first). */
 export function rollBackPlan(entries: JournalEntry[], target: JournalEntry, sourceId?: string) {
   const later = entries.filter((e) => e.seq > target.seq && live(e)).sort((a, b) => b.seq - a.seq);
   const elsewhere = sourceId ? later.filter((e) => e.ids.some((id) => id !== sourceId)).length : 0;
   return { seqs: later.map((e) => e.seq), elsewhere };
 }
 
-/** Undoes `seqs` in order (newest first); stops at the first that fails, saying how far it got. */
-export async function rollBack(workspaceId: string, seqs: number[]): Promise<number> {
-  let done = 0;
-  for (const seq of seqs) {
-    try {
-      await undoOne(workspaceId, seq);
-    } catch (error) {
-      const why = error instanceof Error ? error.message : String(error);
-      throw new Error(done ? `Rolled back ${changes(done)}, then stopped: ${why}` : why);
-    }
-    done++;
-  }
-  return done;
+/** Rolls back to `seq` in one step (history.rollback): every later change still in effect, or
+ *  with `sourceId` the later changes to that item, undone together or not at all. Values changed
+ *  since come back as conflicts and nothing is written, unless `force`. */
+export async function rollBack(workspaceId: string, seq: number, options: { sourceId?: string; force?: boolean } = {}): Promise<{ undone: number; conflicts: number; outside: number }> {
+  const result = await libraryAction("history.rollback", { workspaceId, seq, sourceId: options.sourceId ?? null, force: options.force ?? false });
+  return { undone: result.entry ? result.undone.length : 0, conflicts: result.entry ? 0 : result.conflicts.length, outside: result.outside.length };
 }
+
+/** A value a change wrote, in words: empty, yes or no, a list joined, a person's name. With
+ *  `truncated` (one of the change's values was shortened) a long one ends in an ellipsis. */
+export function valueText(value: unknown, truncated = false): string {
+  const text = (v: unknown): string => {
+    if (v == null || v === "") return "";
+    if (typeof v === "boolean") return v ? "yes" : "no";
+    if (typeof v === "string") return v;
+    if (typeof v === "number") return String(v);
+    if (Array.isArray(v)) return v.map(text).filter(Boolean).join(", ");
+    if (typeof v === "object") {
+      const o = v as Record<string, unknown>;
+      const name = o.literal ?? o.name ?? [o.firstName ?? o.given, o.lastName ?? o.family].filter(Boolean).join(" ");
+      if (typeof name === "string" && name) return name;
+      return Object.entries(o)
+        .map(([k, x]) => `${k}: ${text(x) || "empty"}`)
+        .join(", ");
+    }
+    return String(v);
+  };
+  const said = text(value);
+  return said ? (truncated && JSON.stringify(value).length > 100 ? `${said}…` : said) : "empty";
+}
+/** A field's name with a capital first letter. */
+export const fieldText = (change: FieldChange) => (change.label ? change.label[0].toUpperCase() + change.label.slice(1) : change.field);
 
 export interface Optional {
   pin: boolean;
@@ -129,6 +181,8 @@ const KINDS: Record<string, string> = {
   merge: "Merge",
   link: "Links",
   checkpoint: "Checkpoint",
+  revert: "Revert",
+  rollback: "Roll back",
 };
 export function kindText(kind: string): string {
   return KINDS[kind] ?? (kind ? kind[0].toUpperCase() + kind.slice(1).replace(/[-_.]/g, " ") : "Change");

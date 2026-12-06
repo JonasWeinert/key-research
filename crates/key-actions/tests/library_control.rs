@@ -70,6 +70,24 @@ fn history_v2_actions_route_to_the_store() {
     assert!(key_actions::is_destructive("history.settings.set"));
 }
 #[test]
+fn history_list_pages_by_cursor_and_rollback_routes_to_the_store() {
+    assert_eq!(call("history.list", json!({"before":42,"limit":10})).args, json!({"limit":10,"before":42}));
+    assert_eq!(call("history.list", json!({"before":null})).args, json!({}));
+    let rollback = call("history.rollback", json!({"seq":4}));
+    assert_eq!((rollback.command, rollback.args.clone()), ("store_history_rollback", json!({"seq":4,"sourceId":null,"force":false})));
+    let scoped = call("history.rollback", json!({"seq":4,"sourceId":"s1","force":true}));
+    assert_eq!(scoped.args, json!({"seq":4,"sourceId":"s1","force":true}));
+    for args in [json!({}), json!({"seq":"4"}), json!({"seq":4,"fields":["title"]})] {
+        let mut params = args;
+        params["workspaceId"] = json!("one");
+        assert!(key_actions::prepare("history.rollback", params).is_err());
+    }
+    // Flagged as history.revert is: it writes, and is not on the destructive list.
+    let spec = key_actions::desktop_catalogue().actions.into_iter().find(|a| a.name == "history.rollback").unwrap();
+    assert!(spec.mutates);
+    assert!(!key_actions::is_destructive("history.rollback") && !key_actions::is_destructive("history.revert"));
+}
+#[test]
 fn controls_reject_invalid_input_before_dispatch() {
     for (name, args) in [
         ("history.undo", json!({"id":"s"})),

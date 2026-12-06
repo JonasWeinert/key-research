@@ -16,6 +16,19 @@ pub struct Journal {
     pub actor: Option<String>,
     #[serde(default)]
     pub source_id: Option<String>,
+    /// Only entries older than this seq (the previous page's `next`).
+    #[serde(default)]
+    pub before: Option<i64>,
+}
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Rollback {
+    pub workspace_id: WorkspaceId,
+    pub seq: i64,
+    #[serde(default)]
+    pub source_id: Option<String>,
+    #[serde(default)]
+    pub force: Option<bool>,
 }
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -76,6 +89,9 @@ pub fn undo_entry(p: UndoEntry) -> PreparedCall {
 pub fn revert(p: Revert) -> PreparedCall {
     PreparedCall::new(p.workspace_id, "store_history_revert", json!({"seq":p.seq,"fields":p.fields,"force":p.force.unwrap_or(false)}))
 }
+pub fn rollback(p: Rollback) -> PreparedCall {
+    PreparedCall::new(p.workspace_id, "store_history_rollback", json!({"seq":p.seq,"sourceId":p.source_id,"force":p.force.unwrap_or(false)}))
+}
 pub fn pin(p: Pin) -> PreparedCall {
     PreparedCall::new(p.workspace_id, "store_history_pin", json!({"seq":p.seq,"pinned":p.pinned}))
 }
@@ -124,6 +140,9 @@ pub fn journal(p: Journal) -> PreparedCall {
     }
     if let Some(source_id) = p.source_id {
         args["sourceId"] = json!(source_id);
+    }
+    if let Some(before) = p.before {
+        args["before"] = json!(before);
     }
     PreparedCall::new(p.workspace_id, "store_journal", args)
 }
@@ -176,9 +195,9 @@ pub(crate) fn definitions() -> Vec<Definition> {
             spec: spec(
                 "history.list",
                 "Library edit history",
-                "Read the existing workspace journal; limit defaults to 20 (at most 200; with actor, 1000: an agent thread's entries are kept 30 days or the latest 1000). With actor (\"agent:<threadId>\"), only the entries that agent thread made; with sourceId, only the entries that changed that source. Each entry says its actor (null: the person), its stable id, clock (hlc), device and whether it is pinned.",
+                "Read the existing workspace journal, newest first; limit defaults to 20 (at most 200 a page; with actor, 1000: an agent thread's entries are kept 30 days or the latest 1000). With actor (\"agent:<threadId>\"), only the entries that agent thread made; with sourceId, only the entries that changed that source; with before, only entries older than that seq. next is the before of the following page (null at the end). Each entry says its actor (null: the person), its stable id, clock (hlc), device, whether it is pinned, and changes: the values it changed ({sourceId or table, field, label, before, after, truncated when shortened}; at most 30, moreChanges counts the rest).",
                 false,
-                json!({"limit":{"type":["integer","null"],"minimum":0},"actor":{"type":["string","null"]},"sourceId":{"type":["string","null"]}}),
+                json!({"limit":{"type":["integer","null"],"minimum":0},"actor":{"type":["string","null"]},"sourceId":{"type":["string","null"]},"before":{"type":["integer","null"]}}),
                 &[],
                 json!({"type":"object"}),
             ),
@@ -210,6 +229,19 @@ pub(crate) fn definitions() -> Vec<Definition> {
             ),
             command: "store_history_revert",
             prepare: |p| typed(p, revert),
+        },
+        Definition {
+            spec: spec(
+                "history.rollback",
+                "Roll back library edits",
+                "Roll back to one journal entry (by seq): every later entry still in effect is undone as a whole, newest first, in one step that one Undo reverses; with sourceId, only the later entries that changed that source (with all their changes). Values changed since those entries come back as conflicts and nothing is written, unless force is true. undone lists the entries rolled back; outside, those whose changes outside the library stay.",
+                true,
+                json!({"seq":{"type":"integer"},"sourceId":{"type":["string","null"]},"force":{"type":["boolean","null"]}}),
+                &["seq"],
+                json!({"type":"object","properties":{"entry":{"type":["object","null"]},"conflicts":{"type":"array"},"undone":{"type":"array"},"outside":{"type":"array"},"state":{"type":"object"}},"required":["entry","conflicts","undone","outside","state"]}),
+            ),
+            command: "store_history_rollback",
+            prepare: |p| typed(p, rollback),
         },
         Definition {
             spec: spec(

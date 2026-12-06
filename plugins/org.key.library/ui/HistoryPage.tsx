@@ -1,7 +1,8 @@
 // The workspace's History view (palette "Show History", Library › Show History): every change in
 // the workspace, newest first, filtered by item, kind, who made it and when, a page at a time,
-// with the history's actions (HistoryList). history.list returns the latest 200 at most.
-import { useCallback, useEffect, useMemo, useState } from "react";
+// with the history's actions (HistoryList). Older pages are read on "Show Older Changes" from
+// history.list's cursor, back to the oldest change kept.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 import { bridge } from "../../../apps/key-office/apps/key/src/renderer/library-api";
@@ -11,9 +12,12 @@ import { HistoryList } from "./HistoryList";
 import { DATE_RANGES, MOST, NO_FILTER, PAGE, changes, filterHistory, kindText, loadHistory, optionalActions, type DateRange, type HistoryFilter, type JournalEntry } from "./history-model";
 
 export default function HistoryPage({ workspaceId, active = true }: { workspaceId: string; active?: boolean }) {
-  const [limit, setLimit] = useState(PAGE);
   const [shown, setShown] = useState(PAGE);
   const [entries, setEntries] = useState<JournalEntry[]>();
+  // Where the next older page starts (null: none); how many changes are read, kept on a reload.
+  const [next, setNext] = useState<number | null>(null);
+  const [reading, setReading] = useState(false);
+  const loaded = useRef(PAGE);
   const [titles, setTitles] = useState<Map<string, string>>(new Map());
   const [threads, setThreads] = useState<Map<string, string>>();
   const [canPin, setCanPin] = useState(false);
@@ -23,42 +27,62 @@ export default function HistoryPage({ workspaceId, active = true }: { workspaceI
   const reload = useCallback(() => setTick((t) => t + 1), []);
   useEffect(() => (active ? bridge().on?.("library-changed", reload) : undefined), [active, reload]);
   useEffect(() => void optionalActions(workspaceId).then((o) => setCanPin(o.pin)), [workspaceId]);
+  const titled = useRef(new Set<string>());
+  /** Names the items of `found` not named yet, and the agent threads among them. */
+  const name = async (found: JournalEntry[], current: () => boolean) => {
+    if (found.some((e) => e.actor)) void threadTitles().then((t) => current() && setThreads(t));
+    const ids = [...new Set(found.flatMap((e) => e.ids))].filter((id) => !titled.current.has(id)).slice(0, MOST);
+    if (!ids.length) return;
+    ids.forEach((id) => titled.current.add(id));
+    const page = await libraryAction("library.source.list", { workspaceId, ids, limit: ids.length }).catch(() => null);
+    if (current() && page?.items.length) setTitles((old) => new Map([...old, ...page.items.map((s) => [s.id, s.title || "Untitled"] as const)]));
+  };
   useEffect(() => {
     if (!active) return;
     let current = true;
-    loadHistory(workspaceId, { limit })
+    loadHistory(workspaceId, { limit: loaded.current })
       .then(async (found) => {
         if (!current) return;
-        setEntries(found);
+        setEntries(found.entries);
+        setNext(found.next);
         setError(undefined);
-        if (found.some((e) => e.actor)) void threadTitles().then((t) => current && setThreads(t));
-        const ids = [...new Set(found.flatMap((e) => e.ids))].filter((id) => !titles.has(id)).slice(0, MOST);
-        if (!ids.length) return;
-        const page = await libraryAction("library.source.list", { workspaceId, ids, limit: ids.length }).catch(() => null);
-        if (current && page?.items.length) setTitles((old) => new Map([...old, ...page.items.map((s) => [s.id, s.title || "Untitled"] as const)]));
+        await name(found.entries, () => current);
       })
       .catch((e) => current && setError(e instanceof Error ? e.message : String(e)));
     return () => {
       current = false;
     };
-    // `titles` only skips ids already named; a change to it needs no new read.
+    // `name` reads only refs and setters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspaceId, limit, active, tick]);
+  }, [workspaceId, active, tick]);
 
   const kinds = useMemo(() => [...new Set((entries ?? []).map((e) => e.kind))].sort((a, b) => kindText(a).localeCompare(kindText(b))), [entries]);
   const matching = useMemo(() => filterHistory(entries ?? [], filter, titles), [entries, filter, titles]);
   const filtered = filter !== NO_FILTER;
   const page = matching.slice(0, shown);
-  // More rows may be read (up to the most history.list returns) or are only hidden.
-  const moreToRead = !!entries && entries.length === limit && limit < MOST;
-  const more = page.length < matching.length || moreToRead;
+  // More rows may be read (an older page) or are only hidden.
+  const more = page.length < matching.length || next != null;
   const set = (patch: Partial<HistoryFilter>) => {
     setFilter((old) => ({ ...old, ...patch }));
     setShown(PAGE);
   };
   const showMore = () => {
     setShown((n) => n + PAGE);
-    if (moreToRead && shown + PAGE > matching.length) setLimit((n) => Math.min(MOST, n + PAGE));
+    if (next == null || reading || shown + PAGE <= matching.length) return;
+    setReading(true);
+    loadHistory(workspaceId, { limit: PAGE, before: next })
+      .then(async (found) => {
+        setEntries((old) => {
+          const have = new Set((old ?? []).map((e) => e.seq));
+          const all = [...(old ?? []), ...found.entries.filter((e) => !have.has(e.seq))];
+          loaded.current = Math.max(PAGE, all.length);
+          return all;
+        });
+        setNext(found.next);
+        await name(found.entries, () => true);
+      })
+      .catch((e) => setError(e instanceof Error ? e.message : String(e)))
+      .finally(() => setReading(false));
   };
 
   return (
@@ -124,11 +148,10 @@ export default function HistoryPage({ workspaceId, active = true }: { workspaceI
               empty={filtered ? "No changes match." : "No changes yet."}
             />
             {more && (
-              <button type="button" className="kx-page-action kx-history-more-button" onClick={showMore}>
+              <button type="button" className="kx-page-action kx-history-more-button" disabled={reading} onClick={showMore}>
                 Show Older Changes
               </button>
             )}
-            {entries.length >= MOST && page.length >= matching.length && <p className="kx-history-note">The latest {MOST} changes are listed here.</p>}
           </>
         )}
       </div>
