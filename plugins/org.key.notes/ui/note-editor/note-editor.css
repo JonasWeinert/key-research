@@ -1609,3 +1609,15 @@
 .ne-prose .ne-cite-mark.is-current {
   box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--kx-accent) 80%, transparent), 0 0 0 4px color-mix(in srgb, var(--kx-accent) 16%, transparent);
 }
+
+/* R21: the note editor as a comment box: tight padding, no gutter room. */
+.ne-root--comment .ne-prose {
+  padding: 6px 8px;
+  min-height: 2.6em;
+}
+.ne-root--comment .ne-prose > :first-child {
+  margin-top: 0;
+}
+.ne-root--comment .ne-prose > :last-child {
+  margin-bottom: 0;
+}

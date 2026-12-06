@@ -10,7 +10,7 @@ import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-
 import { notesChanged } from "../../../apps/key-office/apps/key/src/renderer/note-events";
 import type { ContentSpec } from "../../../apps/key-office/apps/key/src/renderer/WorkspaceContent";
 import { provideSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
-import NoteEditor, { itemHref, loadNoteEditor, markdownToPlainText, preloadNoteEditorWhenIdle } from "./note-editor";
+import NoteEditor, { CommentEditor, itemHref, loadNoteEditor, markdownToPlainText, preloadNoteEditorWhenIdle } from "./note-editor";
 import type { NotesEditing } from "./api";
 import { noteSources } from "../../../apps/key-office/apps/key/src/renderer/note-sources";
 import { editorTargets, onEditorTargets } from "./note-editor/targets";
@@ -39,7 +39,7 @@ contributeMenu<PaletteContext>("org.key.notes", { menu: "palette", action: "new-
 // other plugins' views (a source's notes, a database row's body, a Markdown file, previews and
 // embeds, a canvas's note cards, review v2's Insert sheet), through a seam rather than an import.
 export type { NotesEditing };
-provideSeam<NotesEditing>("org.key.notes", "org.key.notes.editing", { NoteEditor, loadNoteEditor, itemHref, markdownToPlainText, noteSources, editorTargets, onEditorTargets, openNoteAt });
+provideSeam<NotesEditing>("org.key.notes", "org.key.notes.editing", { NoteEditor, CommentEditor, loadNoteEditor, itemHref, markdownToPlainText, noteSources, editorTargets, onEditorTargets, openNoteAt });
 // The notes being edited as places for outputs (`documents.insertTargets`).
 provideInsertTargets("org.key.notes", "notes", noteInsertTargets, 10);
 

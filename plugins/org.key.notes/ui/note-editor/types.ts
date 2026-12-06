@@ -181,6 +181,13 @@ export interface NoteEditorProps {
   readOnly?: boolean;
   /** Narrow inspector panel: smaller type, gutter tucked closer. */
   compact?: boolean;
+  /** `comment` (R21, `CommentEditor`): a compact toolbar, no block gutter, a shorter slash menu,
+   *  ⌘↩ calls `onSubmit` and Escape `onCancel`. The text is note Markdown either way. */
+  variant?: "note" | "comment";
+  /** A comment's ⌘↩, with its Markdown. */
+  onSubmit?: (markdown: string) => void;
+  /** A comment's Escape. */
+  onCancel?: () => void;
   className?: string;
   /** Receives the editor's handle once it is mounted. */
   apiRef?: Ref<NoteEditorHandle>;

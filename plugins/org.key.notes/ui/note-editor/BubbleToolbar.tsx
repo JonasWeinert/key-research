@@ -54,7 +54,8 @@ function ToolButton(props: { label: string; active?: boolean; onClick: () => voi
   );
 }
 
-export function BubbleToolbar({ editor }: { editor: Editor }) {
+/** `compact` (a comment): the marks and link only, without "Turn into". */
+export function BubbleToolbar({ editor, compact = false }: { editor: Editor; compact?: boolean }) {
   const [linkOpen, setLinkOpen] = useState(false);
   const [blockOpen, setBlockOpen] = useState(false);
   const [href, setHref] = useState("");
@@ -161,7 +162,7 @@ export function BubbleToolbar({ editor }: { editor: Editor }) {
         </div>
       ) : (
         <div className="ne-bubble-row">
-          <div className="ne-bubble-block" ref={blockRef}>
+          {!compact && <div className="ne-bubble-block" ref={blockRef}>
             <button
               type="button"
               className="ne-tool ne-tool-text"
@@ -196,8 +197,8 @@ export function BubbleToolbar({ editor }: { editor: Editor }) {
                 ))}
               </div>
             )}
-          </div>
-          <span className="ne-bubble-sep" />
+          </div>}
+          {!compact && <span className="ne-bubble-sep" />}
           <ToolButton label="Bold (⌘B)" active={state.bold} onClick={() => editor.chain().focus().toggleBold().run()}>
             <Icon name="bold" size={14} />
           </ToolButton>
