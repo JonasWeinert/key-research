@@ -1956,7 +1956,11 @@
       "createdAt": 0,
       "ids": [],
       "undone": false,
-      "actor": null
+      "actor": null,
+      "id": "fixture-entry",
+      "hlc": "fixture-hlc",
+      "device": "fixture-device",
+      "pinned": false
     }
   },
   "paging": {
