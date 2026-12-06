@@ -14,6 +14,10 @@ export function viewMenu(host: MenubarHost): MenuItem {
       { label: "Move Tab to Group", submenu: SIDES.map(([label, side]) => ({ label, accelerator: `CmdOrCtrl+Alt+Shift+${label}`, click: () => view.moveToGroup(side) })) },
       { label: "Equalize Group Widths", click: () => view.equalizeGroups() },
       { type: "separator" },
+      // S12: what the sidebar and the bottom bar show (the renderer's sheet).
+      { id: "command:layout.customise-sidebar", label: "Customise Sidebar…", click: () => host.command("layout.customise-sidebar") },
+      { id: "command:layout.customise-bottom-bar", label: "Customise Bottom Bar…", click: () => host.command("layout.customise-bottom-bar") },
+      { type: "separator" },
       { label: "Back", accelerator: "CmdOrCtrl+[", click: () => view.history(-1) },
       { label: "Forward", accelerator: "CmdOrCtrl+]", click: () => view.history(1) },
       { type: "separator" },

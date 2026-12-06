@@ -11,6 +11,10 @@ import type { PaletteSearch, PaletteSearchArgs } from "../../../../../../plugins
 import { SEARCH_OFF, useSearchPalette } from "./contributions/search";
 import { provideSeam, SHELL_PALETTE, type ShellPalette } from "./contributions/seams";
 import { commandScore } from "./fuzzy";
+import { ContextMenu } from "./context-menu";
+import { Button } from "@key/design-system";
+import { commandPin, type BarName } from "../shared/bars";
+import { isPinned, setPinned } from "./contributions/quick-actions";
 // Its command rows are found rows (.kx-found-*), drawn whether Search is on or off.
 import "./search-sections.css";
 import "./palette.css";
@@ -77,6 +81,17 @@ function PaletteBody({ invoke, workspaceId, label, placeholder, options, command
   useEffect(() => {
     list.current?.querySelector(`[data-palette-index="${active}"], .kx-found-row[data-index="${active - shownCommands.length}"]`)?.scrollIntoView({ block: "nearest" });
   }, [active, shownCommands.length]);
+  // S12: a command row's menu pins it to the sidebar or the bottom bar (right-click, or
+  // Shift-F10 and the menu key on the selected row).
+  const [pinMenu, setPinMenu] = useState<{ x: number; y: number; command: Command }>();
+  const openPinMenu = (index: number) => {
+    const command = shownCommands[index];
+    const row = list.current?.querySelector<HTMLElement>(`[data-palette-index="${index}"]`);
+    if (!command || !row) return false;
+    const r = row.getBoundingClientRect();
+    setPinMenu({ x: r.left + 24, y: r.bottom, command });
+    return true;
+  };
   const pick = (index: number, how: { alt: boolean; meta: boolean; shift: boolean }) => {
     if (index < shownCommands.length) {
       onClose();
@@ -98,7 +113,8 @@ function PaletteBody({ invoke, workspaceId, label, placeholder, options, command
             aria-label={placeholder}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Escape") return onClose();
+              if (e.key === "Escape") return pinMenu ? setPinMenu(undefined) : onClose();
+              if ((e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) && openPinMenu(active)) return e.preventDefault();
               if (e.key === "Enter" && e.metaKey && expand) {
                 e.preventDefault();
                 return expand();
@@ -141,6 +157,11 @@ function PaletteBody({ invoke, workspaceId, label, placeholder, options, command
                   aria-selected={i === active}
                   onMouseMove={() => i !== active && setActive(i)}
                   onClick={() => pick(i, { alt: false, meta: false, shift: false })}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    setActive(i);
+                    setPinMenu({ x: e.clientX, y: e.clientY, command });
+                  }}
                 >
                   <Icon name={command.icon} size={15} className="kx-found-icon" />
                   <span className="kx-found-text">
@@ -160,6 +181,30 @@ function PaletteBody({ invoke, workspaceId, label, placeholder, options, command
             empty: shownCommands.length ? null : !searching ? (q ? `No command matches “${q}”` : SEARCH_OFF) : q ? `Nothing matches “${q}”` : "Type to search notes, sources, highlights, canvases and pages",
           })}
         </div>
+        {pinMenu && (
+          <ContextMenu x={pinMenu.x} y={pinMenu.y} label={`${pinMenu.command.label} menu`} onClose={() => setPinMenu(undefined)}>
+            {(close) =>
+              (["sidebar", "bottomBar"] as BarName[]).map((bar) => {
+                const target = commandPin(pinMenu.command.id);
+                const pinned = isPinned(bar, target, workspaceId);
+                const where = bar === "sidebar" ? "Sidebar" : "Bottom Bar";
+                return (
+                  <Button
+                    key={bar}
+                    role="menuitem"
+                    onClick={() => {
+                      close();
+                      void setPinned(bar, target, !pinned, workspaceId).catch(() => {});
+                    }}
+                  >
+                    <Icon name="pin" size={13} />
+                    {pinned ? `Unpin from ${where}` : `Pin to ${where}`}
+                  </Button>
+                );
+              })
+            }
+          </ContextMenu>
+        )}
         <footer className="kx-palette-foot">
           {footer ??
             // Hints with a separator between them (never after the last), spaced evenly.

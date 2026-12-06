@@ -426,6 +426,26 @@ impl Manifest {
             }
             c.when(format!("{path}.when"), &item.when);
         }
+        let mut quick_ids = BTreeSet::new();
+        for (i, q) in cx.quick_actions.iter().enumerate() {
+            let path = format!("contributes.quickActions[{i}]");
+            if !crate::layout::valid_id(&q.id) || !quick_ids.insert(q.id.as_str()) {
+                c.fail(&path, "a quick action id is 1 to 32 characters of a-z, 0-9 and -, unique in the plugin");
+            }
+            if q.title.trim().is_empty() || q.title.chars().count() > 40 {
+                c.fail(&path, "a quick action's title is 1 to 40 characters");
+            }
+            if q.icon.trim().is_empty() {
+                c.fail(&path, "a quick action has an icon");
+            }
+            if q.params.as_ref().is_some_and(|p| !p.is_object()) {
+                c.fail(format!("{path}.params"), "a quick action's params are an object");
+            }
+            // A first-party plugin's quick actions may also run the shell commands it owns.
+            if !c.own_command(&q.command) {
+                c.callable(format!("{path}.command"), &q.command);
+            }
+        }
         let mut help_ids = BTreeSet::new();
         for (i, topic) in cx.help.iter().enumerate() {
             let path = format!("contributes.help[{i}]");

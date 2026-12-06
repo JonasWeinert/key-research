@@ -130,6 +130,13 @@ export class UiActions {
         if (!this.hosts.windows().some(live => live.snapshot().windowId === state.windowId)) return unavailable(name, "The specified window closed while reading context");
         return { windows: this.hosts.windows().map(window => window.snapshot()), renderer };
       }
+      // S12: the bars' layout and pins are the window's renderer's (it holds the command registry).
+      case "ui.layout.get":
+      case "ui.layout.set":
+      case "ui.quickActions.list":
+      case "ui.pin.add":
+      case "ui.pin.remove":
+        return this.hosts.renderer(name, p);
       case "ui.tab.open": {
         const { workspaceId, target, groupId, placement } = p as UiActionParams["ui.tab.open"];
         if (groupId !== undefined && placement) return invalid(name, "groupId and placement exclude each other");

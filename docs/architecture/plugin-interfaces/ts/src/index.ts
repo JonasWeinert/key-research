@@ -210,6 +210,7 @@ export interface Contributions {
   statusItems?: StatusItem[];
   /** Icons in the activity bar; the person reorders and hides them. */
   activityItems?: ActivityItem[];
+  quickActions?: QuickAction[];
   contextKeys?: ContextKey[];
   browser?: BrowserContributions | null;
   hosts?: HostContribution[];
@@ -526,6 +527,19 @@ export interface ActivityItem {
   badge?: string | null;
   order?: number | null;
   when?: When | null;
+}
+
+/** S12: a command the person can pin to the sidebar or the bottom bar; its id there is
+ *  `<pluginId>/<id>`, and it runs through the command registry. */
+export interface QuickAction {
+  /** `[a-z0-9-]`, 1 to 32 characters, unique in the plugin. */
+  id: string;
+  /** 1 to 40 characters. */
+  title: string;
+  icon: string;
+  /** One of the plugin's actions, or a shell command a first-party plugin owns. */
+  command: string;
+  params?: Record<string, unknown> | null;
 }
 
 /** A help topic: listed by title in the Help menu and the palette; its sheet shows the

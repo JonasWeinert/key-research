@@ -7146,6 +7146,20 @@
         "group": "review",
         "order": 2
       }
+    ],
+    "quickActions": [
+      {
+        "id": "reviews",
+        "title": "Reviews",
+        "icon": "review",
+        "command": "reviews"
+      },
+      {
+        "id": "new-review",
+        "title": "New review",
+        "icon": "review",
+        "command": "review-new"
+      }
     ]
   },
   "owns": {
@@ -7155,7 +7169,8 @@
     "commands": [
       "review-new",
       "review-open",
-      "review.*"
+      "review.*",
+      "reviews"
     ],
     "crates": [
       "key-review"

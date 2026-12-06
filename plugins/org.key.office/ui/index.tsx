@@ -7,6 +7,7 @@ import type { ContentSpec } from "../../../apps/key-office/apps/key/src/renderer
 import { provideSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import { contributeMenu, type PaletteContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/menus";
 import { bridge } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 import { documentEditors, onDocumentEditors } from "./editors";
 import { provideInsertTargets } from "../../../apps/key-office/apps/key/src/renderer/contributions/insert-targets";
 import { addinInsertTargets, docxInsertTargets } from "./insert-targets";
@@ -57,6 +58,17 @@ if (typeof window !== "undefined") {
   void keyCitePlaces.refresh();
   window.addEventListener("focus", () => void keyCitePlaces.refresh());
 }
+
+// S12: a new document or presentation from the palette, which the sidebar and the bottom bar
+// can pin (the manifest's quickActions).
+contributeMenu<PaletteContext>("org.key.office", { menu: "palette", action: "new-document", title: "New Word document", icon: "fileDoc", order: 2, when: "workspace.open" }, {
+  keywords: "docx word document write create",
+  run: ({ workspaceId }) => workspaceId && shellUi.openDocument({ workspaceId }),
+});
+contributeMenu<PaletteContext>("org.key.office", { menu: "palette", action: "new-presentation", title: "New presentation", icon: "fileSlides", order: 3, when: "workspace.open" }, {
+  keywords: "pptx powerpoint slides deck create",
+  run: ({ workspaceId }) => workspaceId && shellUi.openDocument({ workspaceId, format: "pptx" }),
+});
 
 // Key Cite, the add-in Key installs into Word and LibreOffice (main/addins.ts): the palette's
 // entries open Key's sheets, which explain it and install it (office.addin.setup), then list

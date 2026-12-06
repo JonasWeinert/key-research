@@ -13,7 +13,7 @@ const BEFORE: Record<string, string[]> = {
   Key: ["about", "Key Settings…", "Workspace Settings…", "services", "hide", "hideOthers", "unhide", "quit"],
   File: ["New Tab", "New Window", "Switch Workspace…", "Switch to Workspace", "Open Workspace in New Window", "Workspace Settings…", "New Workspace…", "Open Workspace", "All Workspaces…", "Open…", "Save", "Save As…", "Share…", "Save Page to Library", "Move Tab to New Window", "Close Tab", "Close Other Tabs", "Close Group", "Close Window"],
   Edit: ["Undo", "Redo", "cut", "copy", "paste", "pasteAndMatchStyle", "delete", "selectAll", "Speech", "startSpeaking", "stopSpeaking"],
-  View: ["Split Right", "Focus Group", "Move Tab to Group", "Left", "Right", "Equalize Group Widths", "Back", "Forward", "Show Previous Tab", "Show Next Tab", "Show All Tabs", "Pin Tab", "Go to Tab", ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `Tab ${n}`), "Last Tab", "Reload", "toggleDevTools", "resetZoom", "zoomIn", "zoomOut", "togglefullscreen"],
+  View: ["Split Right", "Focus Group", "Move Tab to Group", "Left", "Right", "Equalize Group Widths", "Customise Sidebar…", "Customise Bottom Bar…", "Back", "Forward", "Show Previous Tab", "Show Next Tab", "Show All Tabs", "Pin Tab", "Go to Tab", ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `Tab ${n}`), "Last Tab", "Reload", "toggleDevTools", "resetZoom", "zoomIn", "zoomOut", "togglefullscreen"],
   Go: ["Open Quickly…", "Commands…", "Search Everything…", "Look Up Selection", "Copy Link", "Copy Reference", "Copy In-Text Citation", "Edit Citation", "Open Cited Work", "Send To…", "Show Inspector", "All Highlights", "Reopen Closed Tab", "Keyboard Shortcuts"],
   Window: ["windowMenu"],
 };

@@ -120,6 +120,26 @@ fn help_topics_and_keybindings_are_checked() {
 }
 
 #[test]
+fn quick_actions_are_checked_like_menus() {
+    let mut value = example("replications");
+    value["contributes"]["quickActions"] = json!([{ "id": "check", "title": "Check replications", "icon": "review", "command": "org.example.replications.check" }]);
+    assert_eq!(issues(value.clone()), Vec::<String>::new());
+    value["contributes"]["quickActions"] = json!([
+        { "id": "Bad id", "title": "", "icon": "", "command": "new-note", "params": [1] },
+        { "id": "dup", "title": "A", "icon": "x", "command": "org.example.replications.check" },
+        { "id": "dup", "title": "B", "icon": "x", "command": "org.example.replications.check" }
+    ]);
+    let found = issues(value);
+    for expected in ["quick action id", "title is 1 to 40", "has an icon", "params are an object", "neither declared nor granted"] {
+        assert!(found.iter().any(|i| i.contains(expected)), "{expected} in {found:#?}");
+    }
+    // First party: a shell command the plugin owns (the notes' New note).
+    let notes: Value = serde_json::from_str(include_str!("../../../plugins/org.key.notes/manifest.json")).unwrap();
+    assert_eq!(notes["contributes"]["quickActions"][0]["command"], "new-note");
+    assert_eq!(issues(notes), Vec::<String>::new());
+}
+
+#[test]
 fn jobs_run_actions_the_plugin_contributes_or_first_party_owns() {
     // A job that ignores the person and the Mac is Key's own; a period's grace anyone may ask for.
     let mut value = example("replications");

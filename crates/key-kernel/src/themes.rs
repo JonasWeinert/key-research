@@ -3,7 +3,7 @@
 //! resolved inside the plugin's package. A theme whose files are missing, outside the package
 //! or not fonts is refused with the reason, and Key's own theme stays.
 use crate::Kernel;
-use key_plugin_api::layout::{self as layouts, ActivityChoice, LayoutPatch, LayoutPreset, ShellLayout};
+use key_plugin_api::layout::{self as layouts, ActivityChoice, BarChoice, Bars, LayoutPatch, LayoutPreset, ShellLayout};
 use key_plugin_api::theme::{self as api, CompiledTheme, compile};
 use key_plugin_api::{Appearance, FontRole, ModeFlags, ThemeMode};
 use std::collections::BTreeMap;
@@ -58,6 +58,14 @@ pub struct LayoutChoice {
     pub overrides: LayoutPatch,
     #[serde(default, skip_serializing_if = "is_plain_activity")]
     pub activity: ActivityChoice,
+    /// S12: the sidebar's and the bottom bar's order, hidden entries and pins.
+    #[serde(default, skip_serializing_if = "BarChoice::is_empty")]
+    pub sidebar: BarChoice,
+    #[serde(default, skip_serializing_if = "BarChoice::is_empty")]
+    pub bottom_bar: BarChoice,
+    /// A workspace's own bars, over the app-wide ones, by workspace id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub workspaces: BTreeMap<String, Bars>,
 }
 
 fn is_plain_activity(a: &ActivityChoice) -> bool {
@@ -83,6 +91,16 @@ pub struct ChooseLayout {
     pub reset: bool,
     #[serde(default)]
     pub activity: Option<ActivityChoice>,
+    /// S12: the sidebar and the bottom bar, app-wide or, with `workspace`, that workspace's own.
+    #[serde(default)]
+    pub sidebar: Option<BarChoice>,
+    #[serde(default)]
+    pub bottom_bar: Option<BarChoice>,
+    #[serde(default)]
+    pub workspace: Option<String>,
+    /// Drops `workspace`'s own bars, so it follows the app-wide ones again.
+    #[serde(default)]
+    pub forget_workspace: bool,
 }
 
 /// What `themes.choose` takes; a field left out keeps its value. Choosing another theme
@@ -331,6 +349,7 @@ impl Kernel {
         json!({
             "preset": preset.id, "name": preset.name, "automatic": chosen.is_none(), "suggested": suggested,
             "modified": !choice.overrides.is_empty(), "overrides": choice.overrides, "layout": layout, "activity": choice.activity,
+            "sidebar": choice.sidebar, "bottomBar": choice.bottom_bar, "workspaces": choice.workspaces,
             "problem": choice.preset.as_ref().filter(|_| chosen.is_none()).map(|p| format!("The layout {p} is not available; its plugin is off or removed")),
         })
     }
@@ -358,6 +377,40 @@ impl Kernel {
         }
         if let Some(activity) = part.activity {
             current.activity = activity.checked()?;
+        }
+        let sidebar = part.sidebar.map(BarChoice::checked).transpose()?;
+        let bottom_bar = part.bottom_bar.map(BarChoice::checked).transpose()?;
+        match part.workspace {
+            Some(id) => {
+                if id.is_empty() || id.len() > 128 {
+                    return Err("Name the workspace whose bars these are".into());
+                }
+                if part.forget_workspace {
+                    current.workspaces.remove(&id);
+                } else if sidebar.is_some() || bottom_bar.is_some() {
+                    if current.workspaces.len() >= 256 && !current.workspaces.contains_key(&id) {
+                        return Err("Key keeps the bars of at most 256 workspaces".into());
+                    }
+                    let own = current.workspaces.entry(id).or_default();
+                    if sidebar.is_some() {
+                        own.sidebar = sidebar;
+                    }
+                    if bottom_bar.is_some() {
+                        own.bottom_bar = bottom_bar;
+                    }
+                }
+            }
+            None => {
+                if part.forget_workspace {
+                    return Err("forgetWorkspace names a workspace".into());
+                }
+                if let Some(sidebar) = sidebar {
+                    current.sidebar = sidebar;
+                }
+                if let Some(bottom_bar) = bottom_bar {
+                    current.bottom_bar = bottom_bar;
+                }
+            }
         }
         Ok(current)
     }

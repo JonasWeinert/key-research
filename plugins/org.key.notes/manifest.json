@@ -348,6 +348,14 @@
         "group": "new",
         "order": 1
       }
+    ],
+    "quickActions": [
+      {
+        "id": "new-note",
+        "title": "New note",
+        "icon": "note",
+        "command": "new-note"
+      }
     ]
   },
   "scheduling": {

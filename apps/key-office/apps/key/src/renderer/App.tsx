@@ -26,7 +26,7 @@ import { ContributedHosts, DockedPanel, WebChrome, windowDropFor, type AppHostCo
 import CommandCenter from "./CommandCenter";
 import type { DraggedItem } from "./item-link";
 import WorkspaceContent, { type ContentSpec } from "./WorkspaceContent";
-import { useRendererActions } from "./actions-react";
+import { rendererActions, useRendererActions } from "./actions-react";
 import { SHOW_DOCUMENT_INFO } from "./contributions/inspector";
 import type { ReaderPanelTab } from "../../../../../../plugins/org.key.pdf/ui/api";
 import type { WebBarState } from "../../../../../../plugins/org.key.web/ui/BrowserBar";
@@ -35,6 +35,9 @@ import { GROUP_GAP, MAX_GROUPS, dragGroupSash, groupBody, layoutGroups, layoutPa
 import { StatusBar } from "./status-bar";
 import { ACTIVITY_BAR_WIDTH, SIDE_TABS_NARROW, SIDE_TABS_WIDTH, TRAFFIC_LIGHTS_END, columns, groupChrome, type LayoutPatch } from "../shared/shell-layout";
 import { chooseLayout, useShellLayout } from "./theme/layout-store";
+import { barRows, CustomiseBars } from "./theme/CustomiseBars";
+import { customiseBar, installBarActions } from "./contributions/quick-actions";
+import type { BarName } from "../shared/bars";
 import { ActivityBar } from "./shell/ActivityBar";
 import { GroupHeader, VerticalTabs } from "./shell/VerticalTabs";
 import type { ActivityContext } from "./contributions/activity";
@@ -356,6 +359,28 @@ export default function App() {
       offWorkspace?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // A sidebar section brought into view from elsewhere (the palette's Show reviews).
+  const revealRef = useRef<(id: string) => void>(() => {});
+  useEffect(() => {
+    const reveal = (e: Event) => typeof (e as CustomEvent).detail === "string" && revealRef.current((e as CustomEvent).detail);
+    window.addEventListener("key:reveal-sidebar", reveal);
+    return () => window.removeEventListener("key:reveal-sidebar", reveal);
+  }, []);
+  // S12: Customise Sidebar… and Customise Bottom Bar… (the bars' menus, the View menu, the
+  // palette, Settings › Appearance › Layout).
+  const [customising, setCustomising] = useState<BarName>();
+  // The bars' actions (ui.layout.*, ui.quickActions.list, ui.pin.*) for this window's workspace.
+  const workspaceRef = useRef(workspaceId);
+  workspaceRef.current = workspaceId;
+  useEffect(() => installBarActions(rendererActions(), { workspaceId: () => workspaceRef.current, rows: barRows }), []);
+  useEffect(() => {
+    const open = (e: Event) => {
+      const bar = (e as CustomEvent).detail;
+      if (bar === "sidebar" || bar === "bottomBar") setCustomising(bar);
+    };
+    window.addEventListener("key:customise-bar", open);
+    return () => window.removeEventListener("key:customise-bar", open);
   }, []);
   // A section of either window, opened from elsewhere (the status bar, a sheet's link, the
   // other window's search): a section id (old ids too) or { window, section, workspaceId }.
@@ -705,6 +730,7 @@ export default function App() {
     return left;
   };
   const lightsClear = (column: string, x?: number) => ({ "--kx-lights-clear": `${Math.max(0, TRAFFIC_LIGHTS_END - (x ?? leftOf(column)))}px` });
+  revealRef.current = (id) => activityCx.revealSidebar(id);
   const activityCx: ActivityContext = {
     invoke,
     workspaceId,
@@ -1133,6 +1159,8 @@ export default function App() {
           { id: "layout.inspector-side", label: L.inspector === "right" ? "Move inspector to the left" : "Move inspector to the right", icon: "panelRight", keywords: "toggle inspector side layout", run: () => setLayout({ inspector: L.inspector === "right" ? "left" : "right" }) },
           { id: "layout.panels", label: L.panels === "bottom" ? "Dock panels at the side" : "Dock panels at the bottom", icon: "panelRight", keywords: "agent panel dock bottom side layout", run: () => setLayout({ panels: L.panels === "bottom" ? "right" : "bottom" }) },
           { id: "layout.status-bar", label: L.statusBar ? "Hide the status bar" : "Show the status bar", icon: "layout", keywords: "toggle status bar layout", run: () => setLayout({ statusBar: !L.statusBar }) },
+          { id: "layout.customise-sidebar", label: "Customise Sidebar…", icon: "layout", keywords: "sidebar sections order hide show pin quick actions", run: () => customiseBar("sidebar") },
+          { id: "layout.customise-bottom-bar", label: "Customise Bottom Bar…", icon: "layout", keywords: "status bar bottom items order hide show pin quick actions", run: () => customiseBar("bottomBar") },
           { id: "layout.settings", label: "Layout settings…", icon: "layout", keywords: "layout presets shell composition classic focus compact vertical tabs activity bar", run: () => setSettingsSection("layout") },
           { id: "split", label: "Split right", icon: "split", run: () => tabs.activeTabId ? layoutTask(() => shellLayout.splitRight(tabs.activeTabId)) : layoutTask(() => shellUi.splitRight()) },
           { id: "capture", label: "Quick capture", icon: "quickCapture", run: () => layoutTask(() => shellUi.quickCapture()) },
@@ -1144,6 +1172,9 @@ export default function App() {
           ...paletteRows.rest,
         ]}
       />
+      {customising && (
+        <CustomiseBars bar={customising} layout={shell} workspaceId={workspaceId} workspaceName={selectedWorkspace?.name} choose={chooseLayout} onClose={() => setCustomising(undefined)} />
+      )}
       {prefs && workspaceSettings && !welcome && workspaces.length > 0 && (
         <WorkspaceSettings
           section={workspaceSettings.section}

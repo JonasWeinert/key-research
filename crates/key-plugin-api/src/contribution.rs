@@ -54,6 +54,10 @@ pub struct Contributions {
     /// Icons in the activity bar (Settings › Appearance › Layout), each opening a part of Key.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub activity_items: Vec<ActivityItem>,
+    /// S12: things the person can pin to the sidebar or the bottom bar (New note, Database
+    /// search), each running a command.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub quick_actions: Vec<QuickAction>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub context_keys: Vec<ContextKey>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -699,6 +703,26 @@ pub struct StatusItem {
     pub action: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub when: Option<When>,
+}
+
+/// A quick action (the `quickActions` point): a command the person can pin to the sidebar or the
+/// bottom bar (Customise Sidebar…, Customise Bottom Bar…). Its id there is `<pluginId>/<id>`; it
+/// runs through the command registry, so the command's `when` and the plugin's permissions apply.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct QuickAction {
+    /// `[a-z0-9-]`, 1 to 32 characters, unique within the plugin.
+    pub id: String,
+    /// The pinned row's or button's label, 1 to 40 characters.
+    pub title: String,
+    /// A Key icon name.
+    pub icon: String,
+    /// The command it runs: one of the plugin's actions, or a shell command a first-party
+    /// plugin owns.
+    pub command: String,
+    /// Fixed params for the command.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub params: Option<Value>,
 }
 
 /// One icon in the activity bar: what it opens (an action) and, optionally, a count it shows

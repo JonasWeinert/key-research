@@ -17,6 +17,11 @@ import { statusItems, statusWhenContext, type ContributedStatus, type StatusCont
 import { useContributionPoint } from "./contributions/registry";
 import { accepts } from "./contributions/when";
 import { VimModeIndicator } from "./vim/VimModeIndicator";
+import { commandRegistry } from "./commands/registry";
+import { showMenu } from "./item-ui";
+import { useShellLayout } from "./theme/layout-store";
+import { customiseBar, quickActions, resolvePin, runPin, setPinned } from "./contributions/quick-actions";
+import { arrangeBar, barsFor } from "../shared/bars";
 import { overflowingStatusItems, sanitizeStatusItems, STATUS_BAR_HEIGHT, type StatusItem } from "../shared/status-items";
 import { ActionMark, Waiting, useActionOn, type ActionKind, type WaitingKind } from "./motion";
 
@@ -273,8 +278,19 @@ function StatusBarBody({
     .map((entry) => ({ entry, shown: entry.native.use(statusCx) }))
     .filter((c): c is { entry: typeof c.entry; shown: ContributedStatus } => !!c.shown && accepts(c.entry.data.when, statusWhenContext(statusCx)))
     .filter((c, i, all) => !c.shown.item || all.findIndex((o) => o.shown.item?.id === c.shown.item!.id) === i);
-  const leading = contributed.filter((c) => c.entry.data.leading);
-  const trailing = contributed.filter((c) => !c.entry.data.leading);
+  // S12: the person's order and hidden items (shared/bars.ts), and their pins after the rest.
+  useContributionPoint(quickActions);
+  useSyncExternalStore(commandRegistry.subscribe, commandRegistry.snapshot);
+  const barChoice = barsFor(useShellLayout(), workspaceId).bottomBar;
+  const arranged = arrangeBar(contributed.map((c) => ({ id: `${c.entry.owner}/${c.entry.data.id}`, value: c })), barChoice).filter((a) => !a.hidden);
+  const shownContributed = arranged.flatMap((a) => (a.kind === "entry" ? [a.value] : []));
+  const leading = shownContributed.filter((c) => c.entry.data.leading);
+  const trailing = shownContributed.filter((c) => !c.entry.data.leading);
+  const pins = arranged.flatMap((a) => {
+    const pin = a.kind === "pin" ? resolvePin(a.target) : undefined;
+    return pin ? [pin] : [];
+  });
+  const pinItems: StatusItem[] = pins.map((pin) => ({ id: `pin:${pin.target}`, label: pin.title, icon: pin.icon, title: pin.title, priority: 20 }));
   const byItem = (id: string) => contributed.find((c) => c.shown.item?.id === id)?.shown;
 
   const dom = activeViewId ? domItems.get(activeViewId) : undefined;
@@ -302,6 +318,7 @@ function StatusBarBody({
   const left: StatusItem[] = [
     ...fixed,
     ...trailing.flatMap((c) => (c.shown.item ? [c.shown.item] : [])),
+    ...pinItems,
   ];
   const bar = useRef<HTMLElement>(null);
   const widths = useRef(new Map<string, number>());
@@ -380,6 +397,8 @@ function StatusBarBody({
   }, [slot]);
 
   const shellItem = (item: StatusItem) => {
+    const pin = item.id.startsWith("pin:") ? pins.find((p) => `pin:${p.target}` === item.id) : undefined;
+    if (pin) return <Item key={item.id} item={item} hidden={hidden.has(item.id)} onClick={() => void runPin(pin, (action, params) => invoke(action, params)).catch(() => {})} />;
     const shown = byItem(item.id);
     return (
       <Item
@@ -395,7 +414,27 @@ function StatusBarBody({
     );
   };
   return (
-    <footer ref={bar} className="kx-status-bar" role="contentinfo" aria-label="Status" style={{ height: STATUS_BAR_HEIGHT }}>
+    <footer
+      ref={bar}
+      className="kx-status-bar"
+      role="contentinfo"
+      aria-label="Status"
+      style={{ height: STATUS_BAR_HEIGHT }}
+      onContextMenu={(e) => {
+        // A view's own cells keep their menus.
+        if (e.defaultPrevented) return;
+        e.preventDefault();
+        const pinned = (e.target as HTMLElement).closest<HTMLElement>("[data-status-item^='pin:']")?.dataset.statusItem?.slice(4);
+        showMenu({
+          x: e.clientX,
+          y: e.clientY,
+          entries: [
+            ...(pinned ? [{ label: "Unpin from Bottom Bar", icon: "pin" as const, run: () => void setPinned("bottomBar", pinned, false, workspaceId).catch(() => {}) }] : []),
+            { label: "Customise Bottom Bar…", icon: "layout", run: () => customiseBar("bottomBar") },
+          ],
+        });
+      }}
+    >
       <div className="kx-status-side">
         <VimModeIndicator />
         {fixed.map(shellItem)}

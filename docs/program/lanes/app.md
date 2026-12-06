@@ -20,12 +20,12 @@ Queue from roadmap §2.7, in order.
 - [x] S6 Tray / menu bar extra (`main/tray.ts`: Settings › General › Show Key in the menu bar (notification area elsewhere), off by default; Quick Capture, Search Everything, recent workspaces from the launcher, Workspaces…, Quit; the icon is the logo mark drawn as a template bitmap; with it on, closing the last window keeps Key running and on Windows and Linux minimising hides a window there)
 - [x] F10 Accessibility kit (`@key/design-system` a11y.tsx, reached as `renderer/a11y`: `announce()` through one polite and one assertive region drawn in App.tsx, `useRovingTabIndex`, `useListboxNav`, `FocusScope`, `useVirtualA11y`, `usePrefersReducedMotion`; `@key/plugin-ui` re-exports the pure parts, since a sandboxed plugin's nodes are focused by Key; the accessible-name check `renderer/a11y/names.ts` runs over every action specimen surface; docs/design/accessibility.md)
   - BLOCKED: needs OK — vitest-axe on the specimen pages adds dev dependencies (`vitest-axe`, `axe-core` 4.14, MPL-2.0) and a lockfile change; the accessible-name check covers the named-control part without them
-- [ ] S12 Sidebar and bottom bar layout, quick actions
+- [x] S12 Sidebar and bottom bar layout, quick actions (`shared/bars.ts`: order, hidden and pins per bar, kept by the kernel with the layout, app-wide and per workspace; `quickActions` in key-plugin-api, declared by review, literature, office, notes, databases and library; `contributions/quick-actions.ts`; one Customise sheet, `theme/CustomiseBars.tsx`, from the bars' right-click menus, the View menu, the palette and inline in Settings › Appearance › Layout; Pin to Sidebar / Bottom Bar on palette rows; `ui.layout.get`, `ui.layout.set`, `ui.quickActions.list`, `ui.pin.add`, `ui.pin.remove`. Performance overview has no quick action: Key has no such view yet)
 - [ ] S7 Tab groups, bookmarks, sets
 - [ ] S8 Search across all workspaces — moved to office-media
 - [ ] L4 History (UI) — moved to office-media
-- [ ] R8 All highlights (UI)
-- [ ] R9 · I1 Promote to idea; Ideas
+- [ ] R8 All highlights (UI) — moved to reader
+- [ ] R9 · I1 Promote to idea; Ideas — moved to reader
 - [ ] L3 Reading progress and lists — moved to office-media
 - [ ] L10 Discovery map (view)
 - [ ] X1 Screen-reader experience (shell part)

@@ -5,12 +5,17 @@
 //   - a section draws itself (the library's collections, the Workspace list), and
 //   - an item is one row the shell draws (an icon, a title, a count), opening something.
 // Both see the same SidebarContext, so a section needs nothing from App but this.
-import type { ReactNode } from "react";
+import { useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import type { Panel } from "@key/plugin-api";
 import type { Invoke } from "../library-api";
 import { Icon, type IconName } from "../icons";
 import { ContributionPoint, useContributionPoint, type PluginId } from "./registry";
 import type { WhenContext } from "./when";
+import { commandRegistry } from "../commands/registry";
+import { showMenu } from "../item-ui";
+import { useShellLayout } from "../theme/layout-store";
+import { arrangeBar, barsFor, type BarChoice } from "../../shared/bars";
+import { customiseBar, quickActions, resolvePin, runPin, setPinned } from "./quick-actions";
 
 /** A sidebar entry's data: a `Panel` at `sidebar`, with its place among the others. */
 export type SidebarSection = Panel & { location: "sidebar"; order: number };
@@ -67,18 +72,74 @@ export const sidebarWhenContext = (cx: SidebarContext): WhenContext => ({
   view: String(cx.content?.section ?? "home"),
 });
 
-/** Every contributed section and item that applies, in order. */
+/** An entry's id in the person's sidebar layout (shared/bars.ts). */
+export const sidebarEntryId = (entry: { owner: string; data: { id: string } }) => `${entry.owner}/${entry.data.id}`;
+
+/** The sidebar's entries in the person's order (S12), hidden ones marked: what the bar draws and
+ *  the Customise sheet lists. */
+export function arrangedSidebar(cx: SidebarContext, choice: BarChoice) {
+  return arrangeBar(sidebar.visible(sidebarWhenContext(cx)).map((entry) => ({ id: sidebarEntryId(entry), value: entry })), choice);
+}
+
+/** Every contributed section and item that applies, and the person's pins, in their order. */
 export function ContributedSidebar({ cx }: { cx: SidebarContext }) {
   useContributionPoint(sidebar);
+  useContributionPoint(quickActions);
+  useSyncExternalStore(commandRegistry.subscribe, commandRegistry.snapshot);
+  const choice = barsFor(useShellLayout(), cx.workspaceId).sidebar;
+  const customise = (e: MouseEvent) => {
+    // A section's own menu (a collection's, a row's) comes first.
+    if (e.defaultPrevented) return;
+    e.preventDefault();
+    showMenu({ x: e.clientX, y: e.clientY, entries: [{ label: "Customise Sidebar…", icon: "layout", run: () => customiseBar("sidebar") }] });
+  };
   return (
     <>
-      {sidebar.visible(sidebarWhenContext(cx)).map((entry) => (
-        // A box-less wrapper, so the activity bar can bring a section into view (revealSidebarSection).
-        <div key={`${entry.owner}:${entry.data.id}`} data-sidebar-section={entry.data.id} style={{ display: "contents" }}>
-          {entry.native.kind === "section" ? entry.native.section.render(cx) : <SidebarItemRow data={entry.data} item={entry.native.item} cx={cx} />}
-        </div>
-      ))}
+      {arrangedSidebar(cx, choice).map((a) => {
+        if (a.hidden) return null;
+        if (a.kind === "pin") return <SidebarPinRow key={a.id} target={a.target} cx={cx} />;
+        const entry = a.value;
+        return (
+          // A box-less wrapper, so the activity bar can bring a section into view (revealSidebarSection).
+          <div key={`${entry.owner}:${entry.data.id}`} data-sidebar-section={entry.data.id} style={{ display: "contents" }} onContextMenu={customise}>
+            {entry.native.kind === "section" ? entry.native.section.render(cx) : <SidebarItemRow data={entry.data} item={entry.native.item} cx={cx} />}
+          </div>
+        );
+      })}
     </>
+  );
+}
+
+/** A pinned quick action or command: one row that runs it. Absent while its plugin is off. */
+function SidebarPinRow({ target, cx }: { target: string; cx: SidebarContext }) {
+  const pin = resolvePin(target);
+  if (!pin) return null;
+  const run = () => void runPin(pin, (action, params) => cx.invoke(action, params)).catch(cx.fail);
+  return (
+    <nav className="kx-tree kx-sidebar-item" aria-label={pin.title} data-sidebar-pin={target}>
+      <div className="kx-tree-row" style={{ paddingLeft: "min(2px, 40%)" }}>
+        <span className="kx-tree-disclosure" aria-hidden="true" />
+        <button
+          className="kx-tree-label"
+          onClick={run}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            showMenu({
+              x: e.clientX,
+              y: e.clientY,
+              entries: [
+                { label: "Unpin from Sidebar", icon: "pin", run: () => void setPinned("sidebar", target, false, cx.workspaceId).catch(cx.fail) },
+                { label: "Customise Sidebar…", icon: "layout", run: () => customiseBar("sidebar") },
+              ],
+            });
+          }}
+        >
+          <Icon name={pin.icon} />
+          <span>{pin.title}</span>
+          <small />
+        </button>
+      </div>
+    </nav>
   );
 }
 

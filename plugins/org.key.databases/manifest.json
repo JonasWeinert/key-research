@@ -2019,6 +2019,14 @@
         "keywords": "database table board calendar timeline gallery rows columns formula rollup relation",
         "order": 10
       }
+    ],
+    "quickActions": [
+      {
+        "id": "new-database",
+        "title": "New database",
+        "icon": "database",
+        "command": "database.new"
+      }
     ]
   },
   "owns": {

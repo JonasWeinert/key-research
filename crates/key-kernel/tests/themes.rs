@@ -257,6 +257,20 @@ fn layouts_are_chosen_changed_reset_kept_and_follow_the_mode() {
     assert_eq!(active["layout"]["layout"]["sidebar"], "right");
     assert_eq!(active["layout"]["activity"]["hidden"], json!(["org.key.agent/agent"]));
 
+    // S12: the bars, app-wide and per workspace; a workspace can follow the app-wide ones again.
+    let side = json!({"order": ["pin:command:notes.create", "org.key.library/library"], "hidden": ["org.key.inbox/inbox"], "pins": ["command:notes.create"]});
+    let active = again.dispatch("themes.choose", json!({"layout": {"sidebar": side}})).unwrap();
+    assert_eq!(active["layout"]["sidebar"], side);
+    let active = again.dispatch("themes.choose", json!({"layout": {"workspace": "w1", "bottomBar": {"hidden": ["org.key.review/reviews"]}}})).unwrap();
+    assert_eq!(active["layout"]["workspaces"]["w1"]["bottomBar"]["hidden"], json!(["org.key.review/reviews"]));
+    let active = host(&first_party(), data.path()).dispatch("themes.active", json!({})).unwrap();
+    assert_eq!((&active["layout"]["sidebar"], active["layout"]["workspaces"]["w1"].is_object()), (&side, true));
+    let active = again.dispatch("themes.choose", json!({"layout": {"workspace": "w1", "forgetWorkspace": true}})).unwrap();
+    assert_eq!(active["layout"]["workspaces"], json!({}));
+    for bad in [json!({"sidebar": {"pins": ["../x"]}}), json!({"forgetWorkspace": true}), json!({"bottomBar": {"order": ["nope"]}})] {
+        assert!(again.dispatch("themes.choose", json!({"layout": bad})).is_err(), "{bad}");
+    }
+
     // Reset to the preset drops the changed options; null goes back to Automatic.
     let active = again.dispatch("themes.choose", json!({"layout": {"reset": true}})).unwrap();
     assert_eq!((active["layout"]["layout"]["sidebar"].as_str(), active["layout"]["modified"].as_bool()), (Some("hidden"), Some(false)));

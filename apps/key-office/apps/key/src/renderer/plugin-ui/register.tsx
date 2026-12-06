@@ -3,6 +3,7 @@
 // edge), views (with an opener in the sidebar and palette), database column types and settings
 // pages draw their kit trees (or webviews); menu entries are data whose action main runs as the
 // plugin. Main lists only the plugins the person allowed (today: the developer flag).
+import { contributeQuickAction } from "../contributions/quick-actions";
 import { useEffect, useState } from "react";
 import type { Manifest, MenuItem, Panel, SettingsPage } from "@key/plugin-api";
 import type { Json, Node } from "@key/plugin-ui/kit";
@@ -214,6 +215,8 @@ export function contributePlugin(plugin: PluginSummary): () => void {
       run: (cx) => open(cx.workspaceId),
     }));
   }
+  // S12: what it offers to pin to the sidebar or the bottom bar.
+  for (const quick of c.quickActions ?? []) add(() => contributeQuickAction(plugin.id, { ...quick, icon: icon(quick.icon, "puzzle") }));
   for (const type of c.columnTypes ?? []) {
     // Cells and editors in the databases' table, drawn by the plugin (contributions/column-types.ts).
     const cell = type.cell?.kind === "tree" ? type.cell.render : undefined;
