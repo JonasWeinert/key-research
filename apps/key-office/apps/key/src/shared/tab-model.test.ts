@@ -14,6 +14,7 @@ import {
   layoutGroups,
   layoutPanel,
   moveWorkspaceTab,
+  newTabIndex,
   normalizeTabs,
   pinWorkspaceTab,
   reorderWorkspaceTab,
@@ -50,6 +51,14 @@ function invariant(state: WorkspaceTabsState, expected: string[]) {
 }
 
 describe("tabs and groups", () => {
+  it("puts a new tab right after the active one, or at the end when set so", () => {
+    let s = activateWorkspaceTab(initial(), tabOf(initial(), "b"));
+    s = activateWorkspaceTab(s, tabOf(s, "b"));
+    expect(newTabIndex(s, "end")).toBeUndefined();
+    s = addWorkspaceTab(s, singleWorkspaceTab("e"), { index: newTabIndex(s, "next") });
+    expect(views(s)).toEqual([["a", "b", "e", "c", "d"]]);
+    expect(activeWorkspaceTab(s)?.viewId).toBe("e");
+  });
   it("opens tabs in the focused group, at its end", () => {
     let s = initial();
     s = addWorkspaceTab(s, singleWorkspaceTab("e"));

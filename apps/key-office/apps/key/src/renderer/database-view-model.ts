@@ -11,6 +11,10 @@ export interface ColumnSetting {
   width?: number;
   hidden?: boolean;
   pinned?: boolean;
+  /** S5: its text wraps over two lines (the rows grow to fit). */
+  wrap?: boolean;
+  /** S5: resting the pointer on its cell previews the row (Quick Look). */
+  preview?: boolean;
 }
 export interface DatabaseViewState {
   layout: DatabaseLayout;
@@ -31,6 +35,8 @@ export interface ResolvedColumn<C extends ColumnDefaults> {
   width: number;
   hidden: boolean;
   pinned: boolean;
+  wrap?: boolean;
+  preview?: boolean;
 }
 
 export const MIN_COLUMN = 56;
@@ -49,6 +55,8 @@ export function resolveColumns<C extends ColumnDefaults>(columns: C[], settings:
       width: clampWidth(setting?.width ?? column.width),
       hidden: setting?.hidden ?? !!column.hidden,
       pinned: setting?.pinned ?? !!column.pinned,
+      ...(setting?.wrap ? { wrap: true } : {}),
+      ...(setting?.preview ? { preview: true } : {}),
     });
   };
   for (const setting of settings) {
@@ -86,7 +94,7 @@ export function fitColumns<R extends { width: number }>(visible: R[], available:
 
 /** Settings for every column, so order survives columns being added later. */
 export function toSettings<C extends ColumnDefaults>(resolved: ResolvedColumn<C>[]): ColumnSetting[] {
-  return resolved.map((r) => ({ id: r.column.id, width: r.width, hidden: r.hidden, pinned: r.pinned }));
+  return resolved.map((r) => ({ id: r.column.id, width: r.width, hidden: r.hidden, pinned: r.pinned, ...(r.wrap ? { wrap: true } : {}), ...(r.preview ? { preview: true } : {}) }));
 }
 
 export function updateColumn<C extends ColumnDefaults>(resolved: ResolvedColumn<C>[], id: string, patch: Partial<Omit<ColumnSetting, "id">>) {
@@ -140,3 +148,6 @@ export function writeViewState(key: string, state: DatabaseViewState) {
     localStorage.setItem(`key.view:${key}`, JSON.stringify(state));
   } catch {}
 }
+
+/** S5: how tall a row is when one of its shown columns wraps over two lines. */
+export const wrappedRowHeight = (rowHeight: number) => rowHeight + 18;

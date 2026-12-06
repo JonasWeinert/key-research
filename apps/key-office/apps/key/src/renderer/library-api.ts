@@ -418,6 +418,8 @@ export interface AppSettings {
   citationHost?: string;
   /** What Key shows when it opens (app-level): the workspaces window, last time's windows, or the last workspace. */
   openAtLaunch?: "workspaces" | "restore" | "last";
+  /** Where a new tab opens: right after the active tab (default) or at the end. */
+  newTabPosition?: "next" | "end";
   /** Which sources open in reading mode (the view last used for each kind; off by default). */
   readingMode?: { pdf: boolean; web: boolean };
   /** The PDF reader's preferences: citation cards, link marks, the zoom a PDF opens at. */

@@ -7,6 +7,7 @@
 // does); over another manager's, Convert. Details grows it in place: abstract, identifiers,
 // where the document cites it.
 import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
+import { shellContext } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { CitationsApi, WorkInfo } from "@key/docx-ui";
 import { WorkCardView, type WorkCardState } from "@key-reader/pdfjs/CitationCard";
@@ -75,7 +76,8 @@ export function documentLibraryWorks(api: CitationsApi, invoke: Invoke, workspac
         // Cancelled in the collection chooser, or nothing was added.
         return api.work(info.key)?.status === "certain" ? { sourceId: api.work(info.key)!.libraryId! } : null;
       },
-      open: (sourceId) => void shellUi.openSource({ workspaceId, sourceId }),
+      // S10: a cited work opens beside the document (⌥: in a tab).
+      open: (sourceId) => void shellUi.openSource({ workspaceId, sourceId, ...((globalThis.window?.event as MouseEvent | undefined)?.altKey ? {} : { placement: "split", fromViewId: shellContext().viewId }) }),
       saveToInbox: async (cited) => {
         const info = infoOf(cited);
         if (!info) throw Error("This work isn’t in the document any more");

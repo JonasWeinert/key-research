@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clickSort, fitColumns, moveColumn, resolveColumns, updateColumn } from "./database-view-model";
+import { clickSort, fitColumns, moveColumn, resolveColumns, updateColumn, wrappedRowHeight } from "./database-view-model";
 
 const columns = [
   { id: "title", width: 300, pinned: true },
@@ -68,5 +68,17 @@ describe("database view sorting", () => {
     expect(fitColumns(widths, 200).map((r) => r.width)).toEqual([160, 64, 64, 64]);
     // A column just resized keeps its width; the others give way.
     expect(fitColumns(widths, 600, (r) => r === widths[1])[1].width).toBe(180);
+  });
+});
+
+describe("wrapped titles and hover preview (S5)", () => {
+  it("keeps a column's wrap and preview choices through updates and reorders", () => {
+    let settings = updateColumn(resolveColumns(columns, []), "title", { wrap: true });
+    settings = updateColumn(resolveColumns(columns, settings), "title", { preview: true });
+    settings = moveColumn(resolveColumns(columns, settings), "year", 1);
+    const title = resolveColumns(columns, settings).find((r) => r.column.id === "title")!;
+    expect([title.wrap, title.preview]).toEqual([true, true]);
+    expect(settings.find((s) => s.id === "authors")).not.toHaveProperty("wrap");
+    expect(wrappedRowHeight(40)).toBeGreaterThan(40);
   });
 });

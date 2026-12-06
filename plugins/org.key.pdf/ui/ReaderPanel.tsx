@@ -89,8 +89,9 @@ function ReaderReferences({ workspaceId, documentHash, onCount }: { workspaceId:
     return () => clearTimeout(timer);
   }, [report, refresh]);
   const open = useCallback(
-    (id: string) => void shellUi.openSource({ workspaceId, sourceId: id }),
-    [workspaceId],
+    // S10: a reference opens beside the PDF (⌥: in a tab).
+    (id: string) => void shellUi.openSource({ workspaceId, sourceId: id, ...((globalThis.window?.event as MouseEvent | undefined)?.altKey ? {} : { placement: "split", fromViewId: `pdf:${workspaceId}:${documentHash}` }) }),
+    [workspaceId, documentHash],
   );
   // Add to library beside this PDF, in its collections (read when adding).
   const collectionsRef = useLatest(collections);

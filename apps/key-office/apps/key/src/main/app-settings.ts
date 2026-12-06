@@ -52,6 +52,8 @@ export interface AppSettings {
   citationHost?: string
   /** What Key shows when it opens: the workspaces window, last time's windows, or the last workspace. */
   openAtLaunch: OpenAtLaunch
+  /** Where a new tab opens: right after the active tab, or at the end of its group. */
+  newTabPosition: 'next' | 'end'
   /** Which sources open in reading mode: the view last used for each kind (off by default). */
   readingMode: ReadingModeSetting
   /** The PDF reader: citation cards, link marks and the zoom a PDF opens at (shared/reader-settings.ts). */
@@ -92,7 +94,7 @@ export interface WebProviderSetting {
   /** A self-hosted engine's address (SearXNG). */
   baseUrl?: string
 }
-const DEFAULTS: AppSettings = { keyboard: DEFAULT_KEYBOARD, webEngines: { order: [], fallback: 'next', scholarly: false }, theme: 'system', onboarded: false, layoutModel: true, modelsAutoDownload: true, modelsOwnSourcesOnly: false, zoteroSync: false, openalex: true, openalexMailto: '', openalexApiKey: '', webProviders: {}, addFromSource: 'ask', citationStyle: 'apa', citationLocale: 'en-US', citationHost: '', findPdfOnAdd: false, openAtLaunch: 'workspaces', signInBrowser: 'default', tips: { seen: [], off: false }, readingMode: { pdf: false, web: false }, reader: DEFAULT_READER, spelling: DEFAULT_SPELLING, access: DEFAULT_ACCESS }
+const DEFAULTS: AppSettings = { keyboard: DEFAULT_KEYBOARD, webEngines: { order: [], fallback: 'next', scholarly: false }, theme: 'system', onboarded: false, layoutModel: true, modelsAutoDownload: true, modelsOwnSourcesOnly: false, zoteroSync: false, openalex: true, openalexMailto: '', openalexApiKey: '', webProviders: {}, addFromSource: 'ask', citationStyle: 'apa', citationLocale: 'en-US', citationHost: '', findPdfOnAdd: false, openAtLaunch: 'workspaces', newTabPosition: 'next', signInBrowser: 'default', tips: { seen: [], off: false }, readingMode: { pdf: false, web: false }, reader: DEFAULT_READER, spelling: DEFAULT_SPELLING, access: DEFAULT_ACCESS }
 
 export class AppSettingsStore {
   private value: AppSettings = { ...DEFAULTS }
@@ -140,6 +142,7 @@ function sanitize(input: AppSettings): AppSettings {
     citationHost: citationHostSetting(input.citationHost),
     citationStyle: typeof input.citationStyle === 'string' && /^[A-Za-z0-9._-]{1,200}$/.test(input.citationStyle) ? input.citationStyle : 'apa',
     openAtLaunch: (['workspaces', 'restore', 'last'] as const).includes(input.openAtLaunch) ? input.openAtLaunch : 'workspaces',
+    newTabPosition: input.newTabPosition === 'end' ? 'end' : 'next',
     signInBrowser: SIGN_IN_BROWSERS.includes(input.signInBrowser) ? input.signInBrowser : 'default',
     citationLocale: typeof input.citationLocale === 'string' && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$/.test(input.citationLocale) ? input.citationLocale : 'en-US',
     tips: tips(input.tips),

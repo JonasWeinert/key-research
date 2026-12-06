@@ -7,7 +7,7 @@ import { openFile } from "../../../apps/key-office/apps/key/src/renderer/open-fi
 import { CreatorLink, TagLink, VenueLink } from "./entity-ui";
 import { ChipRow, OverflowItem, OverflowTabs, OverflowToolbar } from "@key/design-system/overflow";
 import { ListRow } from "@key/design-system";
-import { itemAttrs, selectItems } from "../../../apps/key-office/apps/key/src/renderer/item-ui";
+import { itemAttrs, quickLook, selectItems } from "../../../apps/key-office/apps/key/src/renderer/item-ui";
 import type { SearchGroup } from "../../org.key.search/ui/api";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLibraryStatus } from "../../../apps/key-office/apps/key/src/renderer/status-poll";
@@ -52,7 +52,9 @@ import {
   type PropertySheetState,
 } from "../../../apps/key-office/apps/key/src/renderer/PropertySheets";
 import { TagManagerSheet } from "./TagManagerDialog";
-import { DatabaseToolbar, DatabaseView, useDatabaseViewState, type DatabaseViewHandle } from "../../../apps/key-office/apps/key/src/renderer/DatabaseView";
+import { DatabaseToolbar, DatabaseView, hoverPreview, useDatabaseViewState, type DatabaseViewHandle } from "../../../apps/key-office/apps/key/src/renderer/DatabaseView";
+import { wrappedRowHeight } from "../../../apps/key-office/apps/key/src/renderer/database-view-model";
+import { useTokenPx } from "../../../apps/key-office/apps/key/src/renderer/theme/token-px";
 import { DEFAULT_SORTS, SOURCE_GROUPS, SOURCE_SORTS, SourceCard, groupLabel, legacyColumnSettings, useSourceColumns } from "./library-columns";
 import SelectionPanel from "./SelectionPanel";
 import { DuplicatesView, SourceMergeSheet } from "./DuplicatesView";
@@ -222,6 +224,9 @@ export default function ReferenceLibrary({
     columns: legacyColumnSettings(workspaceId),
     sorts: DEFAULT_SORTS,
   });
+  // S5: the title column's Wrap text and Preview on hover apply to the list rows too.
+  const titleColumn = viewState.columns.find((c) => c.id === "title");
+  const libraryRow = useTokenPx("--kx-row-h-library", 56);
   const sorts = viewState.sorts.length ? viewState.sorts : DEFAULT_SORTS;
   const listRef = useRef<DatabaseViewHandle>(null);
   // Grouping (table and list): by a built-in field or a property, such as a formula's result.
@@ -983,6 +988,7 @@ export default function ReferenceLibrary({
           <DuplicatesView invoke={invoke} workspaceId={workspaceId} onChanged={() => void load(0)} onToast={(text) => setToast({ text })} onCleanup={() => setCleanup("all")} />
         ) : (
           <DatabaseView
+            listRowHeight={titleColumn?.wrap ? wrappedRowHeight(libraryRow) : undefined}
             rowAttrs={(source: Source) => itemAttrs({ kind: "source", id: source.id, title: source.title || "Untitled" })}
             ref={listRef}
             rows={items}
@@ -1032,6 +1038,8 @@ export default function ReferenceLibrary({
                   void patchSource(workspaceId, source.id, { starred: !source.starred }).then(updateSource)
                 }
                 onDragStart={(e) => dragSources(source, e)}
+                wrap={!!titleColumn?.wrap}
+                preview={!!titleColumn?.preview}
               />
             )}
           />
@@ -1236,7 +1244,12 @@ export function SourceRow({
   onOpen,
   onStar,
   onDragStart,
+  wrap = false,
+  preview = false,
 }: {
+  /** S5: the title wraps over two lines; resting the pointer on the row opens Quick Look. */
+  wrap?: boolean;
+  preview?: boolean;
   source: Source;
   progress?: { fraction?: number; label: string };
   top: number;
@@ -1273,7 +1286,8 @@ export function SourceRow({
   // sizes and selection colours are set on it in reference-library.css (.kx-row).
   return (
     <ListRow
-      className="kx-row"
+      className={wrap ? "kx-row is-wrapped" : "kx-row"}
+      {...(preview ? hoverPreview((from) => quickLook({ kind: "source", id: source.id, title: source.title || "Untitled" }, { from })) : {})}
       role="option"
       aria-selected={selected}
       data-focused={focused}

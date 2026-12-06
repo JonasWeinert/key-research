@@ -16,6 +16,7 @@ import { useSeam } from "../../../apps/key-office/apps/key/src/renderer/contribu
 import type { FillUi } from "../../org.key.fill/ui/api";
 import { durationLabel, sourceDuration, useSourceThumbnail } from "../../../apps/key-office/apps/key/src/renderer/thumbnails";
 import { RowPicture } from "./row-picture";
+import { quickLook } from "../../../apps/key-office/apps/key/src/renderer/item-ui";
 
 /** A source's reading status as the library stores it (`readState`; none is unread), shown as
  *  text; the reading list (org.key.reading) makes it a control while it is on. */
@@ -89,11 +90,14 @@ export function useSourceColumns({
         width: 340,
         pinned: true,
         sortField: "title",
+        // S5: "Wrap text" and "Preview on hover" in its menu; the list follows the same choices.
+        wrappable: true,
+        preview: (s, from) => quickLook({ kind: "source", id: s.id, title: s.title || "Untitled" }, { from }),
         render: (s) => (
           <span className="kx-cell-title">
             <SourceIcon source={s} size={12} className="kx-row-kind kx-row-kind-small" typeIconName={sourceTypeIcon(s)} />
             <RowPicture source={s} />
-            <span>{s.title || "Untitled"}</span>
+            <span className="kx-wrap-text">{s.title || "Untitled"}</span>
             {zotero && isZoteroSource(s) && <ZoteroMark status={zotero} what="Item" size={10} className="kx-cell-zotero" />}
           </span>
         ),

@@ -216,7 +216,7 @@ export function citationProvider(context: Pick<IntegrationContext, "invoke" | "w
     styles: async () => (await cached.list()).styles.map((s) => ({ id: s.id, title: s.title, class: s.class })),
     defaultStyle: () => cached.current?.style ?? "",
     locales: async () => (await cached.list()).locales,
-    open: (item) => (isDocumentWork(item.id) ? toast("This work is only in the document: add it to your library from the Citations pane") : sources.onOpenSource(item.id, pageOf(item))),
+    open: (item) => (isDocumentWork(item.id) ? toast("This work is only in the document: add it to your library from the Citations pane") : sources.onOpenSource(item.id, pageOf(item), undefined, undefined, (globalThis.window?.event as MouseEvent | undefined)?.altKey ? "tab" : "split")),
     // The notes' reference checker, over these works (retracted, missing details, preprints).
     check: async (ids) => {
       ids = ids.filter((id) => !isDocumentWork(id));

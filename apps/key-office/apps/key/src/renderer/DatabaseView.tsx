@@ -23,6 +23,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from "react";
 import { Icon, type IconName } from "./icons";
@@ -33,6 +34,7 @@ import {
   fitColumns,
   resolveColumns,
   updateColumn,
+  wrappedRowHeight,
   writeViewState,
   type DatabaseLayout,
   type DatabaseViewState,
@@ -63,6 +65,10 @@ export interface DatabaseColumn<T> {
   /** An icon before the label (a formula's). */
   icon?: IconName;
   render: (row: T) => ReactNode;
+  /** S5: its menu offers "Wrap text" (two lines; text to clamp is marked `kx-wrap-text`). */
+  wrappable?: boolean;
+  /** S5: its menu offers "Preview on hover", which calls this after the pointer rests on a cell. */
+  preview?: (row: T, from: HTMLElement) => void;
   /** Adds "Edit property…" to the column's menu. */
   onEdit?: () => void;
   editLabel?: string;
@@ -534,7 +540,10 @@ function DatabaseViewInner<T>(
   const listRowHeight = listRowHeightProp ?? libraryRow;
   const tableRow = useTokenPx("--kx-row-h-table", TABLE_ROW);
   const groupHead = tableRow;
-  const size = layout === "grid" ? (cardSize?.height ?? CARD_HEIGHT) : layout === "table" ? tableRow : listRowHeight;
+  // S5: a shown column that wraps makes the table's rows tall enough for two lines.
+  const wrapping = useMemo(() => resolveColumns(columns, state.columns).some((r) => !r.hidden && r.wrap && r.column.wrappable), [columns, state.columns]);
+  const tableRowHeight = wrapping ? wrappedRowHeight(tableRow) : tableRow;
+  const size = layout === "grid" ? (cardSize?.height ?? CARD_HEIGHT) : layout === "table" ? tableRowHeight : listRowHeight;
   const virtualizer = useVirtualizer({
     count,
     getScrollElement: () => scrollRef.current,
@@ -675,7 +684,7 @@ function DatabaseViewInner<T>(
         <>
           {table && <TableHead resolved={resolved} visible={visible} width={tableWidth} sorts={state.sorts} onChange={onChange} onResized={setResized} headerEnd={tableHeaderEnd} renameColumnId={renameColumnId} onRenameStarted={onColumnRenameStarted} />}
           {!rowCount && empty}
-          <div className="kx-db-body" style={{ height: virtualizer.getTotalSize(), width: table ? tableWidth : undefined }}>
+          <div className="kx-db-body" style={{ height: virtualizer.getTotalSize(), width: table ? tableWidth : undefined, ...(table && wrapping ? ({ "--kx-row-h-table": `${tableRowHeight}px` } as CSSProperties) : {}) }}>
             {items.map((item) => {
               if (layout === "grid") {
                 const slice = Array.from({ length: perRow }, (_, i) => rowAt(item.index * perRow + i)).filter((row): row is T => row !== undefined);
@@ -776,6 +785,31 @@ const sameAttrs = (a?: Record<string, string | undefined>, b?: Record<string, st
  *  fewer elements to style. Outside a table (no row) it is always true. */
 export const RowHot = createContext(true);
 
+/** S5: how long the pointer rests on a cell before its preview opens. */
+export const HOVER_PREVIEW_MS = 700;
+let hoverTimer: ReturnType<typeof setTimeout> | undefined;
+/** Pointer handlers that run `open` once the pointer has rested on the element (a button press
+ *  or leaving cancels it). */
+export function hoverPreview(open: (el: HTMLElement) => void) {
+  const cancel = () => {
+    if (hoverTimer) clearTimeout(hoverTimer);
+    hoverTimer = undefined;
+  };
+  return {
+    onPointerEnter: (e: { currentTarget: HTMLElement; pointerType?: string }) => {
+      cancel();
+      if (e.pointerType && e.pointerType !== "mouse") return;
+      const el = e.currentTarget;
+      hoverTimer = setTimeout(() => {
+        hoverTimer = undefined;
+        if (el.isConnected) open(el);
+      }, HOVER_PREVIEW_MS);
+    },
+    onPointerLeave: cancel,
+    onPointerDown: cancel,
+  };
+}
+
 const TableRow = memo(function TableRow<T>({ row, navigationIndex, start, selected, focused, attrs, visible, template, flags, latest }: TableRowProps<T>) {
   const on = () => latest.current;
   const [pointer, setPointer] = useState(false);
@@ -807,10 +841,11 @@ const TableRow = memo(function TableRow<T>({ row, navigationIndex, start, select
       {visible.map((r) => (
         <span
           key={r.column.id}
-          className={`kx-db-cell${r.column.numeric ? " kx-cell-number" : ""}`}
+          className={`kx-db-cell${r.column.numeric ? " kx-cell-number" : ""}${r.wrap && r.column.wrappable ? " is-wrapped" : ""}`}
           data-pinned={r.pinned || undefined}
           data-column={r.column.id}
           style={r.pinned ? { left: pinnedLeft(visible, r) } : undefined}
+          {...(r.preview && r.column.preview ? hoverPreview((el) => r.column.preview!(row, el)) : {})}
         >
           {r.column.render(row)}
         </span>
@@ -1061,6 +1096,8 @@ function TableHead<T>({
               menuColumn.column.onFilter && item("Filter", "filter", () => menuColumn.column.onFilter?.()),
               menuColumn.column.onLookup && item("Lookup field", "search", () => menuColumn.column.onLookup?.({ x: menu.x, y: menu.y })),
               field && <hr key="sort-rule" />,
+              menuColumn.column.wrappable && item(menuColumn.wrap ? "Don't wrap text" : "Wrap text", "text", () => set(menuColumn.column.id, { wrap: !menuColumn.wrap })),
+              menuColumn.column.preview && item(menuColumn.preview ? "Don't preview on hover" : "Preview on hover", "quickLook", () => set(menuColumn.column.id, { preview: !menuColumn.preview })),
               item(menuColumn.pinned ? "Unpin column" : "Pin column", "pin", () => set(menuColumn.column.id, { pinned: !menuColumn.pinned })),
               item("Hide column", "eyeOff", () => set(menuColumn.column.id, { hidden: true }), visible.length <= 1),
               item("Reset width", "columns", () => set(menuColumn.column.id, { width: menuColumn.column.width })),

@@ -149,17 +149,20 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
       const source = await load(id);
       return source && sourceRef(source);
     },
-    onOpenSource: (id: string, page?: number, annotationId?: string, quote?: string) => {
+    /** `placement: "split"` opens it beside the pane it is opened from (S10: a cited work opened
+     *  from a note, document or reader); the default opens it as a tab. */
+    onOpenSource: (id: string, page?: number, annotationId?: string, quote?: string, placement?: "tab" | "split") => {
       void (async () => {
         const source = await load(id);
         if (!source) return;
+        const where = await placementFrom(placement);
         if(source.kind==="image"||source.kind==="video") {
           // Media opens it (at the annotation's time or region); while Media is off, the
           // source opens as a plain source ("Open with Media").
           const media=seam<MediaSources>("org.key.media.sources");
           if(!media){await shellUi.openContent({section:"source",workspaceId,sourceId:source.id,title:source.title||"Media"});return;}
           if(annotationId){const annotations=await libraryAction("annotation.highlight.list",{workspaceId,hash:source.id}) as unknown as {id:string;anchor:MediaAnchor}[];const annotation=annotations.find(a=>a.id===annotationId);if(annotation?.anchor&&(annotation.anchor.kind==="time"||annotation.anchor.kind==="region"))media.focus(workspaceId,source.id,annotation.anchor);}
-          await media.open(workspaceId,source.id,undefined,source.title);
+          await media.open(workspaceId,source.id,undefined,source.title,where);
         } else if (source.filePath && source.kind === "pdf") {
           const documentHash = source.fileHash ?? source.id;
           const key = (window as unknown as { key: { openSource: OpenSource; tabAction(action: string, payload?: unknown): Promise<unknown> } }).key;
@@ -172,15 +175,23 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
             completed: 0,
             total: 0,
             workspaceId,
+            ...where,
           });
           // A place in the PDF (a highlight or a quoted page): scroll there and light it up.
           if (page !== undefined || annotationId) await shellUi.readerFocus({ workspaceId, documentHash, page, annotationId, text: quote });
         } else if (source.filePath && source.kind === "web" && seam<WebReaderSeam>("org.key.web.reader")) {
           // A saved web page opens in its reader (org.key.web), at the highlight or the quoted passage.
           await seam<WebReaderSeam>("org.key.web.reader")!.openWebPage(workspaceId, source.id, { annotationId, text: quote }, source.title);
-        } else if (source.filePath) await openFile(source.filePath, workspaceId);
+        } else if (source.filePath) await openFile(source.filePath, workspaceId, where);
         else if (source.url || source.doi) window.open(source.url || `https://doi.org/${source.doi}`, "_blank");
       })();
     },
   };
+}
+
+/** What an open call carries for `placement`: beside the focused pane, or nothing for a tab. */
+export async function placementFrom(placement?: "tab" | "split"): Promise<Record<string, unknown>> {
+  if (placement !== "split") return {};
+  const { shellContext } = await import("./item-actions");
+  return { placement, fromViewId: shellContext().viewId };
 }

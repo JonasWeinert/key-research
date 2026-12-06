@@ -107,6 +107,7 @@ import {
   activeWorkspaceTab,
   addGroupWithTab,
   addWorkspaceTab,
+  newTabIndex,
   allTabs,
   closeWorkspaceTab,
   emptyTabsState,
@@ -2047,7 +2048,9 @@ function add(record: OwnedView, w: ShellWindow = focusedShell(), options: { grou
     layout(w);
     return record.view;
   }
-  w.state = addWorkspaceTab(w.state, tab, options);
+  // S1: next to the active tab (Settings › General › New tabs open), unless told where.
+  const index = options.index ?? newTabIndex(w.state, appSettings?.get().newTabPosition ?? "next", options.groupId);
+  w.state = addWorkspaceTab(w.state, tab, { ...options, index });
   layout(w);
   return record.view;
 }
@@ -4411,8 +4414,11 @@ async function start(services: KernelServices): Promise<unknown> {
   ipcMain.handle("key:open-sources", (event, id) => {
     return importSources(id, shell(event.sender.id));
   });
-  ipcMain.handle("key:open-source", (event, source, hit, results) => {
-    return sourceOpen(source, hit, results, shell(event.sender.id));
+  ipcMain.handle("key:open-source", async (event, source, hit, results) => {
+    // S10: a source opened from another one may ask to go beside it (`placement: "split"`).
+    let opened: unknown;
+    await withPlacement(source ?? {}, async () => (opened = await sourceOpen(source, hit, results, shell(event.sender.id))));
+    return opened;
   });
   // The search session a reader is showing a result of, if any.
   const sessionOf = (viewId: string) =>
@@ -4542,15 +4548,18 @@ async function start(services: KernelServices): Promise<unknown> {
     if (!search) throw Error("Search is turned off in Settings › Plugins");
     await search.reanalyze(v.workspaceId ?? "", source.id);
   });
-  ipcMain.handle("key:reader-open-source", async (event, sourceId: string) => {
+  ipcMain.handle("key:reader-open-source", async (event, sourceId: string, where?: string) => {
     const v = bound(event.sender.id);
     if (v?.kind !== "pdf" || !v.workspaceId) throw Error("Not a PDF reader");
     if (v.temp) throw Error("Add this PDF to your library first");
+    // S10: a work cited in the PDF opens beside it; ⌥-click (`where: "tab"`) opens a tab.
+    const besideReader = (open: () => Promise<unknown>) => withPlacement(where === "tab" ? {} : { placement: "split", fromViewId: v.id }, open);
+    const openBeside = (w: ShellWindow, p: any) => besideReader(() => openSourcePage(w, p));
     const w = shellOfView(v.id) ?? focusedShell();
     const workspaceId = v.workspaceId;
     const source: any = await registry.invoke("store_source", { id: String(sourceId) }, workspaceId).catch(() => null);
     const findable = !!source && (!source.filePath || source.kind === "web") && !!(source.doi || source.url || source.arxivId || source.pmcid || source.oaUrl);
-    if (!findable || !webSearchService) return void (await openSourcePage(w, { workspaceId, sourceId: String(sourceId) }));
+    if (!findable || !webSearchService) return void (await openBeside(w, { workspaceId, sourceId: String(sourceId) }));
     // Opened from the reader to be read, and it has no PDF yet: its page opens in a tab at
     // once and says that the PDF is being looked for (and what is needed of the person,
     // through the usual notices: the search goes through their own browser when the PDF is
@@ -4561,7 +4570,7 @@ async function start(services: KernelServices): Promise<unknown> {
     const pageKey = JSON.stringify(["source", workspaceId, null, source.id]);
     const findKey = `${workspaceId}:${source.id}`;
     readerFinds.add(findKey);
-    await openSourcePage(w, { workspaceId, sourceId: source.id, title });
+    await openBeside(w, { workspaceId, sourceId: source.id, title });
     emit("find-pdf-state", { workspaceId, sourceId: source.id, busy: true });
     void (async () => {
       const result: any = await webSearchService!.handle("web_find_pdf", { id: source.id, title, through: "one" }, workspaceId).catch(() => undefined);
