@@ -10,11 +10,16 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { GlobalDrawerHost } from "../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
 import { ReviewTab, type StageId } from "../ui/v2/ReviewTab";
 import { reviewCalls, saveActor, type Payload } from "../ui/v2/model";
-import { placeInDocx } from "../ui/v2/place";
+import { placeInDocx } from "../../org.key.office/ui/insert-targets";
+import { provideInsertTargets } from "../../../apps/key-office/apps/key/src/renderer/contributions/insert-targets";
+import { browserInsertTargets, copyInsertTarget } from "../ui/v2/insert-targets";
 import type { SheetRequest } from "../ui/v2/sheets";
 import { reviewActions, spec } from "../specimen/fixture";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+// The review's own places, as its ui/index.tsx gives them.
+provideInsertTargets("org.key.review", "browser", browserInsertTargets, 20);
+provideInsertTargets("org.key.review", "copy", copyInsertTarget, 1000);
 type Call = { name: string; params: Record<string, unknown> };
 let calls: Call[] = [];
 let host: HTMLDivElement;
@@ -254,6 +259,31 @@ it("finds a full text through Key's PDF finder and follows the job until it ends
   await act(async () => void (await new Promise((r) => setTimeout(r, 2200))));
   expect(sent("review.fulltext.find")).toEqual([expect.objectContaining({ person: "p_ana", rowIds: [expect.any(String)] })]);
   expect(sent("review.fulltext.findStatus").length).toBe(2);
+});
+
+it("lists the places plugins give through documents.insertTargets, and places the engine's payload there", async () => {
+  const placed: { payload: { marker: string; target: string }; workspaceId: string }[] = [];
+  let listener = () => {};
+  let open_ = false;
+  const off = provideInsertTargets("org.example.files", "files", {
+    places: () => (open_ ? [{ id: "file:paper.tex", label: "paper.tex", detail: "Replaces the marked block", icon: "fileDoc", target: "file", path: "/w/paper.tex", run: async (payload, cx) => (placed.push({ payload, workspaceId: cx.workspaceId }), "Written to paper.tex") }] : []),
+    onChange: (l) => ((listener = l), () => {}),
+  }, 5);
+  try {
+    await open("overview", "p_ana", { kind: "outputs", output: { kind: "prisma" } });
+    const labels = () => [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent ?? "");
+    expect(labels().some((l) => l.includes("paper.tex"))).toBe(false);
+    await act(async () => ((open_ = true), listener()));
+    expect(labels().findIndex((l) => l.includes("paper.tex"))).toBeLessThan(labels().findIndex((l) => l.includes("Overleaf")));
+    await click([...document.querySelectorAll('[role="option"]')].find((o) => o.textContent?.includes("paper.tex"))!);
+    await click(button("Insert"));
+    await settle();
+    expect(sent("review.output.insert")).toEqual([expect.objectContaining({ target: "file" })]);
+    expect(placed).toEqual([{ payload: expect.objectContaining({ marker: `key-review:${spec.id}/prisma` }), workspaceId: expect.any(String) }]);
+    expect(document.body.textContent).toContain("Written to paper.tex");
+  } finally {
+    off();
+  }
 });
 
 it("sends an output to Overleaf through the browser bridge's outbox, and to the clipboard when no browser is connected", async () => {

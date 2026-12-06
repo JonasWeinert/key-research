@@ -10,6 +10,8 @@ import { contributeActivityItem } from "../../../apps/key-office/apps/key/src/re
 import { contributeMenu, PALETTE_LEAD, type PaletteContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/menus";
 import { contributeHost } from "../../../apps/key-office/apps/key/src/renderer/contributions/hosts";
 import { provideSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+import { provideInsertTargets } from "../../../apps/key-office/apps/key/src/renderer/contributions/insert-targets";
+import { browserInsertTargets, copyInsertTarget } from "./v2/insert-targets";
 import type { ReviewSend, ReviewSource, ReviewV2Seam, ReviewViewer } from "./api";
 import { viewerFor } from "./v2/viewer-seam";
 import { reviewV2 } from "./review-v2";
@@ -22,6 +24,10 @@ import type { ContentSpec } from "../../../apps/key-office/apps/key/src/renderer
 const OWNER = "org.key.review";
 
 provideSeam<ReviewV2Seam>(OWNER, "org.key.review.v2", { client: reviewV2 });
+// Places for outputs (`documents.insertTargets`): Overleaf and Google Docs through the browser
+// extension, and Copy last.
+provideInsertTargets(OWNER, "browser", browserInsertTargets, 20);
+provideInsertTargets(OWNER, "copy", copyInsertTarget, 1000);
 registerSendToReview();
 const ReviewTab = lazyComponent(() => import("./v2/ReviewTab").then((m) => m.ReviewTab));
 

@@ -121,6 +121,9 @@ pub const SEAMS: &[SeamDefinition] = &[
     seam("files.importers", Multi, false, "org.key.files"),
     seam("files.exporters", Multi, false, "org.key.files"),
     seam("share.targets", Multi, false, "shell"),
+    // Where an output (a review's table, figure or text) can be inserted: Key's DOCX editor,
+    // notes, linked files, the browser bridge and the Word and LibreOffice add-ins.
+    seam("documents.insertTargets", Multi, false, "shell"),
     seam("ai.models", Multi, false, "org.key.ai"),
 ];
 

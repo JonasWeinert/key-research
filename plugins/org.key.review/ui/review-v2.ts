@@ -6,7 +6,7 @@ import { bridge } from "../../../apps/key-office/apps/key/src/renderer/library-a
 
 export type Phase = "tiab" | "ft";
 export type Runner = "key" | "r" | "python";
-export type Target = "docx" | "note" | "latex" | "googleDocs" | "generic";
+export type Target = "docx" | "note" | "latex" | "googleDocs" | "generic" | "file" | "wordDesktop";
 export type Person = { id: string; name: string; role: "lead" | "reviewer" | "arbiter" };
 export type ReviewSpec = {
   id: string;

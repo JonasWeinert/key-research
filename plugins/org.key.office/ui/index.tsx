@@ -6,6 +6,8 @@ import { contributeView } from "../../../apps/key-office/apps/key/src/renderer/c
 import type { ContentSpec } from "../../../apps/key-office/apps/key/src/renderer/WorkspaceContent";
 import { provideSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import { documentEditors, onDocumentEditors } from "./editors";
+import { provideInsertTargets } from "../../../apps/key-office/apps/key/src/renderer/contributions/insert-targets";
+import { docxInsertTargets } from "./insert-targets";
 import { CitationsPanel } from "./references";
 import { DocumentWorkCard } from "./work-card";
 // Documents opened at a heading or passage: announced before their (lazy) editor loads.
@@ -43,6 +45,8 @@ export interface OfficeEditors {
   onDocumentEditors: typeof onDocumentEditors;
 }
 provideSeam<OfficeEditors>("org.key.office", "org.key.office.editors", { documentEditors, onDocumentEditors });
+// The open Word documents as places for outputs (`documents.insertTargets`).
+provideInsertTargets("org.key.office", "docx", docxInsertTargets, 0);
 
 /** `org.key.office.documents`: which files open in Key's document and presentation editors, and
  *  opening one where it is (a linked folder's document, org.key.files). */
