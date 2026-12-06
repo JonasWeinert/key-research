@@ -912,21 +912,30 @@ impl Store {
     /// Adds new items to the library on their own, into a collection (a subscription's
     /// "also add to …"). Answers how many sources were made.
     pub fn auto_add_inbox_items(&self, item_ids: &[String], collection_id: &str) -> Result<usize> {
-        let mut added = 0;
+        Ok(self.auto_add_inbox_sources(item_ids, Some(collection_id))?.iter().filter(|(_, created)| *created).count())
+    }
+
+    /// Adds Inbox items to the library (in a collection, when given), as a follow's automatic
+    /// add: the source each item is, with whether it was made now (false: the library had it,
+    /// and it was reconciled). Items already added or gone are skipped.
+    pub fn auto_add_inbox_sources(&self, item_ids: &[String], collection_id: Option<&str>) -> Result<Vec<(String, bool)>> {
+        let mut out = Vec::new();
         for id in item_ids.iter().take(100) {
             let work: Option<String> = self.inbox_db()?.query_row("SELECT work FROM inbox_items WHERE id = ?1 AND source_id IS NULL", [id], |r| r.get(0)).optional().map_err(e)?;
             let Some(work) = work.and_then(|w| serde_json::from_str::<Json>(&w).ok()) else { continue };
             let origin = json!({ "kind": "feed", "label": "a feed" });
             let candidate = crate::ingest::work_candidate(&work);
+            let collections: Vec<String> = collection_id.map(String::from).into_iter().collect();
             if let Some(Some(existing)) = library_hits(self, std::slice::from_ref(&work))?.first() {
                 self.reconcile(existing, &candidate, &origin, &[])?;
+                out.push((existing.clone(), false));
                 continue;
             }
-            let source = self.create_from(&candidate, &origin, vec![collection_id.to_string()])?;
+            let source = self.create_from(&candidate, &origin, collections)?;
             self.inbox_item_added(id, &source.id)?;
-            added += 1;
+            out.push((source.id, true));
         }
-        Ok(added)
+        Ok(out)
     }
 }
 

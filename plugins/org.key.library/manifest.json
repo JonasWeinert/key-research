@@ -6143,6 +6143,13 @@
       },
       {
         "menu": "menubar/library",
+        "action": "history",
+        "title": "Show History",
+        "group": "open",
+        "order": 3
+      },
+      {
+        "menu": "menubar/library",
         "action": "tags",
         "title": "Organise Tags…",
         "group": "organise",
@@ -6199,7 +6206,8 @@
       "highlights",
       "entity.*",
       "item.trash",
-      "item.renameFiles"
+      "item.renameFiles",
+      "history"
     ],
     "crates": [
       "key-library-app"

@@ -13,7 +13,7 @@ const FALLBACK_THREAD = "an agent thread";
 
 /** Thread titles by actor ("agent:<api session id>"), when the agent plugin's thread list
  *  says which actors each thread used (`actors`); otherwise none are known. */
-async function threadTitles(): Promise<Map<string, string>> {
+export async function threadTitles(): Promise<Map<string, string>> {
   const titles = new Map<string, string>();
   try {
     const threads = await bridge().action<{ title?: string; actors?: string[] }[]>("agent.threads", {});

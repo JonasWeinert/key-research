@@ -216,6 +216,134 @@
         }
       },
       {
+        "name": "library.find.all",
+        "title": "Search all workspaces",
+        "description": "library.find in every workspace at once: the same sections (titles and details, in the text, related by meaning) with each hit tagged with its workspaceId and workspaceName. Each workspace keeps its own order; the sections interleave them by rank, first's workspace leading, at most limit hits each. A workspace that fails or takes too long is left out and listed in workspaces with why. kind counts and all are summed.",
+        "mutates": false,
+        "target": "main",
+        "scope": "app",
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "counted": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "filters": {
+              "items": {
+                "type": "object"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "kinds": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "limit": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "phase": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "show": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "text": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "titlesOnly": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "first": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The asking window's workspace: its results lead"
+            }
+          },
+          "type": "object"
+        },
+        "result": {
+          "properties": {
+            "all": {
+              "type": "integer"
+            },
+            "counts": {
+              "type": "object"
+            },
+            "meaning": {
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "pending": {
+              "type": "boolean"
+            },
+            "semantic": {
+              "type": "boolean"
+            },
+            "text": {
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "titles": {
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "workspaces": {
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "titles",
+            "text",
+            "meaning",
+            "pending",
+            "semantic",
+            "workspaces"
+          ],
+          "type": "object"
+        }
+      },
+      {
         "name": "search.index.status",
         "title": "Library indexing status",
         "description": "Read the workspace's existing model, queue, reference and source indexing activity.",
@@ -571,7 +699,8 @@
   "owns": {
     "actions": [
       "search.*",
-      "library.find"
+      "library.find",
+      "library.find.all"
     ],
     "crates": [
       "key-search",

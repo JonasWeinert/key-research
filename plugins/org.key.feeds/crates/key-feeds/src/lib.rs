@@ -4,8 +4,10 @@
 // inbox.rs, `Store::deliver_to_inbox`), which works without feeds. Subscriptions are RSS/Atom feeds
 // (fetched with ETag/Last-Modified, so an unchanged feed costs a 304) or OpenAlex queries: a
 // saved web search with its filters, an author, a journal, a topic, or new works citing the
-// sources of a collection or the library (`cites:`), asked through the `web.openalex` seam
-// (web search's client: polite pool, the key as fallback), or PubMed searches.
+// sources of a collection or the library (`cites:`) or a discovery map's works (`openalexIds`),
+// the works OpenAlex lists as related to a map's works (`related`), asked through the
+// `web.openalex` seam (web search's client: polite pool, the key as fallback), or PubMed
+// searches. A follow can also add what it brings to a collection or a reading list.
 //
 // Checks run when the kernel's scheduler wakes the `poll` job (manifest `scheduling.jobs`,
 // `feeds.poll`): one subscription at a time, each on its own interval with backoff after
@@ -23,7 +25,7 @@ pub mod suggest;
 mod text;
 pub mod web;
 
-use key_plugin::{Host, Instance, arg};
+use key_plugin::{Host, Instance, Service, arg};
 use key_safe_http::CancellationToken;
 use net::{Base, Response, SendError, Transport};
 pub use web::Web;
@@ -85,6 +87,8 @@ const FEED_ACCEPT: &str = "application/rss+xml, application/atom+xml, applicatio
 /// Works asked of OpenAlex per check (the first check takes fewer: the latest only).
 const PAGE: usize = 50;
 const FIRST_PAGE: usize = 25;
+/// The host's seam to org.key.reading's lists.
+pub const READING_LISTS: &str = "reading.lists";
 /// OpenAlex takes at most this many values in one filter.
 const CITES_PER_REQUEST: usize = 50;
 const PURGE_EVERY_MS: i64 = 6 * 60 * 60_000;
@@ -98,6 +102,9 @@ struct Env {
 struct Inner {
     store: Store,
     web: Web,
+    /// Reading lists (the host's `reading.lists` seam: org.key.reading), for follows that add
+    /// what they bring to a list.
+    reading: Option<Service>,
     transport: Box<Transport>,
     env: Mutex<Env>,
     busy: AtomicUsize,
@@ -226,6 +233,7 @@ impl Feeds {
             inner: Arc::new(Inner {
                 store,
                 web,
+                reading: None,
                 transport,
                 env: Mutex::new(Env { online: true, low_power: false }),
                 busy: AtomicUsize::new(0),
@@ -238,9 +246,19 @@ impl Feeds {
         }
     }
 
-    /// The instance the host starts on first use: the workspace's store and the OpenAlex seam.
+    /// The instance the host starts on first use: the workspace's store, the OpenAlex seam and
+    /// reading lists.
     pub fn start(host: &Host) -> Result<Arc<dyn Instance>, String> {
-        Ok(Arc::new(Self::new(host.store.clone(), Web::new(host.service(web::OPENALEX)))))
+        Ok(Arc::new(Self::new(host.store.clone(), Web::new(host.service(web::OPENALEX))).with_reading(host.service(READING_LISTS))))
+    }
+
+    /// With reading lists to add to (`reading.lists`: `add {id, items}` → `{added, …}`). Call it
+    /// before the instance is shared.
+    pub fn with_reading(mut self, reading: Option<Service>) -> Self {
+        if let Some(inner) = Arc::get_mut(&mut self.inner) {
+            inner.reading = reading;
+        }
+        self
     }
 
     pub fn busy(&self) -> bool {
@@ -359,6 +377,14 @@ impl Inner {
                         let _ = self.store.auto_add_inbox_items(ids, &collection);
                     }
                 }
+                // "Also add to a reading list": new items after the first check go to the library
+                // and onto the list (org.key.reading, through the host's `reading.lists`); they
+                // stay in the Inbox as well.
+                if let (Ok(ids), Some(list), Some(_)) = (&added, config_text(&subscription.config, "readingListId"), subscription.checked_at) {
+                    if !ids.is_empty() {
+                        let _ = self.add_to_reading_list(ids, &list);
+                    }
+                }
                 added.map(|ids| ids.len())
             }
             Err(failure) => {
@@ -370,6 +396,17 @@ impl Inner {
         self.busy.fetch_sub(1, Ordering::SeqCst);
         self.checking.lock().unwrap_or_else(|e| e.into_inner()).remove(&subscription.id);
         result
+    }
+
+    /// New Inbox items into the library and onto a reading list: how many the list gained.
+    fn add_to_reading_list(&self, item_ids: &[String], list: &str) -> Result<usize, String> {
+        let reading = self.reading.as_ref().ok_or("Reading lists are turned off")?;
+        let sources: Vec<String> = self.store.auto_add_inbox_sources(item_ids, None)?.into_iter().map(|(id, _)| id).collect();
+        if sources.is_empty() {
+            return Ok(0);
+        }
+        let out = reading("add", &json!({ "id": list, "items": sources })).map_err(|e| e.message)?;
+        Ok(out["added"].as_u64().unwrap_or(0) as usize)
     }
 
     fn check(&self, subscription: &Subscription, cancel: &CancellationToken) -> Result<(Vec<Json>, Check), Failure> {
@@ -502,6 +539,19 @@ impl Inner {
                 }
                 _ => Err("This topic has no OpenAlex id".into()),
             },
+            // A discovery map watched: works citing any of its works (`cites:W1|W2…`, OpenAlex's OR).
+            "citing" if !subscriptions::work_ids(c).is_empty() => {
+                let ids: Vec<String> = subscriptions::work_ids(c).into_iter().take(CITES_PER_REQUEST * 2).collect();
+                Ok((None, ids.chunks(CITES_PER_REQUEST).map(|chunk| vec![format!("cites:{}", chunk.join("|"))]).collect()))
+            }
+            // The works OpenAlex lists as related to the map's works (their `related_works`).
+            "related" => {
+                let related = self.related_ids(c)?;
+                if related.is_empty() {
+                    return Err("OpenAlex lists no related works for these works yet".into());
+                }
+                Ok((None, related.chunks(CITES_PER_REQUEST).map(|chunk| vec![format!("openalex:{}", chunk.join("|"))]).collect()))
+            }
             "citing" => {
                 let ids = self.store.openalex_ids_in(config_text(c, "collectionId").as_deref(), config_text(c, "sourceId").as_deref(), CITES_PER_REQUEST * 2)?;
                 if ids.is_empty() {
@@ -513,12 +563,39 @@ impl Inner {
         }
     }
 
+    /// A `related` follow's works: the `related_works` OpenAlex lists for its works
+    /// (`openalexIds`), at most `CITES_PER_REQUEST * 2`, without the works themselves.
+    fn related_ids(&self, config: &Map<String, Json>) -> Result<Vec<String>, String> {
+        let ids = subscriptions::work_ids(config);
+        if ids.is_empty() {
+            return Err("This follow names no OpenAlex works".into());
+        }
+        let cancel = CancellationToken::active();
+        let mut related: Vec<String> = Vec::new();
+        for chunk in ids.chunks(CITES_PER_REQUEST) {
+            let filter = format!("openalex:{}", chunk.join("|"));
+            let per_page = chunk.len().to_string();
+            let body = self.web.openalex_json("works", &[("filter", &filter), ("per-page", &per_page), ("select", "id,related_works")], &cancel).map_err(|e| e.message)?;
+            for work in body["results"].as_array().into_iter().flatten() {
+                for id in work["related_works"].as_array().into_iter().flatten().filter_map(Json::as_str).map(short) {
+                    if !id.is_empty() && !ids.contains(&id) && !related.contains(&id) {
+                        related.push(id);
+                    }
+                }
+            }
+        }
+        related.truncate(CITES_PER_REQUEST * 2);
+        Ok(related)
+    }
+
     fn openalex_items(&self, subscription: &Subscription, cancel: &CancellationToken) -> Result<Vec<Json>, Failure> {
         let (query, requests) = self.openalex_query(subscription)?;
         let first = subscription.checked_at.is_none() || subscription.cursor.is_none();
-        // After the first check, works published since a while before it (late indexing).
-        let since = subscription.cursor.as_ref().filter(|_| !first).map(|_| civil(subscription.checked_at.unwrap_or(0) - 60 * 86_400_000));
-        let per_page = if first { FIRST_PAGE } else { PAGE }.to_string();
+        // After the first check, works published since a while before it (late indexing). Related
+        // works are mostly older: every check asks for all of them, and the Inbox keeps only
+        // those it has not had.
+        let since = subscription.cursor.as_ref().filter(|_| !first && subscription.kind != "related").map(|_| civil(subscription.checked_at.unwrap_or(0) - 60 * 86_400_000));
+        let per_page = if subscription.kind == "related" { CITES_PER_REQUEST } else if first { FIRST_PAGE } else { PAGE }.to_string();
         let select = format!("{},{EXTRA_FIELDS}", self.web.fields());
         let mut items = Vec::new();
         for mut filters in requests {
@@ -763,5 +840,119 @@ mod tests {
     fn civil_dates() {
         assert_eq!(civil(0), "1970-01-01");
         assert_eq!(civil(1_700_000_000_000), "2023-11-14");
+    }
+
+    // ── A watched discovery map (roadmap L10): `cites:` its works, `related`, a reading list ──
+
+    use std::sync::Mutex as StdMutex;
+
+    struct Watched {
+        feeds: Feeds,
+        asked: Arc<StdMutex<Vec<String>>>,
+        /// Works citing the map, as OpenAlex answers now (a later check finds more).
+        citing: Arc<StdMutex<Vec<&'static str>>>,
+        /// What the reading seam was asked: (list, sources).
+        listed: Arc<StdMutex<Vec<(String, Vec<String>)>>>,
+        _dir: tempfile::TempDir,
+    }
+
+    fn work(id: &str) -> Json {
+        json!({ "id": format!("https://openalex.org/{id}"), "doi": format!("https://doi.org/10.1/{}", id.to_lowercase()), "display_name": format!("Work {id} about maps") })
+    }
+
+    fn map() -> Watched {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let asked: Arc<StdMutex<Vec<String>>> = Default::default();
+        let citing: Arc<StdMutex<Vec<&'static str>>> = Arc::new(StdMutex::new(vec!["W10"]));
+        let listed: Arc<StdMutex<Vec<(String, Vec<String>)>>> = Default::default();
+        let (record, now) = (asked.clone(), citing.clone());
+        let service: key_plugin::Service = Arc::new(move |method: &str, args: &Json| match method {
+            "fields" => Ok(json!("id,doi,display_name")),
+            "parseWork" => Ok(json!({ "title": args["display_name"], "doi": args["doi"].as_str().map(|d| d.trim_start_matches("https://doi.org/").to_string()), "openalexId": args["id"] })),
+            "get" => {
+                let param = |name: &str| args["params"].as_array().into_iter().flatten().find(|p| p[0] == name).and_then(|p| p[1].as_str()).unwrap_or("").to_string();
+                let filter = param("filter");
+                record.lock().unwrap().push(format!("{}?{filter}{}", args["path"].as_str().unwrap_or(""), if param("select") == "id,related_works" { " (related_works)" } else { "" }));
+                if filter.starts_with("cites:") {
+                    return Ok(json!({ "results": now.lock().unwrap().iter().map(|id| work(id)).collect::<Vec<_>>() }));
+                }
+                if param("select") == "id,related_works" {
+                    return Ok(json!({ "results": [
+                        { "id": "https://openalex.org/W1", "related_works": ["https://openalex.org/W20", "https://openalex.org/W2"] },
+                        { "id": "https://openalex.org/W2", "related_works": ["https://openalex.org/W21", "https://openalex.org/W20"] },
+                    ] }));
+                }
+                if let Some(ids) = filter.strip_prefix("openalex:") {
+                    return Ok(json!({ "results": ids.split('|').map(work).collect::<Vec<_>>() }));
+                }
+                Ok(json!({ "results": [] }))
+            }
+            _ => Ok(Json::Null),
+        });
+        let transport: Box<Transport> = Box::new(|_, _, _, _| Err(SendError::Failed("no network in tests".into())));
+        let lists = listed.clone();
+        let reading: key_plugin::Service = Arc::new(move |method: &str, args: &Json| {
+            assert_eq!(method, "add");
+            let items: Vec<String> = serde_json::from_value(args["items"].clone()).unwrap();
+            lists.lock().unwrap().push((args["id"].as_str().unwrap().to_string(), items.clone()));
+            Ok(json!({ "added": items.len() }))
+        });
+        let feeds = Feeds::with(store, Web::new(Some(service)), transport).with_reading(Some(reading));
+        Watched { feeds, asked, citing, listed, _dir: dir }
+    }
+
+    fn follow(m: &Watched, kind: &str, config: Json) -> Subscription {
+        m.feeds.store().save_feed_subscription(&SubscriptionInput { kind: kind.into(), title: Some("The map".into()), config: config.as_object().cloned(), ..Default::default() }).unwrap()
+    }
+
+    #[test]
+    fn a_watched_map_asks_for_works_citing_its_works_in_one_or_request() {
+        let m = map();
+        let s = follow(&m, "citing", json!({ "openalexIds": ["https://openalex.org/W2", "w1", "W2", "not an id"] }));
+        assert_eq!(m.feeds.inner.refresh(&s).unwrap(), 1);
+        assert_eq!(*m.asked.lock().unwrap(), ["works?cites:W1|W2"]);
+        // The same map in another order is the same follow; a collection's citations are not.
+        let found = m.feeds.store().find_feed_subscription("citing", json!({ "openalexIds": ["W2", "W1"] }).as_object().unwrap()).unwrap();
+        assert_eq!(found.map(|f| f.id), Some(s.id));
+        assert!(m.feeds.store().find_feed_subscription("citing", &Map::new()).unwrap().is_none());
+    }
+
+    #[test]
+    fn related_follows_the_works_openalex_lists_as_related() {
+        let m = map();
+        let s = follow(&m, "related", json!({ "openalexIds": ["W2", "W1"] }));
+        // W2 is one of the map's own works: only W20 and W21 come.
+        assert_eq!(m.feeds.inner.refresh(&s).unwrap(), 2);
+        assert_eq!(*m.asked.lock().unwrap(), ["works?openalex:W1|W2 (related_works)", "works?openalex:W20|W21"]);
+        // Later checks ask again without a date (related works are mostly older); nothing new comes twice.
+        let s = m.feeds.store().feed_subscription(&s.id).unwrap().unwrap();
+        assert_eq!(m.feeds.inner.refresh(&s).unwrap(), 0);
+        assert_eq!(m.asked.lock().unwrap().last().unwrap(), "works?openalex:W20|W21");
+        // A follow with no works says so.
+        let none = follow(&m, "related", json!({ "openalexIds": [] }));
+        assert!(m.feeds.inner.refresh(&none).unwrap_err().contains("no OpenAlex works"));
+        assert!(subscriptions::KINDS.contains(&"related"));
+    }
+
+    #[test]
+    fn a_watched_map_adds_new_works_to_its_reading_list_after_the_first_check() {
+        let m = map();
+        let s = follow(&m, "citing", json!({ "openalexIds": ["W1"], "readingListId": "list-1" }));
+        // The first check fills the Inbox only (its backlog does not go onto the list).
+        assert_eq!(m.feeds.inner.refresh(&s).unwrap(), 1);
+        assert!(m.listed.lock().unwrap().is_empty());
+        // A new citing work: into the Inbox, the library and onto the list.
+        m.citing.lock().unwrap().push("W11");
+        let s = m.feeds.store().feed_subscription(&s.id).unwrap().unwrap();
+        assert_eq!(m.feeds.inner.refresh(&s).unwrap(), 1);
+        let listed = m.listed.lock().unwrap().clone();
+        assert_eq!(listed.len(), 1);
+        assert_eq!((listed[0].0.as_str(), listed[0].1.len()), ("list-1", 1));
+        let source = m.feeds.store().source(&listed[0].1[0]).unwrap().unwrap();
+        assert_eq!(source.title(), "Work W11 about maps");
+        // Without reading lists (the plugin off), the Inbox still gets it.
+        let off = Feeds::with(m.feeds.store().clone(), m.feeds.inner.web.clone(), Box::new(|_, _, _, _| Err(SendError::Failed("none".into()))));
+        assert!(off.inner.add_to_reading_list(&["x".into()], "list-1").unwrap_err().contains("turned off"));
     }
 }

@@ -68,6 +68,7 @@
                 "venue",
                 "topic",
                 "citing",
+                "related",
                 "pubmed"
               ]
             },
@@ -94,7 +95,7 @@
       {
         "name": "feeds.subscribe",
         "title": "Follow a feed or alert",
-        "description": "Follow an RSS/Atom feed (found from a page address when needed), an OpenAlex search, author, journal or topic, new citations of a collection or source, or a PubMed search. Checked at once. Returns the subscription, how many items came in and whether it existed.",
+        "description": "Follow an RSS/Atom feed (found from a page address when needed), an OpenAlex search, author, journal or topic, new citations of a collection, a source or a discovery map's works (config openalexIds), the works OpenAlex lists as related to a map's works (related), or a PubMed search; config readingListId also adds what comes to that reading list. Checked at once. Returns the subscription, how many items came in and whether it existed.",
         "mutates": true,
         "params": {
           "type": "object",
@@ -110,6 +111,7 @@
                 "venue",
                 "topic",
                 "citing",
+                "related",
                 "pubmed"
               ]
             },
@@ -321,6 +323,7 @@
                 "venue",
                 "topic",
                 "citing",
+                "related",
                 "pubmed"
               ]
             },

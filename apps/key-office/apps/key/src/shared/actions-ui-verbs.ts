@@ -9,6 +9,7 @@ interface VerbAction { verb: string; payload?(params: Payload): Payload; reply?(
 const placed = ({ placement, ...rest }: Payload) => ({ ...rest, ...(placement ? { placement: (placement as UiPlacement).mode, fromViewId: (placement as UiPlacement).fromViewId } : {}) });
 const value = (reply: unknown) => reply;
 export const UI_VERBS: Partial<Record<UiActionName, VerbAction>> = {
+  "ui.tab.openRef": { verb: "open-ref" },
   "ui.panel.tab": { verb: "panel-tab" },
   "ui.panel.popOut": { verb: "panel-pop-out" },
   "ui.panel.close": { verb: "panel-close" },

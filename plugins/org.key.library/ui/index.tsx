@@ -1,5 +1,5 @@
 // org.key.library in the renderer: Home, the library list, source pages and records that are
-// sources, highlights, the Inbox page and its sidebar row, entity pages, and the sidebar's collections and
+// sources, highlights, the workspace's History, the Inbox page and its sidebar row, entity pages, and the sidebar's collections and
 // Workspace list, the Add-from-source and tag manager sheets and the palette's library rows. The
 // shell draws each through its contribution points.
 import { contributeActivityItem } from "../../../apps/key-office/apps/key/src/renderer/contributions/activity";
@@ -55,6 +55,7 @@ import { FilterLink, FilterLinks, showInLibrary, sourceFilter } from "./filter-l
 import { WorkDetail, previewPath } from "./item-detail";
 import type { LibraryEntities, LibraryLook, LibrarySurfaces } from "./api";
 import { contributeLibrarySettings } from "./settings";
+import { openHistory } from "./history-model";
 // The library's item and context-menu entries, its inspector sections and Quick Look's look of a
 // work found on the web: contributed as these load.
 import "./item-menu";
@@ -69,6 +70,7 @@ const OWNER = "org.key.library";
 const HighlightsPage = lazyComponent(() => import("./HighlightsPage").then((m) => m.default));
 const InboxPage = lazyComponent(() => import("./InboxPage").then((m) => m.default));
 const EntityPage = lazyComponent(() => import("./EntityPage").then((m) => m.default));
+const HistoryPage = lazyComponent(() => import("./HistoryPage").then((m) => m.default));
 
 type Spec = ContentSpec & { docked?: DockedPanel; panelTab?: string };
 const bridge = () => (window as unknown as { key: { openSource(source: LibrarySource): Promise<void>; openSources(workspaceId?: string): Promise<void> } }).key;
@@ -130,6 +132,8 @@ view("sources", "Library", "books", [], ({ invoke, workspaceId, workspaces, view
 
 view("source", "Source", "doc", ["source"], ({ invoke, workspaceId, viewId, spec }) => spec.sourceId && <SourcePage invoke={invoke} workspaceId={workspaceId} sourceId={spec.sourceId} viewId={viewId} docked={spec.docked} />);
 view("highlights", "Highlights", "highlight", [], ({ invoke, workspaceId }) => <HighlightsPage invoke={invoke} workspaceId={workspaceId} />);
+// The workspace's change history (HistoryPage.tsx), one tab per workspace.
+view("history", "History", "changeHistory", [], ({ workspaceId, active }) => <HistoryPage workspaceId={workspaceId} active={active} />);
 view("inbox", "Inbox", "inbox", [], ({ invoke, workspaceId, viewId, active }) => <InboxPage invoke={invoke} workspaceId={workspaceId} viewId={viewId} active={active} />);
 // The Inbox's signals, for what delivers into it (org.key.feeds): changed, looked at, open it,
 // its counts.
@@ -206,6 +210,9 @@ contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "tags", title: 
 });
 contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "highlights", title: "All highlights", icon: "highlight", group: PALETTE_LEAD, order: 80 }, {
   run: ({ workspaceId }) => open({ section: "highlights", workspaceId }),
+});
+contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "history", title: "Show history", icon: "changeHistory", group: PALETTE_LEAD, order: 85, when: "workspace.open" }, {
+  run: ({ workspaceId }) => workspaceId && openHistory(workspaceId),
 });
 // Works found elsewhere (database search) are shown and saved with the library's own parts.
 provideSeam<LibraryWorks>(OWNER, "org.key.library.works", { SourceListItem, inboxCollection, AddToInboxButton, matchLibrary, readerLibraryWorks, addFromSource, ReferenceAside, WorkAside, webResultOf, chooseCollections });

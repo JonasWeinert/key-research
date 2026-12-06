@@ -63,8 +63,8 @@ pub fn ensure_schema(db: &Connection) -> Result<()> {
     db.execute_batch(SCHEMA).map_err(e)
 }
 
-/// rss | openalex | author | venue | topic | citing | pubmed
-pub const KINDS: &[&str] = &["rss", "openalex", "author", "venue", "topic", "citing", "pubmed"];
+/// rss | openalex | author | venue | topic | citing | related | pubmed
+pub const KINDS: &[&str] = &["rss", "openalex", "author", "venue", "topic", "citing", "related", "pubmed"];
 pub const MIN_INTERVAL: i64 = 15;
 pub const MAX_INTERVAL: i64 = 7 * 24 * 60;
 
@@ -173,11 +173,31 @@ pub fn identity(kind: &str, config: &Map<String, Json>) -> String {
         "rss" => format!("rss:{}", pick("url").unwrap_or_default().trim_end_matches('/')),
         "openalex" => format!("openalex:{}|{}", pick("query").unwrap_or_default(), pick("filters").unwrap_or_default()),
         "pubmed" => format!("pubmed:{}", pick("query").unwrap_or_default()),
+        // Works citing a discovery map's works (`openalexIds`), or a collection's or a source's.
+        "citing" if !work_ids(config).is_empty() => format!("citing:works:{}", work_ids(config).join("|")),
         "citing" => format!("citing:{}|{}", pick("collectionId").unwrap_or_default(), pick("sourceId").unwrap_or_default()),
+        "related" => format!("related:{}", work_ids(config).join("|")),
         // A topic narrowed by words is a different follow from the topic.
         "topic" if pick("query").is_some_and(|q| !q.is_empty()) => format!("topic:{}|{}", pick("openalexId").unwrap_or_default(), pick("query").unwrap_or_default()),
         other => format!("{other}:{}", pick("openalexId").or_else(|| pick("orcid")).or_else(|| pick("issn")).unwrap_or_default()),
     }
+}
+
+/// A follow's OpenAlex work ids (`openalexIds`: a discovery map's works), short, upper-cased,
+/// sorted and without repeats, so the same map is the same follow whatever its order.
+pub fn work_ids(config: &Map<String, Json>) -> Vec<String> {
+    let mut ids: Vec<String> = config
+        .get("openalexIds")
+        .and_then(Json::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Json::as_str)
+        .map(|id| id.trim().trim_end_matches('/').rsplit('/').next().unwrap_or("").to_uppercase())
+        .filter(|id| id.len() > 1 && id.starts_with('W') && id[1..].chars().all(|c| c.is_ascii_digit()))
+        .collect();
+    ids.sort();
+    ids.dedup();
+    ids
 }
 
 const COLUMNS: &str = "s.id, s.kind, s.title, s.config, s.interval_minutes, s.paused, s.created_at, s.checked_at, s.next_at, s.failures, s.last_error, s.etag, s.last_modified, s.cursor,

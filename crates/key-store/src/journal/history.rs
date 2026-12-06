@@ -4,12 +4,14 @@
 // pinned checkpoints are never compacted or dropped; undone entries stay after a new
 // operation and can be re-applied, and any entry can be reverted as a new one.
 use super::{
-    Change, ENTRY_COLUMNS, JournalEntry, Move, PairChange, Payload, RowChange, apply_entry, capture, read_entry, record, restore, trash_created,
+    AGENT_KEEP_ENTRIES, Change, ENTRY_COLUMNS, FileRename, JournalEntry, JournalState, MAX_ENTRIES, Move, PairChange, Payload, RowChange, apply_entry, capture, diff,
+    field_label, move_files, read_entry, record, restore, trash_created,
 };
 use crate::{Result, Store, e, now_ms};
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, params, types::Value};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 /// The kind of a checkpoint entry: changes nothing, pinned, skipped by undo and redo.
 pub(super) const CHECKPOINT: &str = "checkpoint";
@@ -164,7 +166,17 @@ fn compact(db: &Connection, before: i64) -> Result<()> {
                 let payload = plain
                     .then(|| serde_json::from_str::<Payload>(&r.get::<_, String>(5).unwrap_or_default()).ok())
                     .flatten()
-                    .filter(|p| !p.changes.is_empty() && p.moves.is_empty() && p.pairs.is_empty() && p.rows.is_empty() && p.created.is_empty() && p.files.is_empty() && p.external.is_empty());
+                    .filter(|p| {
+                        !p.changes.is_empty()
+                            && p.moves.is_empty()
+                            && p.pairs.is_empty()
+                            && p.rows.is_empty()
+                            && p.created.is_empty()
+                            && p.files.is_empty()
+                            && p.external.is_empty()
+                            && p.undoes.is_empty()
+                            && p.redoes.is_empty()
+                    });
                 Ok(Old { seq: r.get(0)?, kind: r.get(1)?, label: r.get(2)?, day: r.get::<_, i64>(3)? / DAY_MS, actor: r.get(4)?, payload })
             })
             .map_err(e)?
@@ -322,14 +334,19 @@ impl Store {
         let inner = if !whole {
             Payload::default()
         } else if reapply {
-            Payload { rows: payload.rows.clone(), moves: payload.moves.clone(), pairs: payload.pairs.clone(), ..Default::default() }
-        } else {
             Payload {
-                rows: payload.rows.iter().rev().map(|r| RowChange { before: r.after.clone(), after: r.before.clone(), ..r.clone() }).collect(),
-                moves: payload.moves.iter().rev().map(|m| Move { from: m.to.clone(), to: m.from.clone(), ..m.clone() }).collect(),
-                pairs: payload.pairs.iter().rev().map(|p| PairChange { added: !p.added, ..p.clone() }).collect(),
+                rows: payload.rows.clone(),
+                moves: payload.moves.clone(),
+                pairs: payload.pairs.clone(),
+                undoes: payload.undoes.clone(),
+                redoes: payload.redoes.clone(),
                 ..Default::default()
             }
+        } else {
+            let mut inverse = inverse(&payload);
+            inverse.changes.clear();
+            inverse.files.clear();
+            inverse
         };
         let created: &[String] = if whole { &payload.created } else { &[] };
         let ids: Vec<String> = changes.iter().map(|(id, _, _)| id.clone()).chain(created.iter().cloned()).collect();
@@ -346,8 +363,333 @@ impl Store {
             recorder.rows.extend(inner.rows.iter().cloned());
             recorder.moves.extend(inner.moves.iter().cloned());
             recorder.pairs.extend(inner.pairs.iter().cloned());
+            recorder.undoes.extend(inner.undoes.iter().copied());
+            recorder.redoes.extend(inner.redoes.iter().copied());
             Ok(())
         })?;
         Ok(Reverted { entry: written, conflicts })
+    }
+}
+
+/// The kind of a roll back's entry.
+pub(super) const ROLLBACK: &str = "rollback";
+/// The most changes one listed entry carries (`more_changes` counts the rest).
+pub const MAX_CHANGES: usize = 30;
+/// Values longer than this (as JSON) are shortened in a listed entry's changes.
+const MAX_VALUE: usize = 200;
+/// Bookkeeping columns of other tables' rows that a listed change leaves out.
+const QUIET_COLUMNS: &[&str] = &["created_at", "updated_at", "modified_at", "indexed_at", "revision"];
+
+/// One value an entry changed, as history lists show it: a source's field (`source_id`) or a
+/// column of another table's row (`table`). Long values are shortened (`truncated`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FieldChange {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub table: Option<String>,
+    /// The field: a source field's key (`properties.<name>` for a property), or a column.
+    pub field: String,
+    /// Its name as the inspector shows it.
+    pub label: String,
+    pub before: Json,
+    pub after: Json,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub truncated: bool,
+}
+
+/// Which entries a history list reads: newest first, `limit` of them (capped as below), only
+/// one source's (`source`) or else only one actor's (`actor`), and only those older than
+/// `before` (the previous page's `next`).
+#[derive(Clone, Debug, Default)]
+pub struct HistoryQuery<'a> {
+    pub limit: usize,
+    pub actor: Option<&'a str>,
+    pub source: Option<&'a str>,
+    pub before: Option<i64>,
+}
+
+/// A page of the history: the next undo and redo, the entries with their changes, and the
+/// cursor of the page after it (`None` at the end).
+#[derive(Clone, Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryPage {
+    #[serde(flatten)]
+    pub state: JournalState,
+    pub next: Option<i64>,
+}
+
+/// What `rollback` did: the one entry it wrote, or (without `force`) only the conflicts.
+#[derive(Clone, Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RolledBack {
+    pub entry: Option<JournalEntry>,
+    pub conflicts: Vec<Conflict>,
+    /// The entries rolled back, newest first.
+    pub undone: Vec<i64>,
+    /// Of those, the ones that also changed data outside the library (a linked review's
+    /// events): that part stays, as with undoing such an entry on its own.
+    pub outside: Vec<i64>,
+}
+
+/// The reverse of a payload: what undoing it writes, as an entry of its own.
+pub(super) fn inverse(p: &Payload) -> Payload {
+    Payload {
+        changes: p.changes.iter().rev().map(|c| Change { id: c.id.clone(), before: c.after.clone(), after: c.before.clone() }).collect(),
+        rows: p.rows.iter().rev().map(|r| RowChange { before: r.after.clone(), after: r.before.clone(), ..r.clone() }).collect(),
+        moves: p.moves.iter().rev().map(|m| Move { from: m.to.clone(), to: m.from.clone(), ..m.clone() }).collect(),
+        pairs: p.pairs.iter().rev().map(|x| PairChange { added: !x.added, ..x.clone() }).collect(),
+        files: p.files.iter().rev().map(|f| FileRename { from: f.to.clone(), to: f.from.clone(), ..f.clone() }).collect(),
+        undoes: p.redoes.clone(),
+        redoes: p.undoes.clone(),
+        ..Default::default()
+    }
+}
+
+/// `value`, shortened to about `MAX_VALUE` characters of JSON, and whether it was.
+fn shorten(value: &Json) -> (Json, bool) {
+    if value.to_string().len() <= MAX_VALUE {
+        return (value.clone(), false);
+    }
+    match value {
+        Json::String(text) => (Json::String(text.chars().take(MAX_VALUE).collect()), true),
+        Json::Array(items) => {
+            let (mut out, mut size) = (Vec::new(), 2);
+            for item in items {
+                let (item, _) = shorten(item);
+                let n = item.to_string().len() + 1;
+                if size + n > MAX_VALUE && !out.is_empty() {
+                    break;
+                }
+                size += n;
+                out.push(item);
+            }
+            (Json::Array(out), true)
+        }
+        Json::Object(map) => {
+            let (mut out, mut size) = (Map::new(), 2);
+            for (key, item) in map {
+                let (item, _) = shorten(item);
+                let n = key.len() + item.to_string().len() + 4;
+                if size + n > MAX_VALUE && !out.is_empty() {
+                    break;
+                }
+                size += n;
+                out.insert(key.clone(), item);
+            }
+            (Json::Object(out), true)
+        }
+        other => (other.clone(), false),
+    }
+}
+
+fn field_change(source_id: Option<&str>, table: Option<&str>, field: String, label: String, before: &Json, after: &Json) -> FieldChange {
+    let ((before, cut_before), (after, cut_after)) = (shorten(before), shorten(after));
+    FieldChange { source_id: source_id.map(String::from), table: table.map(String::from), field, label, before, after, truncated: cut_before || cut_after }
+}
+
+/// Collection ids as their names (the id when the collection is gone).
+fn collection_names(db: &Connection, ids: &Json) -> Result<Json> {
+    let Some(ids) = ids.as_array() else { return Ok(ids.clone()) };
+    let mut statement = db.prepare_cached("SELECT name FROM collections WHERE id = ?1").map_err(e)?;
+    let mut names = Vec::new();
+    for id in ids {
+        let name: Option<String> = match id.as_str() {
+            Some(id) => statement.query_row([id], |r| r.get(0)).optional().map_err(e)?,
+            None => None,
+        };
+        names.push(name.map_or_else(|| id.clone(), Json::String));
+    }
+    Ok(Json::Array(names))
+}
+
+/// The values an entry changed, at most `MAX_CHANGES` of them, and how many more there are.
+/// Sources' fields (each property on its own, collections by name, the Trash as yes or no;
+/// the edited-by-hand marks left out) and the columns of other tables' rows it updated (added
+/// and removed rows are said by the entry's label).
+pub(super) fn entry_changes(db: &Connection, payload: &Payload) -> Result<(Vec<FieldChange>, usize)> {
+    const NULL: Json = Json::Null;
+    let mut out = Vec::new();
+    for change in &payload.changes {
+        let id = Some(change.id.as_str());
+        let keys: BTreeSet<&String> = change.before.keys().chain(change.after.keys()).collect();
+        for key in keys {
+            let (before, after) = (change.before.get(key).unwrap_or(&NULL), change.after.get(key).unwrap_or(&NULL));
+            match key.as_str() {
+                "editedFields" => {}
+                "properties" => {
+                    let empty = Map::new();
+                    let (b, a) = (before.as_object().unwrap_or(&empty), after.as_object().unwrap_or(&empty));
+                    for name in b.keys().chain(a.keys()).collect::<BTreeSet<_>>() {
+                        let (x, y) = (b.get(name).unwrap_or(&NULL), a.get(name).unwrap_or(&NULL));
+                        if x != y {
+                            out.push(field_change(id, None, format!("properties.{name}"), name.clone(), x, y));
+                        }
+                    }
+                }
+                "trashedAt" => out.push(field_change(id, None, key.clone(), "in the Trash".into(), &Json::Bool(!before.is_null()), &Json::Bool(!after.is_null()))),
+                "collections" => out.push(field_change(id, None, key.clone(), "collections".into(), &collection_names(db, before)?, &collection_names(db, after)?)),
+                _ => out.push(field_change(id, None, key.clone(), field_label(key), before, after)),
+            }
+        }
+    }
+    for row in &payload.rows {
+        let (Some(before), Some(after)) = (&row.before, &row.after) else { continue };
+        for column in before.keys().chain(after.keys()).collect::<BTreeSet<_>>() {
+            let (x, y) = (before.get(column).unwrap_or(&NULL), after.get(column).unwrap_or(&NULL));
+            if x != y && !QUIET_COLUMNS.contains(&column.as_str()) && !row.key.contains_key(column) {
+                out.push(field_change(None, Some(&row.table), column.clone(), column.replace('_', " "), x, y));
+            }
+        }
+    }
+    let more = out.len().saturating_sub(MAX_CHANGES);
+    out.truncate(MAX_CHANGES);
+    Ok((out, more))
+}
+
+impl Store {
+    /// A page of the history, newest first, each entry with the values it changed. At most
+    /// `MAX_ENTRIES` a page (an actor's: `AGENT_KEEP_ENTRIES`); `next` reads the page after.
+    pub fn history_page(&self, query: &HistoryQuery) -> Result<HistoryPage> {
+        let mut state = self.journal_state(0)?;
+        let cap = if query.source.is_none() && query.actor.is_some() { AGENT_KEEP_ENTRIES } else { MAX_ENTRIES };
+        let limit = query.limit.min(cap as usize);
+        let mut sql = format!("SELECT {ENTRY_COLUMNS} FROM journal WHERE seq < ?1");
+        let mut values = vec![Value::Integer(query.before.unwrap_or(i64::MAX))];
+        if let Some(source) = query.source {
+            sql.push_str(" AND seq IN (SELECT seq FROM journal_sources WHERE source_id = ?2)");
+            values.push(Value::Text(source.into()));
+        } else if let Some(actor) = query.actor {
+            sql.push_str(" AND actor = ?2");
+            values.push(Value::Text(actor.into()));
+        }
+        sql.push_str(&format!(" ORDER BY seq DESC LIMIT {}", limit + 1));
+        let db = self.read()?;
+        let mut statement = db.prepare(&sql).map_err(e)?;
+        let rows: Vec<(JournalEntry, String)> =
+            statement.query_map(rusqlite::params_from_iter(values.iter()), read_entry).map_err(e)?.collect::<std::result::Result<_, _>>().map_err(e)?;
+        let more = rows.len() > limit;
+        let mut entries = Vec::with_capacity(rows.len().min(limit));
+        for (mut entry, payload) in rows.into_iter().take(limit) {
+            if let Ok(payload) = serde_json::from_str::<Payload>(&payload) {
+                (entry.changes, entry.more_changes) = entry_changes(&db, &payload)?;
+            }
+            entries.push(entry);
+        }
+        let next = if more && limit > 0 { entries.last().map(|e| e.seq) } else { None };
+        state.entries = entries;
+        Ok(HistoryPage { state, next })
+    }
+
+    /// Rolls back to entry `seq`: every later entry still in effect (checkpoints aside) is
+    /// undone as a whole, newest first; with `source`, only the later entries that changed
+    /// that source (all their changes, other items' too). One transaction, journaled as one
+    /// entry, so one Undo puts it all back, and the rolled-back entries show as undone until
+    /// then. Values changed since the entries wrote them are conflicts: without `force`
+    /// nothing is written and they come back to warn about.
+    pub fn rollback(&self, seq: i64, source: Option<&str>, force: bool) -> Result<RolledBack> {
+        let db = self.db()?;
+        let tx = db.unchecked_transaction().map_err(e)?;
+        let target: Option<String> = tx.query_row("SELECT label FROM journal WHERE seq = ?1", [seq], |r| r.get(0)).optional().map_err(e)?;
+        let Some(target) = target else { return Err("That history entry is gone".into()) };
+        let mut sql = format!("SELECT {ENTRY_COLUMNS} FROM journal WHERE seq > ?1 AND undone = 0 AND kind != '{CHECKPOINT}'");
+        let mut values = vec![Value::Integer(seq)];
+        if let Some(source) = source {
+            sql.push_str(" AND seq IN (SELECT seq FROM journal_sources WHERE source_id = ?2)");
+            values.push(Value::Text(source.into()));
+        }
+        sql.push_str(" ORDER BY seq DESC");
+        let later: Vec<(JournalEntry, Payload)> = {
+            let mut statement = tx.prepare(&sql).map_err(e)?;
+            let rows = statement.query_map(rusqlite::params_from_iter(values.iter()), read_entry).map_err(e)?;
+            let mut later = Vec::new();
+            for row in rows {
+                let (entry, payload) = row.map_err(e)?;
+                later.push((entry, serde_json::from_str::<Payload>(&payload).map_err(e)?));
+            }
+            later
+        };
+        if later.is_empty() {
+            return Err("No later changes to roll back".into());
+        }
+        // The value each field should have now: what the newest of the entries left there.
+        let mut conflicts = Vec::new();
+        let mut current: HashMap<String, Map<String, Json>> = HashMap::new();
+        let mut seen = HashSet::new();
+        for change in later.iter().flat_map(|(_, p)| &p.changes) {
+            for (field, expected) in change.after.iter().filter(|(k, _)| *k != "editedFields") {
+                if !seen.insert((change.id.clone(), field.clone())) {
+                    continue;
+                }
+                if !current.contains_key(&change.id) {
+                    current.insert(change.id.clone(), capture(&tx, &change.id)?.unwrap_or_default());
+                }
+                let now = current[&change.id].get(field).cloned().unwrap_or(Json::Null);
+                if &now != expected {
+                    conflicts.push(Conflict { id: change.id.clone(), field: field.clone(), expected: expected.clone(), current: now });
+                }
+            }
+        }
+        if !conflicts.is_empty() && !force {
+            return Ok(RolledBack { conflicts, ..Default::default() });
+        }
+        // The sources it changes, as they are now.
+        let mut order: Vec<String> = Vec::new();
+        let mut before: HashMap<String, Map<String, Json>> = HashMap::new();
+        for id in later.iter().flat_map(|(_, p)| p.changes.iter().map(|c| &c.id).chain(&p.created)) {
+            if before.contains_key(id) {
+                continue;
+            }
+            if let Some(state) = capture(&tx, id)? {
+                order.push(id.clone());
+                before.insert(id.clone(), state);
+            }
+        }
+        let mut payload = Payload::default();
+        let (mut undone, mut outside) = (Vec::new(), Vec::new());
+        for (entry, p) in &later {
+            apply_entry(&tx, p, true)?;
+            tx.execute("UPDATE journal SET undone = 1, dropped = 1 WHERE seq = ?1", [entry.seq]).map_err(e)?;
+            let reverse = inverse(p);
+            // One row changed by several entries: from how it is now to how it was.
+            for row in reverse.rows {
+                match payload.rows.iter_mut().find(|r| r.table == row.table && r.key == row.key) {
+                    Some(found) => found.after = row.after,
+                    None => payload.rows.push(row),
+                }
+            }
+            payload.moves.extend(reverse.moves);
+            payload.pairs.extend(reverse.pairs);
+            payload.files.extend(reverse.files);
+            undone.push(entry.seq);
+            if !p.external.is_empty() {
+                outside.push(entry.seq);
+            }
+        }
+        payload.rows.retain(|r| r.before != r.after);
+        for id in &order {
+            let after = capture(&tx, id)?.unwrap_or_default();
+            let (b, a) = diff(&before[id], &after);
+            if !b.is_empty() {
+                payload.changes.push(Change { id: id.clone(), before: b, after: a });
+            }
+        }
+        payload.undoes = undone.clone();
+        // Files on disk last, put back if the transaction does not commit.
+        let renames: Vec<(String, String)> = payload.files.iter().map(|f| (f.from.clone(), f.to.clone())).collect();
+        move_files(&renames)?;
+        let back = || {
+            let back: Vec<(String, String)> = renames.iter().rev().map(|(f, t)| (t.clone(), f.clone())).collect();
+            let _ = move_files(&back);
+        };
+        let entry = match record(&tx, ROLLBACK, &format!("Roll back to: {target}"), payload).and_then(|entry| tx.commit().map_err(e).map(|()| entry)) {
+            Ok(entry) => entry,
+            Err(error) => {
+                back();
+                return Err(error);
+            }
+        };
+        Ok(RolledBack { entry: Some(entry), conflicts, undone, outside })
     }
 }

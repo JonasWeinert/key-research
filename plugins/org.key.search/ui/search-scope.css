@@ -1,0 +1,28 @@
+/* S8: the search's scope toggle (This workspace | All workspaces) and a hit's workspace. */
+.kx-search-scope {
+  flex: none;
+}
+.kx-search-scope button {
+  width: auto;
+  padding: 0 12px;
+  font: inherit;
+  font-size: var(--kx-font-size-small);
+  white-space: nowrap;
+}
+.kx-found-workspace {
+  flex: none;
+  max-width: 14em;
+  overflow: hidden;
+  padding: 0 8px;
+  border-radius: var(--kx-radius-sm);
+  background: var(--kx-fill);
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kx-found-left-out {
+  margin: 4px 0;
+  color: var(--kx-text-3);
+  font-size: var(--kx-font-size-caption);
+}

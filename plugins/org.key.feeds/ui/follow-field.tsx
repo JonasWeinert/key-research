@@ -41,7 +41,7 @@ const CHIPS: [Chip, string][] = [
   ["feed", "Feed"],
 ];
 const AS_LABEL: Record<As, string> = { person: "Person", journal: "Journal", topic: "Topic", words: "Search alert", citations: "Citation alert", feed: "Feed" };
-const AS_OF_KIND: Record<FeedKind, As> = { author: "person", venue: "journal", topic: "topic", openalex: "words", pubmed: "words", citing: "citations", rss: "feed" };
+const AS_OF_KIND: Record<FeedKind, As> = { author: "person", venue: "journal", topic: "topic", openalex: "words", pubmed: "words", citing: "citations", related: "citations", rss: "feed" };
 
 interface Candidate {
   key: string;
@@ -135,6 +135,8 @@ function subOf(s: Suggestion, fromLibrary: boolean): string {
       return s.code ? `arXiv listing ${s.code}` : "A feed found at this address";
     case "citing":
       return "Citation alert";
+    case "related":
+      return "Related works";
   }
 }
 

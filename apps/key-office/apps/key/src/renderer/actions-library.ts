@@ -82,6 +82,22 @@ export type SourceAgentProvenance = { fields: Record<string, AgentMark>; tags: R
 
 /** A field the source page shows for an item type. */
 export type ItemTypeField = { key: string; label: string; kind?: string };
+/** How long a workspace's history is kept (key-store HistorySettings). */
+export interface HistorySettings {
+  /** Days a change is kept; null: forever. */
+  keepDays: number | null;
+  /** The most the history may take, in bytes; null: no limit. */
+  maxBytes: number | null;
+  /** Changes older than this many days are combined. */
+  compactAfterDays: number;
+}
+/** The size of a workspace's history (key-store history_stats). */
+export interface HistoryStats {
+  entries: number;
+  pinned: number;
+  bytes: number;
+  oldest: number | null;
+}
 export interface LibraryActionContract {
   "fill.property.apply": [{ hash: string; name: string; value: string | number | boolean; expectedValue: unknown; provenance: unknown }, null];
   "fill.property.copyKnown": [{ hashes: string[]; name: string; input: string }, { filled: number; skipped: number; method: string }];
@@ -246,12 +262,20 @@ export interface LibraryActionContract {
   "note.delete": [Id, null];
   "history.undo": [Empty, HistoryStep];
   "history.redo": [Empty, HistoryStep];
-  /** `actor`: only the entries that actor made ("agent:<threadId>"). */
-  "history.list": [{ limit?: number | null; actor?: string | null; sourceId?: string | null }, { undo: JournalEntry | null; redo: JournalEntry | null; entries: JournalEntry[] }];
+  /** `actor`: only the entries that actor made ("agent:<threadId>"); `before`: entries older than that seq (the last page's `next`, null at the end). Entries carry `changes` (the values they wrote). */
+  "history.list": [{ limit?: number | null; actor?: string | null; sourceId?: string | null; before?: number | null }, { undo: JournalEntry | null; redo: JournalEntry | null; entries: JournalEntry[]; next?: number | null }];
   /** One entry undone out of order; later edits keep theirs. */
   "history.undoEntry": [{ seq: number }, HistoryStep];
   /** The reverse of one entry as a new one (an undone entry is re-applied); changed values come back as conflicts unless `force`. */
   "history.revert": [{ seq: number; fields?: string[] | null; force?: boolean | null }, { entry: JournalEntry | null; conflicts: { id: string; field: string; expected: unknown; current: unknown }[]; state: Record<string, unknown> }];
+  /** Every later entry (with sourceId: the later entries that changed that source) undone in one step one Undo reverses; changed values come back as conflicts and nothing is written unless `force`. */
+  "history.rollback": [{ seq: number; sourceId?: string | null; force?: boolean | null }, { entry: JournalEntry | null; conflicts: { id: string; field: string; expected: unknown; current: unknown }[]; undone: number[]; outside: number[]; state: Record<string, unknown> }];
+  /** Keeps (or stops keeping) one entry past the history's limits; false when there is no such entry. */
+  "history.pin": [{ seq: number; pinned: boolean }, boolean];
+  "history.settings.get": [Empty, HistorySettings];
+  /** All three fields, applied at once: a shorter keep time removes older entries for good. */
+  "history.settings.set": [HistorySettings, HistorySettings];
+  "history.stats": [Empty, HistoryStats];
   /** Every entry an agent thread made, undone newest first; entries with changes outside the library are skipped. */
   "history.undoActor": [{ actor: string }, { undone: JournalEntry[]; skipped: number[]; state: Record<string, unknown> }];
   /** Which tags and fields an agent thread set and the person has not touched since (key-store journal.rs). */
@@ -282,6 +306,8 @@ export interface LibraryActionContract {
   "library.inbox.markRead": [InboxQuery, number];
   "library.inbox.counts": [{ since?: number | null }, InboxCounts];
   "library.find": [{ text?: string | null; kinds?: string[] | null; titlesOnly?: boolean | null; limit?: number | null; filters?: object[] | null; item?: object | null; show?: string[] | null; counted?: boolean | null; phase?: string | null }, HostFind];
+  /** S8: library.find in every workspace (main's fan-out); no workspaceId. */
+  "library.find.all": [{ text?: string | null; kinds?: string[] | null; titlesOnly?: boolean | null; limit?: number | null; filters?: object[] | null; show?: string[] | null; counted?: boolean | null; phase?: string | null; first?: string | null }, HostFind & { workspaces: { workspaceId: string; workspaceName: string; ok: boolean; timedOut?: boolean; error?: string; all: number }[] }];
   "library.scholarly.lookup": [{ resource: string }, import("@key-reader/engines/types").ScholarlyMetadata];
 }
 /** A work's place: in the Inbox (its item), in the library (its source) or neither. */

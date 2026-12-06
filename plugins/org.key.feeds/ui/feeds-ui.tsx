@@ -11,7 +11,7 @@ import { Icon, type IconName } from "../../../apps/key-office/apps/key/src/rende
 import { toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { feedsAction } from "./actions";
 
-export type FeedKind = "rss" | "openalex" | "author" | "venue" | "topic" | "citing" | "pubmed";
+export type FeedKind = "rss" | "openalex" | "author" | "venue" | "topic" | "citing" | "related" | "pubmed";
 export interface Subscription {
   id: string;
   kind: FeedKind;
@@ -58,6 +58,7 @@ export const KIND_LABEL: Record<FeedKind, string> = {
   venue: "Journal",
   topic: "Topic",
   citing: "Citation alert",
+  related: "Related works",
   pubmed: "PubMed search",
 };
 /** Headings for the list of what is followed, grouped by kind. */
@@ -68,9 +69,10 @@ export const KIND_GROUP: Record<FeedKind, string> = {
   openalex: "Search alerts",
   pubmed: "PubMed searches",
   citing: "Citation alerts",
+  related: "Related works",
   rss: "Feeds and listings",
 };
-export const KIND_ORDER: FeedKind[] = ["venue", "author", "topic", "openalex", "pubmed", "citing", "rss"];
+export const KIND_ORDER: FeedKind[] = ["venue", "author", "topic", "openalex", "pubmed", "citing", "related", "rss"];
 export const FEED_KIND_ICON: Record<FeedKind, IconName> = {
   rss: "feed",
   openalex: "databaseSearch",
@@ -78,6 +80,7 @@ export const FEED_KIND_ICON: Record<FeedKind, IconName> = {
   venue: "journal",
   topic: "topic",
   citing: "citedBy",
+  related: "related",
   pubmed: "databaseSearch",
 };
 
@@ -94,6 +97,7 @@ export function whyHere(item: InboxItem, subscriptions: Subscription[]) {
     openalex: `It is a new result for your search alert “${first.title}”`,
     pubmed: `It is a new result for your ${first.title}`,
     citing: `It cites works in ${first.title.replace(/^Citing /, "")}`,
+    related: `OpenAlex lists it as related to ${first.title.replace(/^Related to /, "")}`,
     rss: `It is new in the feed ${first.title}`,
   };
   const more = subs.length > 1 ? `; ${subs.length - 1} more of what you follow found it too` : "";

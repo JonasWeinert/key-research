@@ -269,6 +269,26 @@ pub fn literature_runs(plugins: Arc<std::sync::OnceLock<std::sync::Weak<key_plug
     })
 }
 
+/// `reading.lists`: org.key.reading's lists, for a follow that adds what it brings to one
+/// (org.key.feeds): `add {id, items}` → `{added, list}`; refused, with the reason, while Reading
+/// list is off.
+pub fn reading_lists(packages: super::citations::Packages) -> Service {
+    Arc::new(move |method: &str, args: &Json| match method {
+        "add" => {
+            let plugins = packages.get().and_then(std::sync::Weak::upgrade).ok_or_else(|| ServiceError::from("Reading lists are not ready".to_string()))?;
+            if !plugins.answers("reading_list_add") {
+                return Err(ServiceError::from("Reading list is turned off in Settings › Plugins".to_string()));
+            }
+            match plugins.dispatch("reading_list_add", args) {
+                Some(Ok(v)) => Ok(v),
+                Some(Err(e)) => Err(ServiceError::from(e)),
+                None => Err(ServiceError::from("Reading list is turned off in Settings › Plugins".to_string())),
+            }
+        }
+        other => Err(missing("reading.lists", other)),
+    })
+}
+
 /// `bibtex.records`: a bibliography file's records, read by org.key.citations' formats
 /// (key-biblio) through the host's bridge; refused, with the reason, while Citations is off.
 pub fn bibtex_records(packages: super::citations::Packages) -> Service {

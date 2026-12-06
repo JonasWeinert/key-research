@@ -24,6 +24,12 @@ type ReadState = "unread" | "reading" | "read";
 const STATUS_LABEL: Record<ReadState, string> = { unread: "Unread", reading: "In progress", read: "Read" };
 const statusOf = (source: Pick<Source, "readState">): ReadState => (source.readState === "reading" || source.readState === "read" ? source.readState : "unread");
 
+/** Pages seen over the page count as a percentage ("40%"), as text while the reading list is off. */
+export function progressPercent(source: Pick<Source, "pagesRead" | "pageCount">): string {
+  if (!source.pageCount || source.pageCount <= 0) return "";
+  return `${Math.round((Math.min(source.pagesRead ?? 0, source.pageCount) / source.pageCount) * 100)}%`;
+}
+
 export const SOURCE_SORTS: [string, string][] = [
   ["added", "Date added"],
   ["title", "Title"],
@@ -36,6 +42,7 @@ export const SOURCE_SORTS: [string, string][] = [
   ["citationKey", "Citation key"],
   ["status", "Reading status"],
   ["lastRead", "Last read"],
+  ["progress", "Reading progress"],
 ];
 export const DEFAULT_SORTS: SortLevel[] = [{ field: "added", descending: true }];
 /** Built-in fields the library can be grouped by (properties are added per workspace). */
@@ -79,7 +86,10 @@ export function useSourceColumns({
   // Handlers change every render; the columns only when what they show changes.
   const latest = useRef({ onCommit, onEditProperty });
   // The Status column's control is the reading list's (org.key.reading); text while it is off.
-  const Control = useSeam<ReadingUi>("org.key.reading.status")?.StatusControl;
+  const readingUi = useSeam<ReadingUi>("org.key.reading.status");
+  const Control = readingUi?.StatusControl;
+  // The Progress column's cell (pages seen of the page count) is the reading list's too.
+  const Progress = readingUi?.ProgressCell;
   latest.current = { onCommit, onEditProperty };
   return useMemo(() => {
     const names = new Map(collections.map((c) => [c.id, c.name]));
@@ -131,6 +141,15 @@ export function useSourceColumns({
           reading && Control ? <Control invoke={reading.invoke} workspaceId={reading.workspaceId} ids={[s.id]} status={statusOf(s)} /> : STATUS_LABEL[statusOf(s)],
       },
       { id: "lastRead", label: "Last read", width: 100, hidden: true, sortField: "lastRead", render: (s) => <span className="kx-cell-muted">{s.lastReadAt ? relativeDate(s.lastReadAt) : ""}</span> },
+      {
+        id: "progress",
+        label: "Progress",
+        width: 90,
+        hidden: true,
+        numeric: true,
+        sortField: "progress",
+        render: (s) => (Progress ? <Progress pagesRead={s.pagesRead} pageCount={s.pageCount} /> : progressPercent(s)),
+      },
     ];
     const properties = definitions.map<DatabaseColumn<Source>>((d) => ({
       id: `property:${d.name}`,
@@ -144,7 +163,7 @@ export function useSourceColumns({
       render: (s) => <PropertyCell definition={d} source={s} onCommit={(value) => latest.current.onCommit(s, d.name, value)} />,
     }));
     return [...builtIn, ...properties];
-  }, [definitions, collections, zotero, reading?.invoke, reading?.workspaceId, Control]);
+  }, [definitions, collections, zotero, reading?.invoke, reading?.workspaceId, Control, Progress]);
 }
 
 /** Older libraries remembered their shown properties separately; they become shown columns. */

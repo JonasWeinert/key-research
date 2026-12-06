@@ -38,7 +38,7 @@ fn example(schema: &Value) -> Value {
         }
         "string" => json!(""),
         "array" => json!([]),
-        "integer" | "number" => json!(0),
+        "integer" | "number" => schema.get("minimum").cloned().unwrap_or(json!(0)),
         "boolean" => json!(false),
         "null" => Value::Null,
         other => panic!("Unhandled schema type {other}"),

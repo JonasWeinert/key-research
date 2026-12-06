@@ -46,6 +46,7 @@ import "../../../../apps/key-office/apps/key/src/renderer/palette.css";
 import "../../../../apps/key-office/apps/key/src/renderer/search-popup.css";
 import "../../../org.key.citations/ui/cite-finder/cite-finder.css";
 import "./search-picker.css";
+import { ScopeToggle, foreignWorkspace, leftOut, openElsewhere, useAnnounceResults, useSearchScope, useSeveralWorkspaces } from "../search-scope";
 
 /** "p. 4": a locator as text (org.key.citations' cite query; nothing while it is off). */
 const locatorText = (locator: Parameters<CitationsFinder["locatorText"]>[0]) => citationsFinder()?.locatorText(locator) ?? "";
@@ -247,7 +248,12 @@ function SearchPickerBody(props: SearchPickerProps & { webUi: WebSearchSeam | un
     [parsed.text, parsed.year, filters, kinds, citing],
   );
   const searching = !!(q || parsed.year || filters.length);
-  const result = useFind(!citing || searching ? invoke : undefined, workspaceId, findState, citing ? 16 : 12);
+  // S8: the search window searches this workspace or all of them, as this window last chose
+  // (citing stays in this workspace's library).
+  const [scopeChosen, setScope] = useSearchScope();
+  const several = useSeveralWorkspaces();
+  const scope = several && !citing ? scopeChosen : "workspace";
+  const result = useFind(!citing || searching ? invoke : undefined, workspaceId, findState, citing ? 16 : 12, scope === "all");
   const online = tab === "online";
   const webQuery = citing ? [parsed.text, parsed.year].filter(Boolean).join(" ") : text;
   const web = webUi ? webUi.useWebSearch(invoke, workspaceId, webQuery, online, citing ? NO_TOKENS : filters) : NO_WEB_SEARCH;
@@ -342,6 +348,9 @@ function SearchPickerBody(props: SearchPickerProps & { webUi: WebSearchSeam | un
   }, [online, citing, searching, result, commands, q, empty, webQuery, web.hits, web.providers, web.none, web.online, web.filtered, engine, commandsFirst, options?.cited, cite.openIds, cite.recent]);
 
   const rows = groups.flatMap((g) => g.rows);
+  const found = rows.flatMap((r) => (r.type === "item" ? [r.group.item] : []));
+  useAnnounceResults(scope, searching && !online, result.found.pending, found.length, new Set(found.map((f) => f.workspaceId ?? workspaceId)).size);
+  const missed = scope === "all" && searching ? leftOut(result.workspaces) : undefined;
   const groupStarts = groups.reduce<number[]>((starts, g, i) => [...starts, i ? starts[i - 1] + groups[i - 1].rows.length : 0], []);
   const current = rows[Math.min(active, rows.length - 1)];
   // Quick Look (⌘Y, or Space in search mode) steps through the results it can show with ↑↓,
@@ -396,6 +405,13 @@ function SearchPickerBody(props: SearchPickerProps & { webUi: WebSearchSeam | un
   // ── Actions ────────────────────────────────────────────────────────────────
 
   const openFound = (found: Found, beside: boolean) => {
+    // A hit from another workspace opens in that workspace's window.
+    if (foreignWorkspace(found, workspaceId)) {
+      remember(workspaceId, text);
+      onClose();
+      openElsewhere(found, workspaceId);
+      return;
+    }
     remember(workspaceId, text, found);
     onClose();
     if (found.kind === "source" && found.sourceKind === "web" && (found.passageText || found.snippet)) return void webReader?.openWebSearchHit(workspaceId, found, beside ? { placement: "split", fromViewId: shellContext().viewId } : {});
@@ -455,13 +471,13 @@ function SearchPickerBody(props: SearchPickerProps & { webUi: WebSearchSeam | un
     primary(row);
   };
   const copyRow = (row: Row | undefined) => {
-    if (row?.type === "item") return void copyItemCitation(invoke, workspaceId, [row.group.item]);
+    if (row?.type === "item") return void (foreignWorkspace(row.group.item, workspaceId) || copyItemCitation(invoke, workspaceId, [row.group.item]));
     if (row?.type === "web") return void webUi?.copyCitation(row.hit);
     if (row?.type === "work" && !row.id.startsWith("doc:")) return void copyItemCitation(invoke, workspaceId, [{ kind: "source", id: row.id }]);
   };
   // V7: ⇧⌘A, the in-text citation of a library row (it pastes in Key as a live citation).
   const copyRowInText = (row: Row | undefined) => {
-    if (row?.type === "item") return void copyInTextCitation(invoke, workspaceId, [row.group.item]);
+    if (row?.type === "item") return void (foreignWorkspace(row.group.item, workspaceId) || copyInTextCitation(invoke, workspaceId, [row.group.item]));
     if (row?.type === "work" && !row.id.startsWith("doc:")) return void copyInTextCitation(invoke, workspaceId, [{ kind: "source", id: row.id }]);
   };
   const openDetail = (row: Row | undefined) => {
@@ -498,7 +514,7 @@ function SearchPickerBody(props: SearchPickerProps & { webUi: WebSearchSeam | un
   }, [sliding]);
 
   const handlers: RowHandlers = { onActive: setActive, onPrimary: primary, onSecondary: secondary, onDetail: openDetail, onCopyCitation: copyRow, onToggle: toggle };
-  const ctx: RowContext = { mode, narrow, pattern, query: webQuery.trim() || text.trim(), web, adder, webUi, works: cite.works, counts: cite.counts, chosen: cite.has, adding: cite.adding, editing, locator: parsed.locator };
+  const ctx: RowContext = { mode, narrow, pattern, query: webQuery.trim() || text.trim(), web, adder, webUi, works: cite.works, counts: cite.counts, chosen: cite.has, adding: cite.adding, editing, locator: parsed.locator, workspaceId };
 
   // ── Pills ──────────────────────────────────────────────────────────────────
 
@@ -603,6 +619,8 @@ function SearchPickerBody(props: SearchPickerProps & { webUi: WebSearchSeam | un
           ? "Searching…"
           : `Nothing matches “${q}”`;
 
+  // A hit's details are read in its own workspace.
+  const rowWorkspace = (row: Row | undefined) => (row?.type === "item" && row.group.item.workspaceId) || workspaceId;
   const main = (
     <section className="kx-picker-pane kx-picker-main" aria-hidden={shownDetail ? true : undefined} inert={shownDetail ? true : undefined}>
       <div
@@ -675,6 +693,7 @@ function SearchPickerBody(props: SearchPickerProps & { webUi: WebSearchSeam | un
         {online && webUi && <webUi.EnginePicker web={web} />}
         <span className="kx-spacer" />
         {/* Literature's own button: on the Online side, and always while web search is off. */}
+        {!online && !citing && several && <ScopeToggle scope={scope} onScope={(next) => (setScope(next), focusField())} />}
         {(online || !webUi) && literature && <literature.PickerDatabasesButton workspaceId={workspaceId} text={webQuery} onOpen={onClose} />}
       </div>
       <div className="kx-spot-body" id="kx-picker-results" role="tabpanel" aria-label={online ? "Online" : "Library"}>
@@ -712,10 +731,11 @@ function SearchPickerBody(props: SearchPickerProps & { webUi: WebSearchSeam | un
             </button>
           )}
           {!rows.length && <p className="kx-found-empty">{emptyText}</p>}
+          {!online && missed && <p className="kx-found-left-out">{missed}</p>}
         </div>
         {wide && (
           <aside className="kx-spot-preview" aria-label="Details">
-            <PickerDetail row={current} ctx={ctx} on={handlers} invoke={invoke} workspaceId={workspaceId} />
+            <PickerDetail row={current} ctx={ctx} on={handlers} invoke={invoke} workspaceId={rowWorkspace(current)} />
           </aside>
         )}
       </div>
@@ -768,7 +788,7 @@ function SearchPickerBody(props: SearchPickerProps & { webUi: WebSearchSeam | un
                   Back to search
                 </button>
               </div>
-              <div className="kx-picker-detail-body">{detail && <PickerDetail row={detail.row} ctx={ctx} on={handlers} invoke={invoke} workspaceId={workspaceId} />}</div>
+              <div className="kx-picker-detail-body">{detail && <PickerDetail row={detail.row} ctx={ctx} on={handlers} invoke={invoke} workspaceId={rowWorkspace(detail.row)} />}</div>
             </section>
           )}
         </div>

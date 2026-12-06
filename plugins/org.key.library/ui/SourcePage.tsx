@@ -52,6 +52,7 @@ import MetadataUpdateSheet from "./MetadataUpdateSheet";
 import { ConflictsLine, RetractionNotice, VersionsLine } from "./source-notices";
 import { Explain, FirstUseTip } from "../../../apps/key-office/apps/key/src/renderer/explain";
 import { ProgressBar, ProgressStages, StarMark } from "../../../apps/key-office/apps/key/src/renderer/motion";
+import { SourceHistory } from "./source-history";
 
 /** A source's highlight: org.key.annotations' `Annotation`. */
 type Highlight = Annotation;
@@ -153,6 +154,8 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   // An EPUB book's reader (org.key.epub): while it is off a book is a plain source.
   const epubReader = useSeam<EpubReaderSeam>("org.key.epub.reader");
   const [updating, setUpdating] = useState<false | "lookup" | "conflicts">(false);
+  // The History section (source-history.tsx), folded until opened.
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [abstractOpen, setAbstractOpen] = useState(false);
   /** People, journal, topics, citations: the metadata graph around the source. */
   const [graph, setGraph] = useState<SourceGraph>();
@@ -912,6 +915,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
                 <button onClick={() => void lookups.action("metadata.retraction.check", { ids: [sourceId], workspaceId }).then(() => void loadSource())}>Check for retraction</button>
               )}
               <button onClick={reindex}>Re-index</button>
+              <button onClick={() => setHistoryOpen(true)}>Show history</button>
             </div>
           </details>
           {docked?.onClose && (
@@ -1147,6 +1151,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
             ))}
           </section>
         )}
+        <SourceHistory workspaceId={workspaceId} sourceId={sourceId} open={historyOpen} onOpen={setHistoryOpen} />
       {sheet && (
         <PropertySheet
           state={sheet}

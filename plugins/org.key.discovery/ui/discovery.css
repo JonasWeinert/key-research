@@ -1,0 +1,278 @@
+/* The discovery map (org.key.discovery): settings bars, the map, its list and the focused work.
+   Works in the library are filled; the rest are rings. A colour by a property or tag sets
+   --kx-dm-node from the series tokens. */
+.kx-dm {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--kx-bg);
+  color: var(--kx-text);
+  container-type: inline-size;
+}
+.kx-dm-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kx-space-2) var(--kx-space-3);
+  padding: var(--kx-space-2) var(--kx-space-4);
+  border-bottom: 1px solid var(--kx-line);
+}
+.kx-dm-spacer {
+  flex: 1;
+}
+.kx-dm-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kx-space-1);
+  font-size: var(--kx-font-size-small);
+  color: var(--kx-text-2);
+}
+.kx-dm-choice select,
+.kx-dm-choice input {
+  font-size: var(--kx-font-size-small);
+  color: var(--kx-text);
+}
+.kx-dm-message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--kx-space-2);
+  flex: 1;
+  color: var(--kx-text-2);
+}
+.kx-dm-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.kx-dm-canvas {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.kx-dm-svg {
+  display: block;
+}
+.kx-dm-axes text {
+  font-size: var(--kx-font-size-mini);
+  fill: var(--kx-text-muted);
+}
+.kx-dm-axes line {
+  stroke: var(--kx-line-strong);
+}
+.kx-dm-edges line {
+  stroke: var(--kx-line-content);
+  stroke-width: 0.75;
+  opacity: 0.5;
+}
+.kx-dm-edges line[data-lit] {
+  stroke: var(--kx-accent);
+  stroke-width: 1.5;
+  opacity: 1;
+}
+.kx-dm-nodes circle {
+  --kx-dm-node: var(--kx-text-3);
+  fill: var(--kx-bg);
+  stroke: var(--kx-dm-node);
+  stroke-width: 1.5;
+  cursor: pointer;
+}
+.kx-dm-nodes circle[data-library] {
+  --kx-dm-node: var(--kx-accent);
+  fill: var(--kx-dm-node);
+}
+.kx-dm-nodes circle[style] {
+  stroke: var(--kx-dm-node);
+}
+.kx-dm-nodes circle[data-seed] {
+  stroke: var(--kx-text);
+  stroke-width: 2.5;
+}
+.kx-dm-nodes circle[data-active] {
+  stroke: var(--kx-field-focus);
+  stroke-width: 3;
+}
+.kx-dm-busy {
+  position: absolute;
+  top: var(--kx-space-2);
+  right: var(--kx-space-2);
+}
+.kx-dm-legend {
+  position: absolute;
+  left: var(--kx-space-4);
+  top: var(--kx-space-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kx-space-1) var(--kx-space-3);
+  margin: 0;
+  padding: var(--kx-space-1) var(--kx-space-2);
+  list-style: none;
+  font-size: var(--kx-font-size-mini);
+  color: var(--kx-text-2);
+  background: var(--kx-bg-raised);
+  border-radius: var(--kx-radius-sm);
+  box-shadow: var(--kx-shadow-sm);
+}
+.kx-dm-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kx-space-1);
+}
+.kx-dm-swatch,
+.kx-dm-dot {
+  --kx-dm-node: var(--kx-text-3);
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: var(--kx-radius-pill);
+  border: 1.5px solid var(--kx-dm-node);
+}
+.kx-dm-swatch,
+.kx-dm-dot[data-library] {
+  background: var(--kx-dm-node);
+}
+.kx-dm-dot[data-library]:not([style]) {
+  --kx-dm-node: var(--kx-accent);
+}
+.kx-dm-side {
+  display: flex;
+  flex-direction: column;
+  width: 320px;
+  min-height: 0;
+  border-left: 1px solid var(--kx-line);
+  background: var(--kx-bg-raised);
+}
+.kx-dm-summary {
+  margin: 0;
+  padding: var(--kx-space-2) var(--kx-space-3);
+  font-size: var(--kx-font-size-small);
+  color: var(--kx-text-2);
+}
+.kx-dm-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.kx-dm-list:focus-visible {
+  outline: var(--kx-focus-width) solid var(--kx-field-focus);
+  outline-offset: calc(-1 * var(--kx-focus-width));
+}
+.kx-dm-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--kx-space-2);
+  min-height: 28px;
+  padding: 0 var(--kx-space-3);
+  font-size: var(--kx-font-size-small);
+  cursor: default;
+}
+.kx-dm-list li[aria-selected="true"] {
+  background: var(--kx-selection-inactive);
+}
+.kx-dm-list:focus-visible li[aria-selected="true"] {
+  background: var(--kx-selection);
+  color: var(--kx-selection-ink);
+}
+.kx-dm-row-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.kx-dm-row-meta {
+  flex: none;
+  color: var(--kx-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.kx-dm-details {
+  padding: var(--kx-space-3);
+  border-top: 1px solid var(--kx-line);
+}
+.kx-dm-details h3 {
+  margin: 0 0 var(--kx-space-2);
+  font-size: var(--kx-font-size-body);
+  font-weight: var(--kx-weight-semibold);
+}
+.kx-dm-details dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--kx-space-1) var(--kx-space-3);
+  margin: 0 0 var(--kx-space-3);
+  font-size: var(--kx-font-size-small);
+}
+.kx-dm-details dt {
+  color: var(--kx-text-2);
+}
+.kx-dm-details dd {
+  margin: 0;
+}
+.kx-dm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kx-space-2);
+}
+.kx-dm-actions button,
+.kx-dm-watch > button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kx-space-1);
+}
+.kx-dm-watch {
+  position: relative;
+}
+.kx-dm-watch > button[data-watching] {
+  color: var(--kx-accent-text);
+}
+.kx-dm-watch-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--kx-space-1));
+  z-index: 2;
+  width: 300px;
+  padding: var(--kx-space-3);
+  font-size: var(--kx-font-size-small);
+  background: var(--kx-bg-raised);
+  border-radius: var(--kx-radius-md);
+  box-shadow: var(--kx-shadow-pop);
+}
+.kx-dm-watch-panel p {
+  margin: 0 0 var(--kx-space-2);
+  color: var(--kx-text-2);
+}
+.kx-dm-watch-panel .kx-dm-choice {
+  margin-bottom: var(--kx-space-3);
+}
+.kx-dm-start {
+  align-items: center;
+  justify-content: center;
+}
+.kx-dm-find input {
+  width: 260px;
+}
+.kx-dm-found {
+  margin: var(--kx-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.kx-dm-found button {
+  width: 100%;
+  text-align: left;
+}
+@container (max-width: 720px) {
+  .kx-dm-body {
+    flex-direction: column;
+  }
+  .kx-dm-side {
+    width: auto;
+    max-height: 45%;
+    border-left: 0;
+    border-top: 1px solid var(--kx-line);
+  }
+}

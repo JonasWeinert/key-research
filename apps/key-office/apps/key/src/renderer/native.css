@@ -78,6 +78,14 @@
   --kx-map-tag: #d4497d;
   --kx-map-collection: #4f7ea8;
   --kx-map-source: #7b7b82;
+  /* Series: categories told apart in a chart or map drawn from data (the discovery map's
+     colour by a property or tag). Six, in order; more categories repeat them. */
+  --kx-series-0: #177878;
+  --kx-series-1: #5b5bd6;
+  --kx-series-2: #c77700;
+  --kx-series-3: #d4497d;
+  --kx-series-4: #4f7ea8;
+  --kx-series-5: #1f9d55;
   --kx-show-backdrop: #000000;
   --kx-show-blank-white: #ffffff;
   --kx-show-laser: #ff2a1a;
@@ -255,6 +263,12 @@
   --kx-map-tag: #ff7eaa;
   --kx-map-collection: #86b2d8;
   --kx-map-source: #a1a1a8;
+  --kx-series-0: #5cc4c0;
+  --kx-series-1: #8e8cf5;
+  --kx-series-2: #ffb340;
+  --kx-series-3: #ff7eaa;
+  --kx-series-4: #86b2d8;
+  --kx-series-5: #3bd17f;
   --kx-show-backdrop: #000000;
   --kx-show-blank-white: #ffffff;
   --kx-show-laser: #ff2a1a;
@@ -425,6 +439,12 @@
     --kx-map-tag: #ff7eaa;
     --kx-map-collection: #86b2d8;
     --kx-map-source: #a1a1a8;
+    --kx-series-0: #5cc4c0;
+    --kx-series-1: #8e8cf5;
+    --kx-series-2: #ffb340;
+    --kx-series-3: #ff7eaa;
+    --kx-series-4: #86b2d8;
+    --kx-series-5: #3bd17f;
     --kx-show-backdrop: #000000;
     --kx-show-blank-white: #ffffff;
     --kx-show-laser: #ff2a1a;

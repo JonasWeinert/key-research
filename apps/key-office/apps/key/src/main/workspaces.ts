@@ -643,3 +643,101 @@ export class Registry {
     this.options.onHostClosed?.(id)
   }
 }
+
+/** What `library.find` answers in one workspace (key-store find.rs's `store_find`). */
+export interface WorkspaceFind {
+  titles: Record<string, unknown>[];
+  text: Record<string, unknown>[];
+  meaning: Record<string, unknown>[];
+  pending?: boolean;
+  semantic?: boolean;
+  counts?: Record<string, number>;
+  all?: number;
+}
+/** How one workspace's part of a search across all of them went. */
+export interface FindAllWorkspace {
+  workspaceId: string;
+  workspaceName: string;
+  ok: boolean;
+  /** It took longer than the search waits; its results are left out. */
+  timedOut?: boolean;
+  error?: string;
+  all: number;
+}
+/** `library.find.all`: every workspace's results in one answer, each hit tagged with its workspace. */
+export interface FindAllResult {
+  titles: Record<string, unknown>[];
+  text: Record<string, unknown>[];
+  meaning: Record<string, unknown>[];
+  pending: boolean;
+  semantic: boolean;
+  counts: Record<string, number>;
+  all: number;
+  workspaces: FindAllWorkspace[];
+}
+/** How long the search waits for one workspace before leaving it out. */
+export const FIND_ALL_TIMEOUT_MS = 8_000;
+/** How many workspaces are asked at once (each may start its host). */
+export const FIND_ALL_PARALLEL = 4;
+const FIND_GROUPS = ["titles", "text", "meaning"] as const;
+
+/** S8: one search in every workspace (`library.find.all`), copying `sourcesAll`'s fan-out. Each
+ *  workspace runs its own search (`find`, the per-workspace `library.find`), several at a time;
+ *  one that fails or takes longer than `timeoutMs` is left out and reported, never waited on.
+ *  Relevance scores are local to each workspace (as `searchAll` notes), so every workspace keeps
+ *  its own order and the sections interleave them by rank: each workspace's first hit, then each
+ *  one's second, in workspace order with `first` (the asking window's) leading. Each section
+ *  keeps at most `limit` hits. */
+export async function findAll(
+  workspaces: Pick<WorkspaceInfo, "id" | "name">[],
+  find: (workspaceId: string, signal: AbortSignal) => Promise<WorkspaceFind>,
+  options: { first?: string | null; limit?: number | null; timeoutMs?: number; parallel?: number } = {},
+): Promise<FindAllResult> {
+  const limit = Math.max(1, Math.min(200, Math.trunc(Number(options.limit) || 40)));
+  const timeoutMs = Math.max(1, options.timeoutMs ?? FIND_ALL_TIMEOUT_MS);
+  const ordered = [...workspaces.filter((w) => w.id === options.first), ...workspaces.filter((w) => w.id !== options.first)];
+  const answers: (WorkspaceFind | undefined)[] = new Array(ordered.length);
+  const report: FindAllWorkspace[] = ordered.map((w) => ({ workspaceId: w.id, workspaceName: w.name, ok: false, all: 0 }));
+  const one = async (index: number) => {
+    const workspace = ordered[index];
+    const stop = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<"late">((resolve) => (timer = setTimeout(() => resolve("late"), timeoutMs)));
+    try {
+      const answer = await Promise.race([find(workspace.id, stop.signal), late]);
+      if (answer === "late") {
+        stop.abort();
+        report[index] = { ...report[index], timedOut: true };
+        return;
+      }
+      answers[index] = answer;
+      report[index] = { ...report[index], ok: true, all: Number(answer?.all) || 0 };
+    } catch (error) {
+      report[index] = { ...report[index], error: error instanceof Error ? error.message : String(error) };
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  let next = 0;
+  const lanes = Array.from({ length: Math.min(ordered.length, Math.max(1, options.parallel ?? FIND_ALL_PARALLEL)) }, async () => {
+    while (next < ordered.length) await one(next++);
+  });
+  await Promise.all(lanes);
+  const result: FindAllResult = { titles: [], text: [], meaning: [], pending: false, semantic: false, counts: {}, all: 0, workspaces: report };
+  for (const group of FIND_GROUPS) {
+    const lists = ordered.map((w, i) =>
+      (Array.isArray(answers[i]?.[group]) ? answers[i]![group] : []).map((hit, rank) => ({ ...hit, workspaceId: w.id, workspaceName: w.name, workspaceRank: rank + 1 })),
+    );
+    const longest = Math.max(0, ...lists.map((l) => l.length));
+    for (let rank = 0; rank < longest && result[group].length < limit; rank++)
+      for (const list of lists) if (rank < list.length && result[group].length < limit) result[group].push(list[rank]);
+  }
+  for (const answer of answers) {
+    if (!answer) continue;
+    result.pending ||= !!answer.pending;
+    result.semantic ||= !!answer.semantic;
+    result.all += Number(answer.all) || 0;
+    for (const [kind, count] of Object.entries(answer.counts ?? {})) result.counts[kind] = (result.counts[kind] ?? 0) + (Number(count) || 0);
+  }
+  return result;
+}

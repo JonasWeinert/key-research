@@ -115,6 +115,13 @@ pub const STATUSES: &[&str] = &["unread", "reading", "read"];
 pub(crate) const STATUS_SQL: &str = "coalesce(nullif(s.read_state, ''), 'unread')";
 /// When it was last read (any page change), for filters and sorting.
 pub(crate) const LAST_READ_SQL: &str = "(SELECT r.read_at FROM source_reading r WHERE r.source_id = s.id)";
+/// How many pages of `s` were seen: `pages_seen`'s runs ("0-4,7") added up in SQL (as JSON
+/// `[[0,4],[7]]`), so lists can show and sort by it. Null when none were.
+pub const PAGES_READ_SQL: &str = "(SELECT sum(coalesce(json_extract(j.value, '$[1]'), json_extract(j.value, '$[0]')) - json_extract(j.value, '$[0]') + 1) \
+     FROM source_reading r, json_each('[[' || replace(replace(r.pages_seen, ',', '],['), '-', ',') || ']]') j WHERE r.source_id = s.id AND r.pages_seen <> '')";
+/// Reading progress, 0 to 1: pages seen over the page count (none without a page count).
+pub(crate) const PROGRESS_SQL: &str = "min(1.0, (SELECT sum(coalesce(json_extract(j.value, '$[1]'), json_extract(j.value, '$[0]')) - json_extract(j.value, '$[0]') + 1) \
+     FROM source_reading r, json_each('[[' || replace(replace(r.pages_seen, ',', '],['), '-', ',') || ']]') j WHERE r.source_id = s.id AND r.pages_seen <> '') * 1.0 / nullif(s.page_count, 0))";
 
 #[derive(Clone, Debug, Default, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -320,9 +327,9 @@ impl Store {
         Ok(Related { manual, cites, cited_by, versions })
     }
 
-    /// For lists: last opened and last read, by source id.
-    pub(crate) fn reading_columns() -> [&'static str; 2] {
-        ["(SELECT r.opened_at FROM source_reading r WHERE r.source_id = s.id)", LAST_READ_SQL]
+    /// For lists: last opened, last read and pages seen, by source id.
+    pub(crate) fn reading_columns() -> [&'static str; 3] {
+        ["(SELECT r.opened_at FROM source_reading r WHERE r.source_id = s.id)", LAST_READ_SQL, PAGES_READ_SQL]
     }
 }
 
@@ -347,7 +354,11 @@ pub fn date_ms(text: &str) -> Option<i64> {
     Some(days * 86_400_000)
 }
 
-pub(crate) fn decorate(fields: &mut Map<String, Json>, opened: Option<i64>, read: Option<i64>) {
+pub(crate) fn decorate(fields: &mut Map<String, Json>, opened: Option<i64>, read: Option<i64>, pages: Option<i64>) {
+    // Pages seen, for the Progress column (with `pageCount`); `read_state` is not involved.
+    if let Some(pages) = pages.filter(|p| *p > 0) {
+        fields.insert("pagesRead".into(), json!(pages));
+    }
     if let Some(at) = opened {
         fields.insert("lastOpenedAt".into(), json!(at));
     }
@@ -392,6 +403,28 @@ mod tests {
         assert!(store.reading(&id).unwrap().finished_at.is_some());
         store.set_reading_status(std::slice::from_ref(&id), None).unwrap();
         assert!(!store.reading(&id).unwrap().manual, "given back to the reader");
+    }
+
+    #[test]
+    fn lists_carry_pages_seen_and_sort_by_progress_without_touching_status() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let (half, quarter, none, unknown) = (source(&store, 4), source(&store, 8), source(&store, 5), source(&store, 0));
+        {
+            let db = store.db().unwrap();
+            ensure_schema(&db).unwrap();
+            for (id, seen) in [(&half, "0-1"), (&quarter, "0,7"), (&unknown, "0-2")] {
+                db.execute("INSERT INTO source_reading(source_id, pages_seen) VALUES (?1, ?2)", params![id, seen]).unwrap();
+            }
+        }
+        let query = |descending: bool| crate::ListQuery { sorts: serde_json::from_value(json!([{ "field": "progress", "descending": descending }])).unwrap(), ..Default::default() };
+        let page = store.list_sources(&query(true)).unwrap();
+        let ids: Vec<&str> = page.items.iter().map(|s| s.id.as_str()).collect();
+        assert_eq!(&ids[..2], [half.as_str(), quarter.as_str()], "half read, then a quarter");
+        let pages = |id: &str| page.items.iter().find(|s| s.id == id).unwrap().fields.get("pagesRead").and_then(Json::as_i64);
+        assert_eq!((pages(&half), pages(&quarter), pages(&none), pages(&unknown)), (Some(2), Some(2), None, Some(3)));
+        assert_eq!(store.source(&half).unwrap().unwrap().fields.get("pagesRead"), Some(&json!(2)));
+        assert_eq!(store.reading(&half).unwrap().status, "unread", "progress is not status");
     }
 
     #[test]

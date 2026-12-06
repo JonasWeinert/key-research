@@ -2,6 +2,7 @@
 import { bridge, type ZoteroInstall } from "./library-api";
 import { libraryAction } from "./actions-library";
 import { ADD_SOURCES_DIALOG, LINK_FOLDER_DIALOG, pathRequestDialog, pathsRequestDialog, type OsOpenDialog, type OsSaveDialog, type PathRequest } from "../shared/actions-os";
+import type { TabRef } from "../shared/tab-ref";
 import { validateUiAction, type UiActionName, type UiActionParams, type UiPlacement, type UiShellContent, type UiWindow } from "../shared/actions-ui";
 
 let ownWindow: number | undefined;
@@ -42,6 +43,8 @@ export const shellUi = {
   focus: (target: "shell" | "content") => run("ui.window.focus", { target }),
   /** Shows a pane without moving keyboard focus into it (the legacy "focus" verb). */
   show: (viewId: string) => run("ui.pane.show", { viewId }),
+  /** S8: a tab recipe opened in its workspace's window (brought forward, or opened). */
+  openRef: (ref: TabRef) => run("ui.tab.openRef", { ref }),
   switchWorkspace: (workspaceId: string, newWindow: boolean) => run("ui.workspace.switch", { workspaceId, newWindow }),
   quickCapture: () => run("ui.capture.open", {}),
   /** Search Everything, with `text` typed in (a selection looked up). */

@@ -160,7 +160,7 @@ const FAMILIES: &[(&str, &str)] = &[
 
 /// Kernel commands (status, undo, settings, power, workspace identity): not booked.
 const KERNEL: &[&str] = &[
-    "store_status", "store_undo", "store_redo", "store_undo_entry", "store_undo_actor", "store_history_revert", "store_ui_get", "store_ui_set", "store_power_", "store_workspace_settings", "store_journal", "store_agent_provenance", "workspace_info", "workspace_rename", "workspace_set_appearance", "host_", "actions_",
+    "store_status", "store_undo", "store_redo", "store_undo_entry", "store_undo_actor", "store_history_revert", "store_history_rollback", "store_history_pin", "store_history_settings_get", "store_history_settings_set", "store_history_stats", "store_ui_get", "store_ui_set", "store_power_", "store_workspace_settings", "store_journal", "store_agent_provenance", "workspace_info", "workspace_rename", "workspace_set_appearance", "host_", "actions_",
     "scheduler_",
 ];
 

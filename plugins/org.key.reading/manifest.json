@@ -7,7 +7,7 @@
     "id": "org.key",
     "name": "Key"
   },
-  "description": "What to read next: reading status, To read and Recently read.",
+  "description": "What to read next: reading status, To read and Recently read, and reading lists in an order of your own.",
   "license": "LicenseRef-Key",
   "layer": "app",
   "keyApi": "^0.1",
@@ -15,19 +15,66 @@
     "kind": "rust",
     "crate": "key-reading"
   },
+  "data": {
+    "version": 1,
+    "collections": [
+      {
+        "name": "lists",
+        "scope": "plugin",
+        "schema": {
+          "type": "object",
+          "required": [
+            "id",
+            "name",
+            "items"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "createdAt": {
+              "type": "integer"
+            }
+          }
+        }
+      }
+    ]
+  },
   "scheduling": {
     "commands": [
       { "command": "store_reading" },
       { "command": "store_reading_event", "class": "interactive" },
-      { "command": "store_set_reading_status", "class": "interactive", "changesSources": true }
+      { "command": "store_set_reading_status", "class": "interactive", "changesSources": true },
+      { "command": "reading_list_list", "class": "interactive" },
+      { "command": "reading_list_get", "class": "interactive" },
+      { "command": "reading_list_create", "class": "interactive" },
+      { "command": "reading_list_rename", "class": "interactive" },
+      { "command": "reading_list_add", "class": "interactive" },
+      { "command": "reading_list_remove", "class": "interactive" },
+      { "command": "reading_list_reorder", "class": "interactive" },
+      { "command": "reading_list_delete", "class": "interactive" }
     ]
   },
   "owns": {
     "actions": [
-      "library.reading.*"
+      "library.reading.*",
+      "reading.list.*"
     ],
     "crates": [
       "key-reading"
+    ],
+    "commands": [
+      "reading-list-add",
+      "reading-list-new"
     ]
   },
   "contributes": {
@@ -280,6 +327,861 @@
             "entry"
           ],
           "type": "object"
+        }
+      },
+      {
+        "name": "reading.list.list",
+        "title": "List reading lists",
+        "description": "The workspace's reading lists, oldest first, each with its name and how many sources it shows (sources in the Trash are not counted).",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "required": [
+            "lists"
+          ],
+          "properties": {
+            "lists": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "name",
+                  "count"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "reading.list.get",
+        "title": "Read a reading list",
+        "description": "One reading list with its sources in the list's order: title, creators, year, reading status, pages seen, page count, progress (pages seen over page count, 0 to 1), citations and date added. Sources in the Trash are left out; a merged source shows as the one it was merged into.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "id": {
+              "type": "string",
+              "description": "The reading list's id"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "required": [
+            "id",
+            "name",
+            "items"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "title",
+                  "creators",
+                  "year",
+                  "status",
+                  "pageCount",
+                  "pagesRead",
+                  "progress",
+                  "citations",
+                  "addedAt"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "creators": {
+                    "type": "array"
+                  },
+                  "year": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "status": {
+                    "enum": [
+                      "unread",
+                      "reading",
+                      "read"
+                    ],
+                    "type": "string"
+                  },
+                  "pageCount": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "pagesRead": {
+                    "type": "integer"
+                  },
+                  "progress": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "citations": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "addedAt": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "reading.list.create",
+        "title": "Create a reading list",
+        "description": "Creates a reading list with a name and, optionally, sources in order. One undoable step.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The list's name"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 5000,
+              "description": "Source ids (or ids merged into them)"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "required": [
+            "id",
+            "name",
+            "items"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "title",
+                  "creators",
+                  "year",
+                  "status",
+                  "pageCount",
+                  "pagesRead",
+                  "progress",
+                  "citations",
+                  "addedAt"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "creators": {
+                    "type": "array"
+                  },
+                  "year": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "status": {
+                    "enum": [
+                      "unread",
+                      "reading",
+                      "read"
+                    ],
+                    "type": "string"
+                  },
+                  "pageCount": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "pagesRead": {
+                    "type": "integer"
+                  },
+                  "progress": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "citations": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "addedAt": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "reading.list.rename",
+        "title": "Rename a reading list",
+        "description": "Renames a reading list. One undoable step.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "id": {
+              "type": "string",
+              "description": "The reading list's id"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The list's name"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "required": [
+            "id",
+            "name",
+            "items"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "title",
+                  "creators",
+                  "year",
+                  "status",
+                  "pageCount",
+                  "pagesRead",
+                  "progress",
+                  "citations",
+                  "addedAt"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "creators": {
+                    "type": "array"
+                  },
+                  "year": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "status": {
+                    "enum": [
+                      "unread",
+                      "reading",
+                      "read"
+                    ],
+                    "type": "string"
+                  },
+                  "pageCount": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "pagesRead": {
+                    "type": "integer"
+                  },
+                  "progress": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "citations": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "addedAt": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "reading.list.add",
+        "title": "Add sources to a reading list",
+        "description": "Adds sources at the end of a reading list; sources already on it keep their place. One undoable step. Answers how many were added and the list.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "id": {
+              "type": "string",
+              "description": "The reading list's id"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 5000,
+              "description": "Source ids (or ids merged into them)"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id",
+            "items"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "required": [
+            "added",
+            "list"
+          ],
+          "properties": {
+            "added": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "list": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "items"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "title",
+                      "creators",
+                      "year",
+                      "status",
+                      "pageCount",
+                      "pagesRead",
+                      "progress",
+                      "citations",
+                      "addedAt"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "creators": {
+                        "type": "array"
+                      },
+                      "year": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "status": {
+                        "enum": [
+                          "unread",
+                          "reading",
+                          "read"
+                        ],
+                        "type": "string"
+                      },
+                      "pageCount": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "pagesRead": {
+                        "type": "integer"
+                      },
+                      "progress": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "citations": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "addedAt": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "reading.list.remove",
+        "title": "Remove sources from a reading list",
+        "description": "Takes sources off a reading list (the sources stay in the library). One undoable step.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "id": {
+              "type": "string",
+              "description": "The reading list's id"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 5000,
+              "description": "Source ids (or ids merged into them)"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id",
+            "items"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "required": [
+            "removed",
+            "list"
+          ],
+          "properties": {
+            "removed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "list": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "items"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "title",
+                      "creators",
+                      "year",
+                      "status",
+                      "pageCount",
+                      "pagesRead",
+                      "progress",
+                      "citations",
+                      "addedAt"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "creators": {
+                        "type": "array"
+                      },
+                      "year": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "status": {
+                        "enum": [
+                          "unread",
+                          "reading",
+                          "read"
+                        ],
+                        "type": "string"
+                      },
+                      "pageCount": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "pagesRead": {
+                        "type": "integer"
+                      },
+                      "progress": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "citations": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "addedAt": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "reading.list.reorder",
+        "title": "Reorder a reading list",
+        "description": "Puts a reading list in a new order: items gives the sources in the order wanted (any left out keep their order after them), or preset sorts it once by date added, year, citations or metadata (first author, year, title). Presets sort newest or most cited first, metadata A to Z; descending turns that around. One undoable step.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "id": {
+              "type": "string",
+              "description": "The reading list's id"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 5000,
+              "description": "Source ids (or ids merged into them)"
+            },
+            "preset": {
+              "enum": [
+                "added",
+                "year",
+                "citations",
+                "metadata"
+              ],
+              "type": "string"
+            },
+            "descending": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "required": [
+            "id",
+            "name",
+            "items"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "title",
+                  "creators",
+                  "year",
+                  "status",
+                  "pageCount",
+                  "pagesRead",
+                  "progress",
+                  "citations",
+                  "addedAt"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "creators": {
+                    "type": "array"
+                  },
+                  "year": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "status": {
+                    "enum": [
+                      "unread",
+                      "reading",
+                      "read"
+                    ],
+                    "type": "string"
+                  },
+                  "pageCount": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "pagesRead": {
+                    "type": "integer"
+                  },
+                  "progress": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "citations": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "addedAt": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "reading.list.delete",
+        "title": "Delete a reading list",
+        "description": "Deletes a reading list (its sources stay in the library). One undoable step: Undo brings the list back.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "id": {
+              "type": "string",
+              "description": "The reading list's id"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "required": [
+            "deleted"
+          ],
+          "properties": {
+            "deleted": {
+              "type": "boolean"
+            }
+          }
         }
       }
     ],

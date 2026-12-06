@@ -69,11 +69,11 @@ const LIBRARY_FILE_WRITES: &[&str] = &["store_attach_file", "store_full_text_add
 const LIBRARY_WRITES: &[&str] = &[
     "workspace_save_record", "workspace_set_project_membership",
     // The operations journal.
-    "store_undo", "store_redo", "store_undo_entry", "store_undo_actor", "store_history_revert",
+    "store_undo", "store_redo", "store_undo_entry", "store_undo_actor", "store_history_revert", "store_history_rollback",
 ];
-const METADATA_WRITES: &[&str] = &["store_undo", "store_redo", "store_undo_entry", "store_undo_actor", "store_history_revert"];
+const METADATA_WRITES: &[&str] = &["store_undo", "store_redo", "store_undo_entry", "store_undo_actor", "store_history_revert", "store_history_rollback"];
 /// Backlinks are rewritten by these saves, and titles they show change with renames.
-const LINK_WRITES: &[&str] = &["store_undo", "store_redo", "store_undo_entry", "store_undo_actor", "store_history_revert", "library_apply_annotations", "library_save_annotations"];
+const LINK_WRITES: &[&str] = &["store_undo", "store_redo", "store_undo_entry", "store_undo_actor", "store_history_revert", "store_history_rollback", "library_apply_annotations", "library_save_annotations"];
 const ANNOTATION_WRITES: &[&str] = &["library_apply_annotations", "library_save_annotations", "library_import_annotations"];
 
 /// JavaScript truthiness, as the notifications were written.
@@ -184,7 +184,7 @@ pub fn command_notices(command: &str, args: &Value, result: &Value, workspace: &
     let ws = Value::String(workspace.into());
     let w = Some(&ws);
     let mut emit = |channel: &str, payload: Value| out.notices.push(channel_notice(channel, Some(workspace), payload));
-    let undo = matches!(command, "store_undo" | "store_redo" | "store_undo_entry" | "store_undo_actor" | "store_history_revert");
+    let undo = matches!(command, "store_undo" | "store_redo" | "store_undo_entry" | "store_undo_actor" | "store_history_revert" | "store_history_rollback");
     let is = |list: &[&str]| list.contains(&command);
     // Linked records share their full text with the library: its views follow.
     if is(LIBRARY_FILE_WRITES) {

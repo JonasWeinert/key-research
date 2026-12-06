@@ -8,6 +8,11 @@
 // column) and `source_reading` (the To read and Recently read views, "last read" filters and
 // sorting, the Inbox putting what it adds on the list). Turned off, this plugin's actions and
 // commands are refused, readers stop reporting, and the rows stay as they are, dormant.
+//
+// Reading lists (`lists`, roadmap L3) are this plugin's own records: named lists of sources,
+// each in its own order (`reading.list.*`).
+pub mod lists;
+
 use key_plugin::{Host, Instance, Store, arg};
 use key_store::plugin_store;
 use key_store::reading::{Reading, STATUSES};
@@ -19,12 +24,20 @@ key_plugin::register! {
     id: "org.key.reading",
     manifest: "../../../manifest.json",
     // The renderer's and main's existing command names, so the move changes no behaviour.
-    commands: ["store_reading", "store_reading_event", "store_set_reading_status"],
+    commands: ["store_reading", "store_reading_event", "store_set_reading_status", "reading_list_"],
     start: ReadingList::start,
     actions: {
         "library.reading.get" => "store_reading",
         "library.reading.event" => "store_reading_event",
         "library.reading.set" => "store_set_reading_status",
+        "reading.list.list" => "reading_list_list",
+        "reading.list.get" => "reading_list_get",
+        "reading.list.create" => "reading_list_create",
+        "reading.list.rename" => "reading_list_rename",
+        "reading.list.add" => "reading_list_add",
+        "reading.list.remove" => "reading_list_remove",
+        "reading.list.reorder" => "reading_list_reorder",
+        "reading.list.delete" => "reading_list_delete",
     },
 }
 
@@ -130,6 +143,35 @@ fn json_output<T: serde::Serialize>(value: T) -> Result<Json, String> {
     serde_json::to_value(value).map_err(|e| e.to_string())
 }
 
+impl ReadingList {
+    /// The reading lists' commands (`reading.list.*`).
+    fn list_command(&self, command: &str, args: &Json) -> Result<Json, String> {
+        let lists = lists::Lists { store: &self.store };
+        let items = || arg::<Option<Vec<String>>>(args, "items").map(Option::unwrap_or_default);
+        match command {
+            "reading_list_list" => json_output(serde_json::json!({ "lists": lists.summaries()? })),
+            "reading_list_get" => json_output(lists.view(&arg::<String>(args, "id")?)?),
+            "reading_list_create" => json_output(lists.create(&arg::<String>(args, "name")?, &items()?)?),
+            "reading_list_rename" => json_output(lists.rename(&arg::<String>(args, "id")?, &arg::<String>(args, "name")?)?),
+            "reading_list_add" => {
+                let (added, list) = lists.add(&arg::<String>(args, "id")?, &items()?)?;
+                json_output(serde_json::json!({ "added": added, "list": list }))
+            }
+            "reading_list_remove" => {
+                let (removed, list) = lists.remove(&arg::<String>(args, "id")?, &items()?)?;
+                json_output(serde_json::json!({ "removed": removed, "list": list }))
+            }
+            "reading_list_reorder" => {
+                let order = arg::<Option<Vec<String>>>(args, "items")?;
+                let preset = arg::<Option<String>>(args, "preset")?;
+                json_output(lists.reorder(&arg::<String>(args, "id")?, order.as_deref(), preset.as_deref(), arg(args, "descending")?)?)
+            }
+            "reading_list_delete" => json_output(serde_json::json!({ "deleted": lists.delete(&arg::<String>(args, "id")?)? })),
+            _ => Err(format!("Unknown reading list command {command}")),
+        }
+    }
+}
+
 impl Instance for ReadingList {
     fn dispatch(&self, command: &str, args: &Json) -> Option<Result<Json, String>> {
         Some(match command {
@@ -144,6 +186,7 @@ impl Instance for ReadingList {
                 let ids = arg::<Vec<String>>(args, "ids")?.iter().map(|id| self.source_id(id)).collect::<Result<Vec<_>, _>>()?;
                 json_output(self.store.set_reading_status(&ids, arg::<Option<String>>(args, "status")?.as_deref())?)
             })(),
+            command if command.starts_with("reading_list_") => self.list_command(command, args),
             _ => return None,
         })
     }

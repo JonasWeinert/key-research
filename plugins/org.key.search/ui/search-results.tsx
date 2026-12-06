@@ -8,6 +8,7 @@ import { itemAttrs } from "../../../apps/key-office/apps/key/src/renderer/item-u
 import { Highlight, Snippet } from "./search-highlight";
 import { foundIcon, foundSiteIcon } from "./search-sections";
 import type { Found } from "./unified-search";
+import { WorkspaceTag } from "./search-scope";
 
 export const KIND_ONE: Record<FindKind, string> = { source: "Source", note: "Note", record: "Page", canvas: "Canvas", highlight: "Highlight" };
 
@@ -23,7 +24,9 @@ export function byItem(entries: Found[]): ItemGroup[] {
   const groups = new Map<string, ItemGroup>();
   for (const entry of entries) {
     // A highlight is an item of its own; a page of a document belongs to the document.
-    const key = entry.anchor?.startsWith("highlight:") ? `${entry.kind}:${entry.id}:${entry.anchor}` : `${entry.kind}:${entry.id}`;
+    const own = entry.anchor?.startsWith("highlight:") ? `${entry.kind}:${entry.id}:${entry.anchor}` : `${entry.kind}:${entry.id}`;
+    // Searching all workspaces (S8), the same id in two workspaces is two items.
+    const key = entry.workspaceId ? `${entry.workspaceId}:${own}` : own;
     const group = groups.get(key) ?? { key, item: { ...entry, anchor: entry.anchor?.startsWith("highlight:") ? entry.anchor : undefined, snippet: undefined, where: undefined }, matches: [] };
     if (shownMatch(entry)) group.matches.push(entry);
     groups.set(key, group);
@@ -54,6 +57,7 @@ export function FoundHit({
   onMatchDragStart,
   id,
   pattern,
+  workspace,
 }: {
   group: ItemGroup;
   index: number;
@@ -72,6 +76,8 @@ export function FoundHit({
   id?: string;
   /** The query's words (and filter values), marked in the title and byline as in passages. */
   pattern?: RegExp;
+  /** S8: the workspace it was found in, when that is not this one. */
+  workspace?: string;
 }) {
   const { item } = group;
   const kind = kindOf(item);
@@ -95,6 +101,7 @@ export function FoundHit({
           <strong className="kx-hit-title">
             <Highlight text={item.title} pattern={pattern} />
           </strong>
+          {workspace && <WorkspaceTag name={workspace} />}
           {!compact && <span className="kx-found-kind">{KIND_ONE[kind]}</span>}
         </button>
         {meta && (
