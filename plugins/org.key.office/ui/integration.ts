@@ -25,6 +25,8 @@ import { getSpelling, openSpellingSettings, setSpelling } from "../../../apps/ke
 import { cleanEntries } from "../../../apps/key-office/apps/key/src/shared/spelling";
 import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 import { reportUserBusy } from "../../../apps/key-office/apps/key/src/renderer/user-busy";
+import { useTextSelectionMenu, type TextSelectionContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/menus";
+import { useMemo } from "react";
 
 /** What the editor asks the citation finder (DocumentPane shows Key's CiteFinder). The document's
  *  style and language, when the editor passes them, are the preview's. */
@@ -45,6 +47,8 @@ export interface IntegrationContext {
   saveNow(): void;
   /** The tab's editor: "pptx" for a deck (its File › New makes a presentation). */
   format?: "docx" | "pptx";
+  /** The tab's file now; none for a new document until it is saved. */
+  path?(): string | undefined;
   /** The tab's places in the window's status bar (status-bar.tsx useStatusSlot): the editor's
    *  status items go there, and it draws no bar of its own. */
   statusBar?: StatusBarHost;
@@ -340,5 +344,16 @@ export function hostIntegration(context: IntegrationContext): HostIntegration {
         return payload ? payload.items.map((item) => (item.locator ? { id: item.sourceId, locator: item.locator } : { id: item.sourceId })) : null;
       },
     },
+    // F4b: features' entries on a text selection (text/selection: Look up, plugins' actions) in
+    // the editor's mini toolbar, as the readers and the note bubble draw them.
+    useSelectionMenu: (text) => useTextSelectionMenu(useMemo(() => documentSelection(context, text), [text])),
   };
+}
+
+/** The `text/selection` context of a document tab's selection: the text, and the document by its
+ *  kind, file and tab (a document is a file, not a library source). */
+export function documentSelection(context: Pick<IntegrationContext, "workspaceId" | "viewId" | "format" | "path">, text: string | null): TextSelectionContext | null {
+  if (!text?.trim()) return null;
+  const path = context.path?.();
+  return { text, surface: "document", workspaceId: context.workspaceId, anchor: { kind: context.format ?? "docx", viewId: context.viewId, ...(path ? { path } : {}) } };
 }

@@ -192,6 +192,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
         viewId,
         cards,
         format: deck ? "pptx" : "docx",
+        path: () => latestPath.current,
         showPicker: setPick,
         saveNow: () => void saveNow(),
         onStatus: (next) => {

@@ -1,4 +1,5 @@
-// Drawn above the document: the mini toolbar (after a mouse selection, and above a context menu)
+// Drawn above the document: the mini toolbar (after a mouse selection, and above a context menu;
+// with a row of the host's entries for the selected text, `HostIntegration.useSelectionMenu`)
 // and the context menus the canvas asks for (`snapshot.contextMenu`): spelling suggestions,
 // clipboard, synonyms, font/paragraph, links, citations, fields, tables of contents, pictures,
 // objects and tables (crates/ui-egui/src/canvas/context_menu.rs, mini_toolbar.rs).
@@ -15,9 +16,43 @@ import { wrapMenu } from "./tabs/page";
 import { ask, runCommand } from "@key/office-kit/ribbon/util";
 import { proofMenuItems } from "@key/office-kit/proofing";
 import { docxProofActions } from "../proofing";
+import { Icon, glyphOf } from "@key/office-kit/icons";
+import type { SelectionMenuEntry } from "@key/office-kit/host/integration";
 
 // ── mini toolbar ─────────────────────────────────────────────────────
-function MiniBar({ editor }: { editor: EditorController }) {
+const noEntries = (): readonly SelectionMenuEntry[] => [];
+
+/** The host's entries for the selected text (Key's `text/selection` menu), a row of their own
+ *  under the formatting rows; none without a host hook or a selection. */
+function HostRow({ editor, onDone }: { editor: EditorController; onDone: () => void }) {
+  const text = useEditorState((s) => (s.selection.collapsed ? null : s.selection.text?.trim() ? s.selection.text : null));
+  // The host is fixed for the editor's life, so the hook is the same on every render.
+  const useEntries = editor.host.useSelectionMenu ?? noEntries;
+  const entries = useEntries(text).filter((e) => !e.disabled);
+  if (!entries.length) return null;
+  return (
+    <div className="kr-row" role="group" aria-label="Selection">
+      {entries.map((e, i) => (
+        <button
+          key={`${i}:${e.label}`}
+          type="button"
+          className="kr-btn is-small"
+          data-kt={e.label}
+          onMouseDown={(ev) => ev.preventDefault()}
+          onClick={() => {
+            e.run();
+            onDone();
+          }}
+        >
+          {e.icon && glyphOf(e.icon) ? <Icon name={e.icon} size={16} /> : null}
+          <span className="kr-btn-label">{e.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function MiniBar({ editor, onDone }: { editor: EditorController; onDone: () => void }) {
   return (
     <div className="kr-mini-rows">
       <div className="kr-row">
@@ -39,6 +74,7 @@ function MiniBar({ editor }: { editor: EditorController }) {
         <CommandButton c={{ type: "button", cmd: "review.newComment", size: "icon", label: "New Comment" }} compact={false} />
         <CommandButton c={{ type: "button", cmd: "ui.dialog", params: { name: "link" }, size: "icon", icon: "link", label: "Link" }} compact={false} />
       </div>
+      <HostRow editor={editor} onDone={onDone} />
       <span hidden>{editor.state.rev}</span>
     </div>
   );
@@ -57,7 +93,7 @@ function selectionAnchor(editor: EditorController, s: EditorSnapshot): DOMRect |
   return best;
 }
 
-function MiniToolbar({ at, menuOpen }: { at: { x: number; y: number } | null; menuOpen: boolean }) {
+function MiniToolbar({ at, menuOpen, onDone }: { at: { x: number; y: number } | null; menuOpen: boolean; onDone: () => void }) {
   const editor = useEditor();
   const ref = useRef<HTMLDivElement>(null);
   // Above the selection's first line (or above the context menu's point), below that line when
@@ -75,7 +111,7 @@ function MiniToolbar({ at, menuOpen }: { at: { x: number; y: number } | null; me
         if (!(e.target as HTMLElement).closest("input")) e.preventDefault();
       }}
     >
-      <MiniBar editor={editor} />
+      <MiniBar editor={editor} onDone={onDone} />
     </div>,
     document.body,
   );
@@ -120,7 +156,7 @@ function useMiniToolbar(editor: EditorController, suppressed: boolean) {
       window.removeEventListener("wheel", hide, true);
     };
   }, [editor]);
-  return suppressed ? null : at;
+  return { at: suppressed ? null : at, hide: () => setAt(null) };
 }
 
 // ── context menus ────────────────────────────────────────────────────
@@ -250,14 +286,19 @@ export function RibbonOverlays() {
     const ctx = activeContexts(s);
     return !!s.contextMenu && !ctx.has("picture") && !ctx.has("shape") && !ctx.has("chart") && !ctx.has("equation") && !s.selection.handles?.some((h) => h.kind === "cell");
   });
-  const at = useMiniToolbar(editor, !!request);
+  const mini = useMiniToolbar(editor, !!request);
   const close = () => {
     editor.closeContextMenu();
+  };
+  // A host entry ran: the toolbar (and a context menu it sat above) goes.
+  const done = () => {
+    mini.hide();
+    if (request) close();
   };
   return (
     <>
       {request && <ContextMenu key={`${request.clientX},${request.clientY}`} request={request} onClose={close} />}
-      <MiniToolbar at={request && textMenu ? { x: request.clientX, y: request.clientY } : at} menuOpen={!!request} />
+      <MiniToolbar at={request && textMenu ? { x: request.clientX, y: request.clientY } : mini.at} menuOpen={!!request} onDone={done} />
     </>
   );
 }
