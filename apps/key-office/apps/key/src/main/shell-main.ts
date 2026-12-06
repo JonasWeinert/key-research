@@ -5,6 +5,7 @@ import { menubarEntries, menubarTemplate, menubarTree, TITLED, type MenubarEntry
 import { testMode, testWindowOptions } from "./test-mode";
 import { routeDatabaseHistory } from "./database-edit-menu";
 import { startupMark } from "./startup-marks";
+import { KeyTray, trayBitmap } from "./tray";
 import {
   app,
   BrowserWindow,
@@ -17,6 +18,7 @@ import {
   shell as systemShell,
   clipboard,
   nativeImage,
+  Tray,
   globalShortcut,
   nativeTheme,
   type MenuItemConstructorOptions,
@@ -2704,6 +2706,10 @@ function createShell(
     focusOrder.unshift(w.id);
     refreshMenu();
   });
+  // S6: with Key in the notification area, a minimised window waits there (Windows, Linux).
+  window.on("minimize", () => {
+    if (keyTray?.shown && process.platform !== "darwin") window.hide();
+  });
   window.on("close", (event) => {
     if (w.closed) return;
     event.preventDefault();
@@ -2711,7 +2717,7 @@ function createShell(
     // closing one of several keeps its arrangement for the next visit to its workspace.
     const ending = quitRequested || liveShells().length === 1;
     // The workspaces window keeps the app open: the workspace's arrangement waits for its next visit.
-    const staying = launcherMode && !quitRequested;
+    const staying = (launcherMode || !!keyTray?.shown) && !quitRequested;
     void launcher?.cacheSummary(w.workspaceId);
     if (ending && staying) windowState.layouts[w.workspaceId] = savedTabs(w);
     if (ending) freezeWindows();
@@ -3454,6 +3460,45 @@ const rendererMenubar = new Map<number, MenubarEntry[]>();
 let currentMenubar: MenuItemConstructorOptions[] = [];
 function refreshMenu() {
   baseMenu();
+  keyTray?.refresh();
+}
+/** S6: Key's icon in the menu bar or notification area (Settings › General), while it is on. */
+let keyTray: KeyTray | undefined;
+/** The icon: the logo's mark, a template image on a Mac (tinted by the system), the logo's teal elsewhere. */
+function trayIcon() {
+  const image = nativeImage.createEmpty();
+  const mac = process.platform === "darwin";
+  const size = 16;
+  const rgb = mac ? ([0, 0, 0] as const) : ([0x17, 0x78, 0x78] as const);
+  for (const scale of [1, 2]) image.addRepresentation({ scaleFactor: scale, width: size * scale, height: size * scale, buffer: trayBitmap(size * scale, rgb) });
+  if (mac) image.setTemplateImage(true);
+  return image;
+}
+function startTray() {
+  keyTray = new KeyTray(
+    {
+      platform: process.platform,
+      quickCapture: () => quickCapture(),
+      search: () => {
+        const front = liveShells().length ? focusedShell() : undefined;
+        if (!front) return void launcher?.show();
+        if (front.window.isMinimized() || !front.window.isVisible()) front.window.show();
+        front.window.focus();
+        emitTo(front, "command", "search");
+      },
+      recent: () => launcher?.recentItems(8) ?? [],
+      showWorkspaces: () => launcher?.show(),
+      show: () => {
+        const front = liveShells().length ? focusedShell() : undefined;
+        if (!front) return void launcher?.show();
+        front.window.show();
+        front.window.focus();
+      },
+      quit: () => app.quit(),
+    },
+    { createTray: (image) => new Tray(image as Electron.NativeImage), image: trayIcon, menu: (template) => Menu.buildFromTemplate(template) },
+  );
+  keyTray.sync(appSettings.get().menuBarExtra === true);
 }
 function baseMenu() {
   // The workspaces window, in front or alone, has a menu of its own: nothing here acts on a
@@ -3613,6 +3658,8 @@ function early(lent: KernelEarly): ShellHooks {
   });
   // On a Mac, Key stays open with the workspaces window closed too (the Dock icon brings it back).
   app.on("window-all-closed", () => {
+    // S6: with Key in the menu bar or notification area it keeps running there.
+    if (keyTray?.shown) return;
     if (!launcherMode || process.platform !== "darwin") app.quit();
   });
   app.on("activate", () => {
@@ -3884,6 +3931,7 @@ async function start(services: KernelServices): Promise<unknown> {
     menuChanged: () => refreshMenu(),
   });
   launcher.serve();
+  startTray();
   // The workspaces as listed. On a fresh profile (none registered yet) listing creates the
   // first one, which starts its host: the window and the shell's page come up meanwhile, and
   // the page's first asks (its tabs, the list) wait for it (`firstWorkspace`).
@@ -4269,6 +4317,7 @@ async function start(services: KernelServices): Promise<unknown> {
       for (const view of views.values()) if (view.kind !== "web") view.view?.webContents.send("keyboard-settings-changed", next.keyboard);
       refreshMenu();
     }
+    if (before.menuBarExtra !== next.menuBarExtra) keyTray?.sync(next.menuBarExtra === true);
     if (JSON.stringify(before.linkPlacement) !== JSON.stringify(next.linkPlacement)) emit("link-placement-changed", next.linkPlacement);
     if (JSON.stringify(before.reader) !== JSON.stringify(next.reader))
       for (const view of views.values()) if (view.kind !== "web") view.view?.webContents.send("reader-settings-changed", next.reader);

@@ -366,6 +366,8 @@ function General({
   onShowWelcome: () => void;
   onClose: () => void;
 }) {
+  const mac = typeof navigator === "undefined" || /Mac/.test(navigator.platform);
+  const trayPlace = mac ? "menu bar" : "notification area";
   const linkContexts = useSyncExternalStore(linkContextsPoint.subscribe, linkContextsPoint.all);
   // Added by the workspace launcher; older builds' settings files do not have it.
   const openAtLaunch = (settings as AppSettings & { openAtLaunch?: OpenAtLaunch }).openAtLaunch ?? "workspaces";
@@ -381,6 +383,12 @@ function General({
               </option>
             ))}
           </select>
+        </Row>
+        <Row
+          label={`Show Key in the ${trayPlace}`}
+          detail={`Quick Capture, Search and your recent workspaces from the ${trayPlace}. Key keeps running there when you close its windows${mac ? "" : ", and minimised windows wait there"}.`}
+        >
+          <input type="checkbox" className="kx-switch" aria-label={`Show Key in the ${trayPlace}`} checked={settings.menuBarExtra === true} onChange={(e) => onSettings({ menuBarExtra: e.target.checked })} />
         </Row>
       </Group>
       <Group title="Tabs">

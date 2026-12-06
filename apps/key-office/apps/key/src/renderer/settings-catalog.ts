@@ -88,7 +88,7 @@ export function contributedSettingsSections(window: SettingsPageBinding["window"
   return settingsSectionsPoint.all().filter(({ native }) => native.window === window && native.page === page).map(({ data, native }) => ({ id: data.id, render: native.render }));
 }
 const page = contributeSettingsPage;
-page("org.key.shell", "app", 0, { id: "general", label: "General", icon: "gear", keywords: "welcome tour keyboard shortcuts startup when key opens launch reopen windows" });
+page("org.key.shell", "app", 0, { id: "general", label: "General", icon: "gear", keywords: "welcome tour keyboard shortcuts startup when key opens launch reopen windows menu bar tray notification area keep running links open tab beside" });
 page("org.key.shell", "app", 1, { id: "keyboard", label: "Keyboard shortcuts", icon: "keyboard", keywords: "keyboard shortcuts keybindings remap reset vim commands keymap" });
 page("org.key.shell", "app", 1, { id: "workspaces", label: "Workspaces", icon: "workspace", keywords: "library libraries folder add workspace list open" });
 page("org.key.shell", "app", 1, { id: "spelling", label: "Spelling & AutoCorrect", icon: "typography", keywords: "spell checker spelling check as you type grammar proofing dictionary custom dictionary add to dictionary ignore all autocorrect auto correct text replacements language languages browser chromium macos system" });

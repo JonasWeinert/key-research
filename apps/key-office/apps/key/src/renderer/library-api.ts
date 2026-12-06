@@ -425,6 +425,8 @@ export interface AppSettings {
   newTabPosition?: "next" | "end";
   /** Where links followed from each link context open (renderer/link-contexts.ts). */
   linkPlacement?: Record<string, "here" | "tab" | "split">;
+  /** Key's icon in the menu bar (notification area elsewhere), keeping Key running when its windows close. */
+  menuBarExtra?: boolean;
   /** Which sources open in reading mode (the view last used for each kind; off by default). */
   readingMode?: { pdf: boolean; web: boolean };
   /** The PDF reader's preferences: citation cards, link marks, the zoom a PDF opens at. */
