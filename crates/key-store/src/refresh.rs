@@ -263,6 +263,9 @@ impl Store {
                     continue;
                 }
                 patch_source_row(db, &item.id, &patch, now)?;
+                // Metadata rules fix what the lookup wrote.
+                let keys: Vec<String> = patch.keys().cloned().collect();
+                patch.extend(crate::rules::run(db, &item.id, Some(&keys), None)?);
                 sync_graph(db, &item.id, Some(&patch))?;
                 refresh_fts(db, &item.id)?;
                 affected += 1;

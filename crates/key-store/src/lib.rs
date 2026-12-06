@@ -58,6 +58,7 @@ pub mod plugin_store;
 pub mod folder_import;
 pub mod item_types;
 pub mod parts;
+pub mod rules;
 pub mod annotations;
 pub mod reanchor;
 pub use rusqlite;
@@ -906,8 +907,10 @@ impl Store {
             };
             let id = match existing {
                 Some(id) => {
-                    let patch = input_patch(input);
+                    let mut patch = input_patch(input);
                     patch_source_row(&tx, &id, &patch, now)?;
+                    let keys: Vec<String> = patch.keys().cloned().collect();
+                    patch.extend(rules::run(&tx, &id, Some(&keys), None)?);
                     sync_graph(&tx, &id, Some(&patch))?;
                     id
                 }
@@ -2133,8 +2136,9 @@ pub(crate) fn insert_source_row(db: &Connection, id: &str, input: &SourceInput, 
         &format!("INSERT INTO sources({}) VALUES ({placeholders})", columns.join(", ")),
         params_from_iter(values.iter()),
     )
-    .map(|_| ())
-    .map_err(e)
+    .map_err(e)?;
+    // The workspace's metadata rules fix every new source (the callers sync and index it next).
+    rules::run(db, id, None, None).map(|_| ())
 }
 
 fn patch_source_row(db: &Connection, id: &str, patch: &Map<String, Json>, now: i64) -> Result<()> {
