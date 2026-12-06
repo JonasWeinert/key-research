@@ -3,7 +3,9 @@
  * carrying text/html and text/plain there inserts at Docs' own cursor and replaces Docs' own
  * selection (the technique Harper's Apache-2.0 Docs bridge relies on; no code copied).
  * A dispatched event is not proof that Docs changed the document: the content script
- * confirms through the document's HTML export (google-docs-read.js).
+ * confirms through the document's HTML export (google-docs-read.js). A selected citation is
+ * read the same way, with a synthetic `copy` (Docs fills Key's DataTransfer, not the
+ * clipboard), and removed with a synthetic `cut`.
  */
 (function (root) {
   const K = root.KeyBrowser ??= {};
@@ -57,6 +59,36 @@
     target.dispatchEvent(event);
     // Docs prevents the default of a paste it handles. Confirmation comes from the export.
     return { ok: true, service: 'google-docs', acknowledged: event.defaultPrevented, verified: false };
+  };
+  // The selection, as Docs copies it: a synthetic `copy` on the same input carries a
+  // DataTransfer of Key's own, which Docs fills (the system clipboard is not touched).
+  K.docsSelection = function (saved) {
+    const target = saved.target, win = target.ownerDocument.defaultView;
+    if (typeof win.DataTransfer !== 'function' || typeof win.ClipboardEvent !== 'function') return { html: '', text: '' };
+    const data = new win.DataTransfer();
+    target.dispatchEvent(new win.ClipboardEvent('copy', { clipboardData: data, bubbles: true, cancelable: true, composed: true }));
+    const html = data.getData('text/html'), text = data.getData('text/plain');
+    // Older Docs builds put the selection into the input itself for the browser to copy.
+    return html || text ? { html, text } : { html: target.innerHTML ?? '', text: target.innerText ?? target.textContent ?? '' };
+  };
+  const unwrap = href => { try { const u = new URL(href); return /(^|\.)google\.[a-z.]+$/.test(u.hostname) && u.pathname === '/url' && u.searchParams.get('q') ? new URL(u.searchParams.get('q')).href : u.href; } catch { return ''; } };
+  /** The Key citation in a Docs selection: its links' works, in order, and the selected text. */
+  K.docsCitationIn = function (selection, doc) {
+    const template = doc.createElement('template'); template.innerHTML = String(selection?.html ?? '').slice(0, 2 * 1024 * 1024);
+    const seen = new Set(), items = [];
+    for (const a of template.content.querySelectorAll('a[href]')) for (const item of K.citationLinkItems(unwrap(a.getAttribute('href'))) ?? []) if (item.id && !seen.has(item.id) && seen.add(item.id)) items.push(item);
+    const text = String(selection?.text || template.content.textContent || '').replace(/\u00a0/g, ' ').trim();
+    return items.length ? { format: 'link', text, items } : null;
+  };
+  // Removing the selected citation: a synthetic `cut`, which Docs applies to its selection.
+  K.docsCut = function (saved, doc) {
+    const target = saved.target;
+    if (!target.isConnected || sink(doc) !== target) throw Error('Google Docs replaced its input. Select the citation again.');
+    const win = target.ownerDocument.defaultView;
+    target.focus();
+    const event = new win.ClipboardEvent('cut', { clipboardData: new win.DataTransfer(), bubbles: true, cancelable: true, composed: true });
+    target.dispatchEvent(event);
+    return { ok: true, removed: true, service: 'google-docs', acknowledged: event.defaultPrevented, verified: false };
   };
   if (typeof module !== 'undefined') module.exports = K;
 })(globalThis);

@@ -164,3 +164,16 @@ test('the document API reads a .bib only in Overleaf, through the MAIN-world edi
   assert.match((await other.handle('bibRead', {})).error, /only in an Overleaf project/);
   assert.deepEqual(K.panelProtocol.normalizeResponse('bibRead', { ok: true, text: '@misc{k}', file: 'refs.bib', extra: 1 }), { ok: true, text: '@misc{k}', file: 'refs.bib' });
 });
+
+test('the document API: removing a selected Docs citation cuts it and confirms through the export', async () => {
+  let reads = 0, removed = 0; const events = [], unconfirmed = [];
+  const after = EXPORT.replace('>(Doe, 2024)</a>', '></a>').replace(`<span class="c2"><a class="c6" href="${wrap(D1)}"></a></span>`, '');
+  const host = { location: () => new URL('https://docs.google.com/document/d/1aBcDeFgHiJkLmNoPqRs/edit'), viaWorker: async () => (reads++ ? after : EXPORT), remove: async () => { removed++; return { ok: true, removed: true }; },
+    event: e => events.push(e), unconfirmed: op => unconfirmed.push(op), confirmTiming: { attempts: [0], wait: async () => {} } };
+  globalThis.fetch = async () => { throw TypeError('offline'); };
+  assert.notEqual(after, EXPORT);
+  const result = await K.createDocumentApi(host).handle('remove', {});
+  assert.equal(removed, 1); assert.equal(result.removed, true); assert.equal(result.confirming, true); assert.equal(result.verified, false);
+  await new Promise(r => setTimeout(r, 10));
+  assert.deepEqual(events, [{ keyDocumentEvent: 'confirmed', op: 'remove' }]); assert.deepEqual(unconfirmed, []);
+});

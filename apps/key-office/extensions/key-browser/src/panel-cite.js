@@ -32,7 +32,7 @@
     const target = el('div', 'editor-strip');
     const editor = state.editor;
     if (editor && editor.kind !== 'unsupported') {
-      target.append(icon(editor.overleaf ? 'overleaf' : editor.kind === 'google-docs' ? 'document' : 'cursor'), el('span', '', editor.at ? `Edits the citation at your cursor in ${K.serviceName(editor.overleaf ? 'overleaf' : editor.kind)}` : `Inserts at your cursor in ${K.serviceName(editor.overleaf ? 'overleaf' : editor.kind)}`));
+      target.append(icon(editor.overleaf ? 'overleaf' : editor.kind === 'google-docs' ? 'document' : 'cursor'), el('span', '', editor.at ? `Edits the ${editor.kind === 'google-docs' ? 'selected citation' : 'citation at your cursor'} in ${K.serviceName(editor.overleaf ? 'overleaf' : editor.kind)}` : `Inserts at your cursor in ${K.serviceName(editor.overleaf ? 'overleaf' : editor.kind)}${editor.kind === 'google-docs' ? '. Select a citation to edit it' : ''}`));
       // Editing keeps the citation's own command; the chip is the one new citations get.
       if (editor.overleaf && !editor.at) target.append(el('code', 'command-chip', `\\${K.serviceSettings(state).citeCommand}{…}`));
     } else {
@@ -225,6 +225,7 @@
       // The cursor is in a citation: Key's finder opens on it, and the answer replaces it.
       const at = fresh && state.editor?.kind !== 'unsupported' ? state.editor?.at : undefined;
       try {
+        if (at && state.editor?.kind === 'google-docs' && !picks.get(tab)) await wholeDocsCitation(at);
         let asked = picks.get(tab);
         if (!asked) {
           asked = send({ keyUi: 'pick', workspaceId, ...(at ? { at } : state.editor?.query ? { query: state.editor.query } : {}) });
@@ -243,7 +244,7 @@
         }
         updateSelection();
         if (fresh && chosen.size && state.editor && state.editor.kind !== 'unsupported') await submit({ edit: !!at });
-      } catch (e) { if (!disposed) error.textContent = `${e.message} Try again when Key is open.`; }
+      } catch (e) { if (!disposed) error.textContent = e.own ? e.message : `${e.message} Try again when Key is open.`; }
       finally { if (!disposed) { finding = false; status.hidden = true; drawActions(); } }
     }
     async function format() {
@@ -270,12 +271,25 @@
     });
     function report(text, tone) { outcome.hidden = !text; outcome.dataset.tone = tone; outcome.replaceChildren(icon(tone === 'success' ? 'checkCircle' : tone === 'pending' ? 'refresh' : 'alert'), el('span', '', text)); }
     // Docs confirms a paste later, from its own export of the document.
-    form.documentEvent = event => { if (event.op !== 'insert' || outcome.dataset.tone !== 'pending') return; if (event.keyDocumentEvent === 'confirmed') { report('Google Docs shows the citation.', 'success'); ready(); } else report('Google Docs did not show the citation. Click in the document and insert again, or use Copy.', 'attention'); };
+    form.documentEvent = event => {
+      if (event.op === 'remove' && outcome.dataset.tone === 'pending') { report(event.keyDocumentEvent === 'confirmed' ? 'Citation removed' : 'Google Docs still shows the citation. Select it and delete it there.', event.keyDocumentEvent === 'confirmed' ? 'success' : 'attention'); return; }
+      if (event.op !== 'insert' || outcome.dataset.tone !== 'pending') return; if (event.keyDocumentEvent === 'confirmed') { report('Google Docs shows the citation.', 'success'); ready(); } else report('Google Docs did not show the citation. Click in the document and insert again, or use Copy.', 'attention'); };
+    /** Docs edits the selection: it has to hold the whole citation (its every link), or the
+     *  rest would stay behind. The document's export says what the whole citation is. */
+    async function wholeDocsCitation(at) {
+      const ids = new Set((at.items ?? []).map(i => i.id));
+      let scanned;
+      try { scanned = (await send({ keyUi: 'page', op: 'scan', tabId: state.tab.id, url: state.tab.url, args: {} })).document; } catch { return; }
+      const parts = (scanned?.citations ?? []).filter(c => c.items.length && c.items.every(i => ids.has(i.id)) && c.items.length === ids.size);
+      const flat = t => String(t ?? '').replace(/\s+/g, ' ').trim();
+      const missing = parts.filter(c => !flat(at.text).includes(flat(c.text)));
+      if (parts.length && missing.length) throw Object.assign(Error(`Select the whole citation, ${parts.map(c => flat(c.text)).join(' ')}, then choose Cite again.`), { own: true });
+    }
     /** Remove citation in Key's finder: the citation at the cursor goes. */
     async function removeAt() {
       try {
         const result = await send({ keyUi: 'page', op: 'remove', tabId: state.tab.id, url: state.tab.url, args: {} });
-        report(result.notice || 'Citation removed', 'success'); notice('');
+        report(result.notice || 'Citation removed', result.confirming ? 'pending' : 'success'); notice('');
       } catch (e) { error.textContent = e.message; }
     }
     async function submit({ edit = false } = {}) {

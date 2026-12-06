@@ -241,7 +241,7 @@
     // Answers such as notConfigured or needsAuthorization arrive with ok: false; keep them whole.
     docsApi: args => api.runtime.sendMessage({ keyContent: true, action: 'docsApi', ...args }).then(r => r ?? { ok: false, error: 'Key did not answer' }, error => ({ ok: false, error: error.message })),
     event: message => void send({ action: 'documentEvent', ...message }).catch(() => {}),
-    unconfirmed: op => notice(op === 'insertCitation' ? 'Google Docs has not shown the citation yet. If it is missing, insert it again from Key.' : 'Google Docs has not shown the reference list yet. If it is missing, insert it again from Key.'),
+    unconfirmed: op => notice(op === 'remove' ? 'Google Docs still shows the citation. Select it and delete it there.' : op === 'insertCitation' ? 'Google Docs has not shown the citation yet. If it is missing, insert it again from Key.' : 'Google Docs has not shown the reference list yet. If it is missing, insert it again from Key.'),
   });
   const onMessage = (message, sender, respond) => {
     if (sender.id !== api.runtime.id) return undefined;

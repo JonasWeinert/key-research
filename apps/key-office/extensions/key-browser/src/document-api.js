@@ -62,8 +62,12 @@
 
     async function capture() { return { context: await host.capture() }; }
     async function remove() {
-      if (docs()) throw Error('Delete the citation in Google Docs itself.');
-      return { removed: true, notice: 'Citation removed', ...await host.remove() };
+      if (!docs()) return { removed: true, notice: 'Citation removed', ...await host.remove() };
+      const was = await before();
+      await host.remove();
+      if (!was) return { removed: true, verified: false, notice: 'Citation removed in Google Docs. Check that it is gone.' };
+      void confirmDocs('remove', scan => scan.citations.length < was.citations.length);
+      return { removed: true, verified: false, confirming: true, notice: 'Citation removed. Key is confirming it in the document.' };
     }
     async function insert(args) {
       if (!docs()) return host.insert(args);

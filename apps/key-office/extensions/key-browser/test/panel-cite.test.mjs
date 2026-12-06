@@ -218,3 +218,14 @@ test('the citation at the cursor shows its works, with Read for those in the lib
   try { assert.equal(h.form.querySelector('.at-card').hidden, true); assert.equal(h.calls.some(m => m.keyUi === 'cited'), false); }
   finally { h.close(); }
 });
+test('a selected Docs citation opens in Key’s finder only when the whole citation is selected', async () => {
+  const at = { format: 'link', text: '(Doe, 20', items: [{ id: 's' }] }, scan = { document: { citations: [{ text: '(Doe, 2024)', items: [{ id: 's' }] }] } };
+  const f = await fixture(m => m.keyUi === 'page' && m.op === 'scan' ? scan : undefined, { editor: { kind: 'google-docs', at } });
+  try {
+    assert.match(f.form.querySelector('.editor-strip').textContent, /Edits the selected citation in Google Docs/);
+    await findIn(f);
+    assert.equal(f.calls.some(m => m.keyUi === 'pick'), false); assert.match(f.form.textContent, /Select the whole citation, \(Doe, 2024\), then choose Cite again/);
+  } finally { f.close(); }
+  const g = await fixture(m => m.keyUi === 'page' && m.op === 'scan' ? scan : undefined, { editor: { kind: 'google-docs', at: { ...at, text: '(Doe, 2024)' } } });
+  try { await findIn(g); assert.equal(g.calls.find(m => m.keyUi === 'pick').at.text, '(Doe, 2024)'); } finally { g.close(); }
+});

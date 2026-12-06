@@ -259,7 +259,13 @@
   K.detectEditor = doc => { try { const f = find(doc); return { kind: f.kind }; } catch (error) { return { kind: "unsupported", reason: error.message }; } };
 
   function save(doc) {
-    if (K.docsDocument(doc.location?.href)) return { handle: remember({ docs: K.docsSave(doc) }), prefix: "", kind: "google-docs" };
+    if (K.docsDocument(doc.location?.href)) {
+      // A selected Key citation in Docs: Cite edits it (pasted over the selection) or removes it.
+      const docs = K.docsSave(doc);
+      let at = null;
+      try { at = K.docsCitationIn(K.docsSelection(docs), doc); } catch { at = null; }
+      return { handle: remember({ docs, at }), prefix: "", kind: "google-docs", ...(at ? { at: K.citationAtSummary(at) } : {}) };
+    }
     const found = find(doc);
     const overleaf = K.overleafProject(doc.location?.href) ? K.overleafInfo(doc) : undefined;
     if (overleaf && found.kind !== "cm6") throw Error("Overleaf citation insertion needs its CM6 editor");
@@ -333,6 +339,7 @@
     if (action === "remove") {
       saved.delete(args.handle);
       if (!record.at) throw Error("The cursor is not in a citation any more. Click into it, then try again.");
+      if (record.docs) return K.docsCut(record.docs, doc);
       return removeAt(record);
     }
     if (action === "insert" && args.edit && record.at) {
