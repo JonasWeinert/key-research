@@ -16,10 +16,9 @@ pub fn item_type_from_csl(csl: &str) -> &'static str {
         }
         "paper-conference" => "conference-paper",
         "entry" | "entry-dictionary" | "entry-encyclopedia" => "chapter",
-        "post" => "blog-post",
         "broadcast" => "video",
         "interview" | "personal_communication" | "letter" => "manuscript",
-        "standard" | "legislation" | "bill" | "legal_case" | "regulation" | "treaty" | "patent" => "document",
+        "standard" | "regulation" | "treaty" | "patent" => "document",
         "map" | "figure" => "image",
         "classic" | "collection" | "periodical" => "book",
         other => key_store::item_types::from_csl(other).unwrap_or("document"),
@@ -216,6 +215,13 @@ pub fn from_source(source: &Source) -> Json {
     }
     if let Some(seconds) = source.fields.get("durationSeconds").and_then(Json::as_i64).filter(|n| *n > 0) {
         item.insert("dimensions".into(), json!(format!("{}:{:02}:{:02}", seconds / 3600, seconds / 60 % 60, seconds % 60)));
+    }
+    // A legal source's court, docket, reporter and jurisdiction, kept as properties.
+    for (property, variable) in key_store::item_types::LEGAL_PROPERTIES {
+        let value = source.properties.get(*property).and_then(Json::as_str).map(str::trim).filter(|v| !v.is_empty());
+        if let Some(value) = value.filter(|_| !item.contains_key(*variable)) {
+            item.insert((*variable).into(), json!(value));
+        }
     }
     if item_type == "preprint" && !item.contains_key("genre") {
         item.insert("genre".into(), json!("Preprint"));

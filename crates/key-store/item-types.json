@@ -139,8 +139,6 @@
       "bibtex": [
         "book",
         "mvbook",
-        "collection",
-        "mvcollection",
         "proceedings",
         "mvproceedings",
         "reference"
@@ -151,10 +149,6 @@
           [
             "Book",
             6
-          ],
-          [
-            "Edited Book",
-            28
           ],
           [
             "Electronic Book",
@@ -207,8 +201,7 @@
       "ris": {
         "read": [
           "BOOK",
-          "EBOOK",
-          "EDBOOK"
+          "EBOOK"
         ],
         "write": "BOOK"
       },
@@ -1026,6 +1019,429 @@
       ]
     },
     {
+      "academic": true,
+      "bibtex": [
+        "collection",
+        "mvcollection"
+      ],
+      "csl": "book",
+      "endnote": {
+        "read": [
+          [
+            "Edited Book",
+            28
+          ]
+        ],
+        "write": "Edited Book"
+      },
+      "fields": [
+        {
+          "key": "publisher",
+          "label": "Publisher"
+        },
+        {
+          "key": "place",
+          "label": "Place"
+        },
+        {
+          "key": "year",
+          "kind": "number",
+          "label": "Year"
+        },
+        {
+          "key": "edition",
+          "label": "Edition"
+        },
+        {
+          "key": "series",
+          "label": "Series"
+        },
+        {
+          "key": "isbn",
+          "label": "ISBN"
+        },
+        {
+          "key": "doi",
+          "kind": "doi",
+          "label": "DOI"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "edited-volume",
+      "kind": "reference",
+      "label": "Edited volume",
+      "listed": true,
+      "ris": {
+        "read": [
+          "EDBOOK"
+        ],
+        "write": "EDBOOK"
+      },
+      "zotero": []
+    },
+    {
+      "academic": false,
+      "bibtex": [],
+      "csl": "post",
+      "endnote": {
+        "read": [],
+        "write": "Web Page"
+      },
+      "fields": [
+        {
+          "key": "containerTitle",
+          "label": "Forum"
+        },
+        {
+          "key": "genre",
+          "label": "Post type"
+        },
+        {
+          "key": "date",
+          "label": "Date"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "forum-post",
+      "kind": "web",
+      "label": "Forum post",
+      "listed": true,
+      "ris": {
+        "read": [],
+        "write": "ELEC"
+      },
+      "zotero": [
+        "forumPost"
+      ]
+    },
+    {
+      "academic": false,
+      "bibtex": [],
+      "csl": "post",
+      "endnote": {
+        "read": [],
+        "write": "Web Page"
+      },
+      "fields": [
+        {
+          "key": "containerTitle",
+          "label": "Platform"
+        },
+        {
+          "key": "date",
+          "label": "Date"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "social-post",
+      "kind": "web",
+      "label": "Social media post",
+      "listed": true,
+      "ris": {
+        "read": [],
+        "write": "ELEC"
+      },
+      "zotero": []
+    },
+    {
+      "academic": false,
+      "bibtex": [],
+      "csl": "performance",
+      "endnote": {
+        "read": []
+      },
+      "fields": [
+        {
+          "key": "genre",
+          "label": "Kind of performance"
+        },
+        {
+          "key": "containerTitle",
+          "label": "Venue or festival"
+        },
+        {
+          "key": "place",
+          "label": "Place"
+        },
+        {
+          "key": "date",
+          "label": "Date"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "performance",
+      "kind": "reference",
+      "label": "Performance",
+      "listed": true,
+      "ris": {
+        "read": []
+      },
+      "zotero": []
+    },
+    {
+      "academic": false,
+      "bibtex": [],
+      "csl": "musical_score",
+      "endnote": {
+        "read": []
+      },
+      "fields": [
+        {
+          "key": "publisher",
+          "label": "Publisher"
+        },
+        {
+          "key": "place",
+          "label": "Place"
+        },
+        {
+          "key": "year",
+          "kind": "number",
+          "label": "Year"
+        },
+        {
+          "key": "edition",
+          "label": "Edition"
+        },
+        {
+          "key": "genre",
+          "label": "Instrumentation"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "musical-score",
+      "kind": "reference",
+      "label": "Sheet music",
+      "listed": true,
+      "ris": {
+        "read": [
+          "MUSIC"
+        ],
+        "write": "MUSIC"
+      },
+      "zotero": []
+    },
+    {
+      "academic": false,
+      "bibtex": [
+        "jurisdiction"
+      ],
+      "csl": "legal_case",
+      "endnote": {
+        "read": [
+          [
+            "Case",
+            7
+          ]
+        ],
+        "write": "Case"
+      },
+      "fields": [
+        {
+          "key": "date",
+          "label": "Date decided"
+        },
+        {
+          "key": "volume",
+          "label": "Reporter volume"
+        },
+        {
+          "key": "pages",
+          "label": "First page"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "case",
+      "kind": "reference",
+      "label": "Legal case",
+      "listed": true,
+      "ris": {
+        "read": [
+          "CASE"
+        ],
+        "write": "CASE"
+      },
+      "zotero": [
+        "case"
+      ]
+    },
+    {
+      "academic": false,
+      "bibtex": [
+        "legislation"
+      ],
+      "csl": "legislation",
+      "endnote": {
+        "read": [
+          [
+            "Statute",
+            31
+          ]
+        ],
+        "write": "Statute"
+      },
+      "fields": [
+        {
+          "key": "date",
+          "label": "Date enacted"
+        },
+        {
+          "key": "volume",
+          "label": "Code volume"
+        },
+        {
+          "key": "pages",
+          "label": "Pages"
+        },
+        {
+          "key": "section",
+          "label": "Section"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "statute",
+      "kind": "reference",
+      "label": "Statute",
+      "listed": true,
+      "ris": {
+        "read": [
+          "STAT"
+        ],
+        "write": "STAT"
+      },
+      "zotero": [
+        "statute"
+      ]
+    },
+    {
+      "academic": false,
+      "bibtex": [],
+      "csl": "bill",
+      "endnote": {
+        "read": [
+          [
+            "Bill",
+            4
+          ]
+        ],
+        "write": "Bill"
+      },
+      "fields": [
+        {
+          "key": "date",
+          "label": "Date"
+        },
+        {
+          "key": "volume",
+          "label": "Code volume"
+        },
+        {
+          "key": "pages",
+          "label": "Pages"
+        },
+        {
+          "key": "section",
+          "label": "Section"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "bill",
+      "kind": "reference",
+      "label": "Bill",
+      "listed": true,
+      "ris": {
+        "read": [
+          "BILL"
+        ],
+        "write": "BILL"
+      },
+      "zotero": [
+        "bill"
+      ]
+    },
+    {
+      "academic": false,
+      "bibtex": [],
+      "csl": "hearing",
+      "endnote": {
+        "read": [
+          [
+            "Hearing",
+            14
+          ]
+        ],
+        "write": "Hearing"
+      },
+      "fields": [
+        {
+          "key": "date",
+          "label": "Date"
+        },
+        {
+          "key": "publisher",
+          "label": "Publisher"
+        },
+        {
+          "key": "place",
+          "label": "Place"
+        },
+        {
+          "key": "pages",
+          "label": "Pages"
+        },
+        {
+          "key": "url",
+          "kind": "url",
+          "label": "URL"
+        }
+      ],
+      "id": "hearing",
+      "kind": "reference",
+      "label": "Hearing",
+      "listed": true,
+      "ris": {
+        "read": [
+          "HEAR"
+        ],
+        "write": "HEAR"
+      },
+      "zotero": [
+        "hearing"
+      ]
+    },
+    {
       "academic": false,
       "bibtex": [
         "misc",
@@ -1123,27 +1539,6 @@
       "bibtex": [],
       "csl": "document",
       "endnote": {
-        "read": [],
-        "write": "Web Page"
-      },
-      "fields": [],
-      "id": "forum-post",
-      "kind": "web",
-      "label": "Forum post",
-      "listed": false,
-      "ris": {
-        "read": [],
-        "write": "ELEC"
-      },
-      "zotero": [
-        "forumPost"
-      ]
-    },
-    {
-      "academic": false,
-      "bibtex": [],
-      "csl": "document",
-      "endnote": {
         "read": []
       },
       "fields": [],
@@ -1214,82 +1609,6 @@
       },
       "zotero": [
         "interview"
-      ]
-    },
-    {
-      "academic": false,
-      "bibtex": [],
-      "csl": "document",
-      "endnote": {
-        "read": []
-      },
-      "fields": [],
-      "id": "statute",
-      "kind": "reference",
-      "label": "Statute",
-      "listed": false,
-      "ris": {
-        "read": []
-      },
-      "zotero": [
-        "statute"
-      ]
-    },
-    {
-      "academic": false,
-      "bibtex": [],
-      "csl": "document",
-      "endnote": {
-        "read": []
-      },
-      "fields": [],
-      "id": "case",
-      "kind": "reference",
-      "label": "Legal case",
-      "listed": false,
-      "ris": {
-        "read": []
-      },
-      "zotero": [
-        "case"
-      ]
-    },
-    {
-      "academic": false,
-      "bibtex": [],
-      "csl": "document",
-      "endnote": {
-        "read": []
-      },
-      "fields": [],
-      "id": "hearing",
-      "kind": "reference",
-      "label": "Hearing",
-      "listed": false,
-      "ris": {
-        "read": []
-      },
-      "zotero": [
-        "hearing"
-      ]
-    },
-    {
-      "academic": false,
-      "bibtex": [],
-      "csl": "document",
-      "endnote": {
-        "read": []
-      },
-      "fields": [],
-      "id": "bill",
-      "kind": "reference",
-      "label": "Bill",
-      "listed": false,
-      "ris": {
-        "read": []
-      },
-      "zotero": [
-        "bill"
       ]
     },
     {

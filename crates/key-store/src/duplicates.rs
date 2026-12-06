@@ -174,7 +174,7 @@ fn prepare(work: &Work) -> Prepared {
     });
     let arxiv = clean(&work.arxiv_id).and_then(normalize_arxiv).or_else(|| doi.as_deref().filter(|d| d.starts_with("10.48550/")).and_then(normalize_arxiv));
     let shape = clean(&work.item_type).map(|t| match t.to_ascii_lowercase().as_str() {
-        "book" | "monograph" | "edited-book" => Shape::Book,
+        "book" | "monograph" | "edited-book" | "edited-volume" => Shape::Book,
         "booksection" | "chapter" | "book-chapter" | "book-section" | "chapter_in_book" => Shape::Chapter,
         _ => Shape::Other,
     });

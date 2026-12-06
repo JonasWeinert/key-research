@@ -68,7 +68,7 @@ fn finish(tags: Vec<(char, String)>, line: usize) -> Option<Record> {
             'T' => put(&mut input, "title", value),
             'J' => put(&mut input, "containerTitle", value),
             // A book's secondary title is its series; elsewhere it is what the work is in.
-            'B' if matches!(item_type, "book" | "thesis" | "report") => put(&mut input, "series", value),
+            'B' if matches!(item_type, "book" | "edited-volume" | "thesis" | "report") => put(&mut input, "series", value),
             'B' => put(&mut input, "containerTitle", value),
             'S' => put(&mut input, "series", value),
             'V' => put(&mut input, "volume", value),
@@ -199,7 +199,7 @@ pub fn write_entry(item: &ExportItem, options: &ExportOptions) -> String {
     }
     line('T', &opt(text("title")));
     let article = matches!(item_type.as_str(), "article" | "magazine-article" | "newspaper-article");
-    let book_like = matches!(item_type.as_str(), "book" | "thesis" | "report");
+    let book_like = matches!(item_type.as_str(), "book" | "edited-volume" | "thesis" | "report");
     if !book_like {
         line(if article { 'J' } else { 'B' }, &opt(text("containerTitle")));
     }

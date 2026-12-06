@@ -478,7 +478,17 @@ pub fn map_item(zotero_type: &str, fields: Option<&Vec<(String, String)>>) -> So
     for (field, value) in fields.into_iter().flatten() {
         let value = value.as_str();
         match field.as_str() {
-            "title" => put(&mut input.fields, "title", value),
+            // Legal items and emails name their title, date, volume and pages their own way.
+            "title" | "caseName" | "nameOfAct" | "subject" => put(&mut input.fields, "title", value),
+            "dateDecided" | "dateEnacted" => {
+                put(&mut input.fields, "date", value);
+                if let Some(year) = year_of(value) {
+                    input.fields.entry("year").or_insert(Json::from(year));
+                }
+            }
+            "reporterVolume" | "codeVolume" => put(&mut input.fields, "volume", value),
+            "firstPage" | "codePages" => put(&mut input.fields, "pages", value),
+            "section" => put(&mut input.fields, "section", value),
             "shortTitle" => put(&mut input.fields, "shortTitle", value),
             "date" => {
                 put(&mut input.fields, "date", value);
@@ -645,5 +655,20 @@ mod tests {
         assert_eq!(duration_seconds("1:02:03"), Some(3723.0));
         let escaped = vec![("publicationTitle".to_string(), "Social &amp; Personality Psych".to_string())];
         assert_eq!(map_item("journalArticle", Some(&escaped)).fields["containerTitle"], "Social & Personality Psych");
+    }
+
+    #[test]
+    fn legal_and_forum_items_keep_their_own_type_title_and_date() {
+        let fields: Vec<(String, String)> = [("caseName", "Brown v. Board of Education"), ("court", "Supreme Court"), ("dateDecided", "1954-05-17"), ("reporterVolume", "347"), ("firstPage", "483"), ("docketNumber", "1")]
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect();
+        let case = map_item("case", Some(&fields));
+        assert_eq!((case.fields["itemType"].as_str(), case.fields["title"].as_str(), case.fields["year"].as_i64()), (Some("case"), Some("Brown v. Board of Education"), Some(1954)));
+        assert_eq!((case.fields["volume"].as_str(), case.fields["pages"].as_str()), (Some("347"), Some("483")));
+        assert_eq!((case.properties["Court"].as_str(), case.properties["Docket number"].as_str()), (Some("Supreme Court"), Some("1")));
+        let post = map_item("forumPost", None);
+        assert_eq!((post.fields["itemType"].as_str(), post.kind.as_str()), (Some("forum-post"), "web"));
+        assert!(key_store::item_types::get("case").unwrap().listed);
     }
 }

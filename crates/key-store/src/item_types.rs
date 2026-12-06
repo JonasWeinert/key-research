@@ -80,9 +80,9 @@ pub const TYPES: &[ItemType] = &[
     },
     ItemType {
         id: "book", label: "Book", listed: true, csl: "book", kind: "reference", academic: true,
-        zotero: &["book"], bibtex: &["book", "mvbook", "collection", "mvcollection", "proceedings", "mvproceedings", "reference"],
-        ris: names("BOOK", &["BOOK", "EBOOK", "EDBOOK"]),
-        endnote: names("Book", &[("Book", 6), ("Edited Book", 28), ("Electronic Book", 44)]),
+        zotero: &["book"], bibtex: &["book", "mvbook", "proceedings", "mvproceedings", "reference"],
+        ris: names("BOOK", &["BOOK", "EBOOK"]),
+        endnote: names("Book", &[("Book", 6), ("Electronic Book", 44)]),
         fields: &[f("publisher", "Publisher"), f("place", "Place"), YEAR, f("edition", "Edition"), f("series", "Series"), f("isbn", "ISBN"), DOI, URL],
     },
     ItemType {
@@ -198,6 +198,65 @@ pub const TYPES: &[ItemType] = &[
         fields: &[],
     },
     ItemType {
+        id: "edited-volume", label: "Edited volume", listed: true, csl: "book", kind: "reference", academic: true,
+        zotero: &[], bibtex: &["collection", "mvcollection"],
+        ris: names("EDBOOK", &["EDBOOK"]),
+        endnote: names("Edited Book", &[("Edited Book", 28)]),
+        fields: &[f("publisher", "Publisher"), f("place", "Place"), YEAR, f("edition", "Edition"), f("series", "Series"), f("isbn", "ISBN"), DOI, URL],
+    },
+    ItemType {
+        id: "forum-post", label: "Forum post", listed: true, csl: "post", kind: "web", academic: false,
+        zotero: &["forumPost"], bibtex: &[],
+        ris: Names { write: Some("ELEC"), read: &[] },
+        endnote: Names { write: Some("Web Page"), read: &[] },
+        fields: &[f("containerTitle", "Forum"), f("genre", "Post type"), f("date", "Date"), URL],
+    },
+    // X, LinkedIn, Reddit, Instagram and the like: the platform is the container.
+    ItemType {
+        id: "social-post", label: "Social media post", listed: true, csl: "post", kind: "web", academic: false,
+        zotero: &[], bibtex: &[],
+        ris: Names { write: Some("ELEC"), read: &[] },
+        endnote: Names { write: Some("Web Page"), read: &[] },
+        fields: &[f("containerTitle", "Platform"), f("date", "Date"), URL],
+    },
+    ItemType {
+        id: "performance", label: "Performance", listed: true, csl: "performance", kind: "reference", academic: false,
+        zotero: &[], bibtex: &[],
+        ris: NONE_RIS, endnote: NONE_EN,
+        fields: &[f("genre", "Kind of performance"), f("containerTitle", "Venue or festival"), f("place", "Place"), f("date", "Date"), URL],
+    },
+    ItemType {
+        id: "musical-score", label: "Sheet music", listed: true, csl: "musical_score", kind: "reference", academic: false,
+        zotero: &[], bibtex: &[],
+        ris: names("MUSIC", &["MUSIC"]), endnote: NONE_EN,
+        fields: &[f("publisher", "Publisher"), f("place", "Place"), YEAR, f("edition", "Edition"), f("genre", "Instrumentation"), URL],
+    },
+    // Legal: the court, docket, reporter and jurisdiction are properties ([`LEGAL_PROPERTIES`]).
+    ItemType {
+        id: "case", label: "Legal case", listed: true, csl: "legal_case", kind: "reference", academic: false,
+        zotero: &["case"], bibtex: &["jurisdiction"],
+        ris: names("CASE", &["CASE"]), endnote: names("Case", &[("Case", 7)]),
+        fields: &[f("date", "Date decided"), f("volume", "Reporter volume"), f("pages", "First page"), URL],
+    },
+    ItemType {
+        id: "statute", label: "Statute", listed: true, csl: "legislation", kind: "reference", academic: false,
+        zotero: &["statute"], bibtex: &["legislation"],
+        ris: names("STAT", &["STAT"]), endnote: names("Statute", &[("Statute", 31)]),
+        fields: &[f("date", "Date enacted"), f("volume", "Code volume"), f("pages", "Pages"), f("section", "Section"), URL],
+    },
+    ItemType {
+        id: "bill", label: "Bill", listed: true, csl: "bill", kind: "reference", academic: false,
+        zotero: &["bill"], bibtex: &[],
+        ris: names("BILL", &["BILL"]), endnote: names("Bill", &[("Bill", 4)]),
+        fields: &[f("date", "Date"), f("volume", "Code volume"), f("pages", "Pages"), f("section", "Section"), URL],
+    },
+    ItemType {
+        id: "hearing", label: "Hearing", listed: true, csl: "hearing", kind: "reference", academic: false,
+        zotero: &["hearing"], bibtex: &[],
+        ris: names("HEAR", &["HEAR"]), endnote: names("Hearing", &[("Hearing", 14)]),
+        fields: &[f("date", "Date"), f("publisher", "Publisher"), f("place", "Place"), f("pages", "Pages"), URL],
+    },
+    ItemType {
         id: "document", label: "Document", listed: true, csl: "document", kind: "reference", academic: false,
         zotero: &["document"], bibtex: &["misc", "manual", "booklet", "periodical"],
         ris: names("GEN", &["GEN"]),
@@ -207,16 +266,26 @@ pub const TYPES: &[ItemType] = &[
     // Kept as imported; not offered in the pickers yet.
     ItemType { ris: names("PAT", &["PAT"]), endnote: names("Patent", &[("Patent", 25)]), ..kept("patent", "Patent", &["patent"], &["patent"]) },
     ItemType { ris: names("STAND", &["STAND"]), endnote: names("Standard", &[("Standard", 58)]), ..kept("standard", "Standard", &["standard"], &["standard"]) },
-    ItemType { kind: "web", ris: Names { write: Some("ELEC"), read: &[] }, endnote: Names { write: Some("Web Page"), read: &[] }, ..kept("forum-post", "Forum post", &["forumPost"], &[]) },
     kept("entry", "Encyclopedia entry", &["encyclopediaArticle", "dictionaryEntry"], &[]),
     kept("map", "Map", &["map"], &[]),
     kept("letter", "Letter", &["letter"], &[]),
     kept("interview", "Interview", &["interview"], &[]),
-    kept("statute", "Statute", &["statute"], &[]),
-    kept("case", "Legal case", &["case"], &[]),
-    kept("hearing", "Hearing", &["hearing"], &[]),
-    kept("bill", "Bill", &["bill"], &[]),
     kept("email", "Email", &["email"], &[]),
+];
+
+/// Legal sources' fields kept as properties (as the Zotero import names them), with the CSL
+/// variable each fills; the first one a source has fills a variable.
+pub const LEGAL_PROPERTIES: &[(&str, &str)] = &[
+    ("Court", "authority"),
+    ("Legislative body", "authority"),
+    ("Docket number", "number"),
+    ("Public law number", "number"),
+    ("Bill number", "number"),
+    ("Code number", "number"),
+    ("Document number", "number"),
+    ("Reporter", "container-title"),
+    ("Code", "container-title"),
+    ("Jurisdiction", "jurisdiction"),
 ];
 
 /// The fields of a type without a list of its own.
@@ -344,7 +413,7 @@ mod tests {
     fn each_format_reads_back_what_it_writes() {
         let ids: Vec<_> = TYPES.iter().map(|t| t.id).collect();
         assert_eq!(ids.len(), ids.iter().collect::<std::collections::HashSet<_>>().len(), "ids are unique");
-        assert_eq!(LISTED.len(), 19);
+        assert_eq!(LISTED.len(), 28);
         assert_eq!(LISTED[0], ("article", "Journal article"));
         for t in TYPES {
             for alias in t.zotero {

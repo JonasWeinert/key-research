@@ -163,7 +163,7 @@ fn finish(tags: Vec<(String, String)>, line: usize) -> Option<Record> {
         (None, Some(e)) => keep(&mut input, NS, "EP", &e),
         _ => {}
     }
-    let isbn_like = matches!(item_type, "book" | "chapter" | "conference-paper" | "report" | "thesis");
+    let isbn_like = matches!(item_type, "book" | "edited-volume" | "chapter" | "conference-paper" | "report" | "thesis");
     for sn in serial {
         let issn = sn.len() == 9 && sn.as_bytes()[4] == b'-';
         if issn || !isbn_like && fields::text(&input.fields, "issn").is_none() && !(sn.replace('-', "").len() >= 10) {

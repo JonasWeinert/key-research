@@ -395,6 +395,7 @@ fn entry_type(item_type: &str, biblatex: bool, genre: Option<&str>) -> &'static 
     match item_type {
         "article" | "magazine-article" | "newspaper-article" => "article",
         "book" => "book",
+        "edited-volume" => if biblatex { "collection" } else { "book" },
         "chapter" => if biblatex { "incollection" } else { "incollection" },
         "conference-paper" => "inproceedings",
         "report" => if biblatex { "report" } else { "techreport" },
@@ -402,7 +403,9 @@ fn entry_type(item_type: &str, biblatex: bool, genre: Option<&str>) -> &'static 
         "thesis" => {
             if genre.is_some_and(|g| g.to_lowercase().contains("master")) { "mastersthesis" } else { "phdthesis" }
         }
-        "webpage" | "blog-post" | "forum-post" if biblatex => "online",
+        "webpage" | "blog-post" | "forum-post" | "social-post" if biblatex => "online",
+        "case" if biblatex => "jurisdiction",
+        "statute" if biblatex => "legislation",
         "preprint" if biblatex => "online",
         "dataset" if biblatex => "dataset",
         "software" if biblatex => "software",
