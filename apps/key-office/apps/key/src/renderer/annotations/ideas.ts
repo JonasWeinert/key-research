@@ -23,7 +23,7 @@ export function usePromotedIdeas(workspaceId: string | undefined, sourceId: stri
         (found) => {
           if (!live) return;
           const next = new Map<string, string[]>();
-          for (const mark of found) next.set(mark.highlightId, [...(next.get(mark.highlightId) ?? []), mark.ideaTitle]);
+          for (const mark of Array.isArray(found) ? found : []) next.set(mark.highlightId, [...(next.get(mark.highlightId) ?? []), mark.ideaTitle]);
           setMarks(next);
         },
         () => undefined,
