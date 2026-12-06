@@ -2,8 +2,9 @@
 // "Disabling"): its main half makes Find PDF's pages over what the app lends it
 // (`org.key.shell.findPdf`) and provides them as `org.key.pdf.findPages`; turned off, the seam
 // goes and the kept pages wait on disk; turned on, a new one reads them again. Without the app's
-// services it does not start.
-import { mkdtemp, rm } from "node:fs/promises";
+// services it does not start. It also watches the files open readers show
+// (`org.key.pdf.readerFiles`); turned off, that seam goes and nothing is watched.
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, expect, it, vi } from "vitest";
@@ -14,9 +15,10 @@ vi.mock("electron", () => electron);
 vi.mock("../../../apps/key-office/node_modules/electron/index.js", () => electron);
 const { MainPlugins } = await import("../../../apps/key-office/apps/key/src/main/app-plugins");
 const { default: pdf } = await import("../main/plugin");
-const { FIND_PDF_APP_SEAM, FIND_PDF_PAGES_SEAM } = await import("../main/api");
+const { FIND_PDF_APP_SEAM, FIND_PDF_PAGES_SEAM, READER_FILES_SEAM } = await import("../main/api");
 type FindPdfAppServices = import("../main/api").FindPdfAppServices;
 type FindPdfPagesService = import("../main/api").FindPdfPagesService;
+type ReaderFileWatch = import("../main/reader-file-watch").ReaderFileWatch;
 
 const dirs: string[] = [];
 afterAll(() => Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true }))));
@@ -51,12 +53,32 @@ it("provides Find PDF's pages while on; off, the seam goes and the kept page wai
   await plugins.stop();
 });
 
+it("watches open readers' files while on; off, the seam goes and the watches end", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "key-reader-files-"));
+  dirs.push(directory);
+  const path = join(directory, "paper.pdf");
+  await writeFile(path, "pdf");
+  const plugins = new MainPlugins([pdf]);
+  plugins.provideHost(FIND_PDF_APP_SEAM, { directory, invoke: (async () => null) as never, changed: () => {} });
+  await plugins.activate(context);
+  const files = plugins.service<ReaderFileWatch>(READER_FILES_SEAM);
+  expect(files).toBeDefined();
+  files!.watch("reader", path, () => {});
+  expect(files!.watching("reader")).toBe(path);
+
+  await plugins.stateChanged({ id: "org.key.pdf", state: "disabled" });
+  expect(plugins.service(READER_FILES_SEAM)).toBeUndefined();
+  expect(files!.watching("reader")).toBeUndefined();
+  await plugins.stop();
+});
+
 it("does not start without the app's browser services", async () => {
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   const plugins = new MainPlugins([pdf]);
   await plugins.activate(context);
   expect(plugins.isActive("org.key.pdf")).toBe(false);
   expect(plugins.service(FIND_PDF_PAGES_SEAM)).toBeUndefined();
+  expect(plugins.service(READER_FILES_SEAM)).toBeUndefined();
   expect(warn).toHaveBeenCalledWith("org.key.pdf could not start:", expect.any(Error));
   warn.mockRestore();
 });

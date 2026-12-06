@@ -697,7 +697,7 @@ function ReadAloudSettingsGroup({ workspaceId, value, onChange }: { workspaceId?
     ["skipCitations", "Skip citations and references", "\u201c(Smith et al., 2020)\u201d, \u201c[3]\u201d and the reference list are left out."],
   ];
   return (
-    <Group title="Read Aloud" footer="Start it with the speaker button in a PDF, or ⌥⌘Space. It reads from the top of the page in view. Figures, tables and equations are not read.">
+    <Group title="Read Aloud" footer="Start it with the speaker button in a PDF, or ⌥⌘R. It reads from the top of the page in view. Figures, tables and equations are not read.">
       <Row label="Voice" detail="Without a choice, each sentence gets a voice for its language when one is installed.">
         <select className="kx-settings-select" aria-label="Read Aloud voice" value={value.voice} disabled={!!value.command} onChange={(e) => set({ voice: e.target.value })}>
           <option value="">For each sentence's language</option>

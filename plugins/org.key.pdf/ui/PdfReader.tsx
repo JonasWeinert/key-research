@@ -570,7 +570,7 @@ export default function PdfReader() {
     { id: "pdf.markArea", title: "Mark an area", category: "PDF", enabled: () => inLibrary && !reading, run: () => reader.current?.setDrawTool("region") },
     { id: "pdf.recognizeText", title: "Recognize Text (OCR)", category: "PDF", enabled: () => recognize.available && !recognize.running, run: () => void recognize.run() },
     // Annotate › Read Aloud (menu places come with S9).
-    { id: "pdf.readAloud", title: "Read aloud", category: "PDF", keys: { mac: ["Mod+Alt+Space"], windows: ["Mod+Alt+Space"], linux: ["Mod+Alt+Space"] }, enabled: () => readAloud.available, run: toggleReadAloud },
+    { id: "pdf.readAloud", title: "Read aloud", category: "PDF", keys: { mac: ["Mod+Alt+R"], windows: ["Mod+Alt+R"], linux: ["Mod+Alt+R"] }, enabled: () => readAloud.available, run: toggleReadAloud },
     { id: "pdf.stopReadingAloud", title: "Stop reading aloud", category: "PDF", enabled: () => readAloud.open, run: () => void readAloud.close().catch(readAloudFailed) },
   ].map(spec => ({ ...spec, ownsDefaultKeys: true }));
   useCommands(pdfCommands);

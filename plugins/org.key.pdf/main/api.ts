@@ -3,6 +3,7 @@
 // hosts; PDF keeps Find PDF's pages: what a publisher's page offers and its snapshot, kept for the
 // attempt (find-pdf-pages.ts).
 import type { FindPdfPages, Invoke } from "./find-pdf-pages";
+import type { ReaderFileWatch } from "./reader-file-watch";
 
 export type { FindPdfBanner, Kept, Landing, PdfFor } from "./find-pdf-pages";
 
@@ -23,3 +24,10 @@ export interface FindPdfAppServices {
 
 /** `org.key.pdf.findPages`: Find PDF's pages while PDF is on. */
 export type FindPdfPagesService = Pick<FindPdfPages, "landed" | "keep" | "kept" | "discard" | "fold" | "copyOut" | "saveAsFullText" | "cleanup">;
+
+/** The seam PDF's main half provides while it is on: the files open PDF readers show, watched
+ *  while they are open (reader-file-watch.ts, R16). */
+export const READER_FILES_SEAM = "org.key.pdf.readerFiles";
+
+/** `org.key.pdf.readerFiles`: watch a reader's file, and stop watching it. */
+export type ReaderFilesService = Pick<ReaderFileWatch, "watch" | "forget">;
