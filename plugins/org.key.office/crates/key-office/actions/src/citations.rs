@@ -185,9 +185,9 @@ pub fn specs() -> Vec<Spec> {
             run: bibliography,
         },
         Spec {
-            name: "citations.zoteroField",
-            title: "Zotero field for a citation",
-            description: "What a citation of library works is in Zotero's own form, for an app Key does not edit: `code`, Word's field code (` ADDIN ZOTERO_ITEM CSL_CITATION {…} `), and `mark`, the name of a LibreOffice reference mark (`ZOTERO_ITEM CSL_CITATION {…} RND…`). Key's Word and LibreOffice add-ins insert them, so Zotero and Key (round-trip mode) both read the citation. `csl` carries the works as CSL-JSON; `text` is the citation as key-cite formatted it.",
+            name: "citations.field",
+            title: "Citation in a document format",
+            description: "A citation of library works in the format chosen for the document, for an app Key does not edit (Key's Word and LibreOffice add-ins). `key` (the default): its `pieces`, one link per work, each carrying the citation's `group` and all its works (pass `pieces` from library.cite.render, or `text` with its `parts`). `zotero`: `code`, Word's field code (` ADDIN ZOTERO_ITEM CSL_CITATION {…} `), and `mark`, a LibreOffice reference mark's name, so Zotero and Key's round-trip mode read it. `endnote` (Word only): `code`, Word's EndNote field, and a `notice` (no EndNote record numbers: EndNote matches the works when it next formats). `csl` carries the works as CSL-JSON; `text` is the citation as key-cite formatted it. Replaces citations.zoteroField (office.citation.zoteroField), which is this with `format: zotero`.",
             kinds: BOTH,
             mutates: false,
             params: || {
@@ -196,15 +196,30 @@ pub fn specs() -> Vec<Spec> {
                         "items": array(cite_item(), "The works it cites, with locators"),
                         "csl": array(any("A work as CSL-JSON, with its library `id`"), "The cited works"),
                         "text": string("The citation as formatted"),
+                        "parts": array(any("{text, item?}: the formatted text cut by work, as library.cite.render gives it"), "Key's format: where each work's text is"),
+                        "pieces": array(any("{text, href}: one link per work, as library.cite.render gives them"), "Key's format: the citation's links"),
+                        "group": string("Key's format: the citation's group id (kept when it is written again)"),
+                        "format": one_of(&["key", "zotero", "endnote"], "The document's citation format (default key)"),
+                        "target": one_of(&["word", "libreoffice"], "Where it goes (default word)"),
                         "noteIndex": integer("Footnote number; 0 or absent in the text"),
                     }),
-                    &["items", "csl", "text"],
+                    &["items"],
                 )
             },
-            result: || object(json!({"code": string("Word's field code"), "mark": string("LibreOffice's reference mark name")}), &["code", "mark"]),
+            result: || {
+                open_object(json!({
+                    "format": one_of(&["key", "zotero", "endnote"], "The format written"),
+                    "pieces": array(any("{text, href?}"), "Key's format: one link per work"),
+                    "group": string("Key's format: the group id its links carry"),
+                    "text": string("Key's format: the citation's text"),
+                    "code": string("Zotero, EndNote: Word's field code"),
+                    "mark": string("Zotero: LibreOffice's reference mark name"),
+                    "notice": string("EndNote: what Key could not write"),
+                }), "The citation in that format")
+            },
             run: |c, p| {
                 items_of(p, "items")?;
-                c.call("cite.zoteroField", p.clone())
+                c.call("cite.field", p.clone())
             },
         },
     ]

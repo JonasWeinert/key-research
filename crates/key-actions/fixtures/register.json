@@ -9,6 +9,7 @@
     "citations.bibliography": "office.bibliography.insert",
     "citations.cite": "office.citation.cite",
     "citations.convert": "office.citation.convert",
+    "citations.field": "office.citation.field",
     "citations.getData": "office.citation.data.get",
     "citations.insert": "office.citation.insert",
     "citations.list": "office.citation.list",
@@ -19,7 +20,7 @@
     "citations.setData": "office.citation.data.set",
     "citations.update": "office.citation.update",
     "citations.useKeyFormat": "office.citation.adoptKeyFormat",
-    "citations.zoteroField": "office.citation.zoteroField",
+    "citations.zoteroField": "office.citation.field",
     "document.close": "office.document.close",
     "document.export": "office.document.export",
     "document.exportFor": "office.document.exportFor",
@@ -174,6 +175,7 @@
     "literature.query.parse": "literature.query.check",
     "literature.search.resume": "literature.search.run",
     "literature.term.suggest": "literature.term.list",
+    "office.citation.zoteroField": "office.citation.field",
     "slides.add": "office.slide.add",
     "slides.delete": "office.slide.delete",
     "slides.duplicate": "office.slide.duplicate",
@@ -203,7 +205,9 @@
   "parameterMapped": [
     "ui.source.open",
     "ui.content.open",
-    "ui.tab.splitRight"
+    "ui.tab.splitRight",
+    "office.citation.zoteroField",
+    "citations.zoteroField"
   ],
   "destructive": [
     "database.delete",
