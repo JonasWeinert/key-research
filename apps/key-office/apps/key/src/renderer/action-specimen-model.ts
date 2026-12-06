@@ -243,6 +243,8 @@ export function createActionSpecimenHost(options: { sources?: Source[]; counts?:
       if (name === "pdf.ocr.text") return { pages: [] } as T;
       if (name === "pdf.readAloud.voices") return { voices: [] } as T;
       if (name === "annotation.palette.list") return [] as T;
+      // No highlight of the fixture PDF is an idea yet (org.key.ideas's promoted marks).
+      if (name === "ideas.promoted") return [] as T;
       // No reading lists yet (org.key.reading): the library shows no Reading lists tab.
       if (name === "reading.list.list") return { lists: [] } as T;
       // No passages wait for a source's note in the specimen.
