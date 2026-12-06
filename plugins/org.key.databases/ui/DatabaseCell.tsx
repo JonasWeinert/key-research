@@ -253,8 +253,8 @@ function CellSelectionMenu({ cx, at }: { cx: TextSelectionContext; at: HTMLEleme
   if (!rows.length || !at) return null;
   const rect = at.getBoundingClientRect();
   return createPortal(<div className="key-db-selection-menu" role="toolbar" aria-label="Selected text" style={{ left: rect.left, top: rect.bottom + 4 }}>
-    {rows.map(row => <button key={row.label} type="button" disabled={row.disabled} title={row.shortcut} onMouseDown={event => event.preventDefault()} onClick={() => void row.run()}>
+    {rows.map(row => <Button key={row.label} type="button" variant="ghost" size="compact" disabled={row.disabled} title={row.shortcut} onMouseDown={event => event.preventDefault()} onClick={() => void row.run()}>
       {row.icon && <Icon name={row.icon} size={13} />}{row.label}
-    </button>)}
+    </Button>)}
   </div>, document.body);
 }

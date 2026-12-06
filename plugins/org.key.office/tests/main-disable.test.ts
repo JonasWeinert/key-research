@@ -67,7 +67,8 @@ const app: OfficeAppServices = {
 };
 const SHOW_CHANNELS = ["key:show-end", "key:show-init", "key:show-swap"];
 // The editors' port and the office actions are Office's while it is on.
-const DOCUMENT_CHANNELS = ["key:docx-available", "key:office-action", "key:office-actions"];
+// R21: the deck rich-comment records (main/comment-records.ts).
+const DOCUMENT_CHANNELS = ["key:docx-available", "key:office-action", "key:office-actions", "key:office-comment-records"];
 // The plugin's data folder: Key Cite's installs keep their state beside it (nothing is written at start).
 const context = () => ({ ipc: electron.ipcMain, directory: "/nonexistent/key-test/plugins/org.key.office" }) as never;
 
