@@ -55,6 +55,11 @@ contributeActivityItem(OWNER, { id: "reviews", title: "Reviews", icon: "review",
   run: (cx) => cx.revealSidebar("reviews"),
 });
 contributeHost(OWNER, { id: "review-sheets", slot: "app.start", order: 40 }, { render: () => <ReviewSheetsHost /> });
+// S12: the sidebar's Reviews, from the palette (and pinned): the sidebar shown at that section.
+contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "reviews", title: "Show reviews", icon: "review", group: PALETTE_LEAD, order: 55, when: "workspace.open" }, {
+  keywords: "systematic reviews list sidebar",
+  run: () => void window.dispatchEvent(new CustomEvent("key:reveal-sidebar", { detail: "reviews" })),
+});
 contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "review-new", title: "New systematic review…", icon: "review", group: PALETTE_LEAD, order: 60, when: "workspace.open" }, {
   keywords: "systematic review screening prisma meta-analysis cochrane covidence rayyan",
   run: ({ workspaceId }) => workspaceId && newReview(workspaceId),

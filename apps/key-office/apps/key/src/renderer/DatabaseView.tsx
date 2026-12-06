@@ -47,6 +47,7 @@ import {
 import "./database-view.css";
 import { ContextMenu } from "./context-menu";
 import { reportUserBusy } from "./user-busy";
+import { virtualA11y } from "./a11y";
 // The shell's menu at a point (context-menu.tsx), still reachable here for existing callers.
 export { ContextMenu };
 import { rangeGroupKey, rangeLayout, type RangeGroup } from "./database-range-model";
@@ -633,6 +634,8 @@ function DatabaseViewInner<T>(
     "data-navigation-index": navigationIndex,
     role: "option" as const,
     "aria-selected": isSelected(row),
+    // X1: only rows in view are drawn; each says where it is among all of them.
+    ...virtualA11y(navigationIndex, rowCount),
     "data-focused": isFocused(row),
     onMouseDown: (e: React.MouseEvent) => { keyboardRow.current = navigationIndex; onPointer(row, e); },
     onDoubleClick: () => onOpen(row),
@@ -762,6 +765,7 @@ function DatabaseViewInner<T>(
                   key={rowId(row)}
                   row={row}
                   navigationIndex={navigationIndex}
+                  setSize={rowCount}
                   start={item.start}
                   selected={isSelected(row)}
                   focused={isFocused(row)}
@@ -796,6 +800,8 @@ interface RowHandlers<T> {
 interface TableRowProps<T> {
   row: T;
   navigationIndex: number;
+  /** X1: how many rows there are, drawn or not. */
+  setSize: number;
   start: number;
   selected: boolean;
   focused: boolean;
@@ -842,7 +848,7 @@ export function hoverPreview(open: (el: HTMLElement) => void) {
   };
 }
 
-const TableRow = memo(function TableRow<T>({ row, navigationIndex, start, selected, focused, attrs, visible, template, flags, latest }: TableRowProps<T>) {
+const TableRow = memo(function TableRow<T>({ row, navigationIndex, setSize, start, selected, focused, attrs, visible, template, flags, latest }: TableRowProps<T>) {
   const on = () => latest.current;
   const [pointer, setPointer] = useState(false);
   const [focusIn, setFocusIn] = useState(false);
@@ -858,6 +864,7 @@ const TableRow = memo(function TableRow<T>({ row, navigationIndex, start, select
       data-navigation-index={navigationIndex}
       role="option"
       aria-selected={selected}
+      {...virtualA11y(navigationIndex, setSize)}
       data-focused={focused}
       onMouseDown={(e) => { on().keyboardRow.current = navigationIndex; on().onPointer(row, e); }}
       onDoubleClick={() => on().onOpen(row)}

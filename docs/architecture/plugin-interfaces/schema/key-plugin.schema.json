@@ -958,6 +958,13 @@
           },
           "description": "Icons in the activity bar (Settings › Appearance › Layout), each opening a part of Key."
         },
+        "quickActions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QuickAction"
+          },
+          "description": "S12: things the person can pin to the sidebar or the bottom bar (New note, Database\nsearch), each running a command."
+        },
         "contextKeys": {
           "type": "array",
           "items": {
@@ -2253,6 +2260,38 @@
         "action"
       ],
       "description": "One icon in the activity bar: what it opens (an action) and, optionally, a count it shows\n(`badge`: a hook re-run when the plugin emits `<id>.changed`). The person can reorder and\nhide items; a plugin switched off takes its items with it."
+    },
+    "QuickAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "`[a-z0-9-]`, 1 to 32 characters, unique within the plugin."
+        },
+        "title": {
+          "type": "string",
+          "description": "The pinned row's or button's label, 1 to 40 characters."
+        },
+        "icon": {
+          "type": "string",
+          "description": "A Key icon name."
+        },
+        "command": {
+          "type": "string",
+          "description": "The command it runs: one of the plugin's actions, or a shell command a first-party\nplugin owns."
+        },
+        "params": {
+          "description": "Fixed params for the command."
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "icon",
+        "command"
+      ],
+      "description": "A quick action (the `quickActions` point): a command the person can pin to the sidebar or the\nbottom bar (Customise Sidebar…, Customise Bottom Bar…). Its id there is `<pluginId>/<id>`; it\nruns through the command registry, so the command's `when` and the plugin's permissions apply."
     },
     "ContextKey": {
       "type": "object",

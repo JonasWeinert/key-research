@@ -11,7 +11,7 @@ import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type K
 import { createPortal } from "react-dom";
 import { Icon } from "../icons";
 import { FirstUseTip } from "../explain";
-import { TabKindIcon, tabItemDrop, type DropTarget, type TabsApi, type TabSummary } from "../tab-strip";
+import { foldedAway, TabKindIcon, TagChip, tabItemDrop, withTagChips, type DropTarget, type TabsApi, type TabSummary } from "../tab-strip";
 
 /** How long an item dragged in from elsewhere rests on a tab before that tab opens (tab-strip.tsx). */
 const SPRING_DELAY = 650;
@@ -203,6 +203,8 @@ export function VerticalTabs({ groups, narrow, onNarrow, onFocusGroup, lead, und
       role="tab"
       data-tab-id={tab.id}
       data-pinned={tab.pinned || undefined}
+      data-tag-color={tab.tag?.color}
+      hidden={foldedAway(tab) || undefined}
       data-dragging={drag?.moved && drag.tabId === tab.id ? "" : undefined}
       aria-selected={tab.active}
       aria-label={tab.title}
@@ -256,11 +258,15 @@ export function VerticalTabs({ groups, narrow, onNarrow, onFocusGroup, lead, und
                 </div>
               )}
               <div className="kx-vtabs-list" role="tablist" aria-label={groups.length > 1 ? `${name} tabs` : "Tabs"} aria-orientation="vertical">
-                {rest.map((t) => {
-                  const index = group.tabs.indexOf(t);
-                  const marker = drag?.moved && drag.over?.groupId === group.id && drag.over.index === index;
-                  return [marker ? <div key="marker" className="kx-vtab-marker" aria-hidden /> : null, row(group, t, index)];
-                })}
+                {withTagChips(
+                  rest,
+                  (t) => {
+                    const index = group.tabs.indexOf(t);
+                    const marker = drag?.moved && drag.over?.groupId === group.id && drag.over.index === index;
+                    return [marker ? <div key="marker" className="kx-vtab-marker" aria-hidden /> : null, row(group, t, index)];
+                  },
+                  (tag, count) => [<TagChip key={`tag:${tag.id}`} tag={tag} count={count} api={group.api} vertical />],
+                )}
                 {drag?.moved && drag.over?.groupId === group.id && drag.over.index >= group.tabs.length && <div className="kx-vtab-marker" aria-hidden />}
               </div>
               <button

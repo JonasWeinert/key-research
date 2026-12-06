@@ -2,12 +2,15 @@ import { mkdir, open, readFile, rename } from "node:fs/promises";
 import { writeFileSync, renameSync } from "node:fs";
 import { dirname } from "node:path";
 import type { TabHistoryEntry, TabRef } from "../shared/tab-ref";
+import { TAG_COLORS, type TagGroup } from "../shared/tab-model";
 
 /** Enough to open a view again: never its live content or drafts (the view's TabRef, F9). */
 export type SavedView = TabRef;
 export interface SavedTab {
   view: SavedView;
   pinned?: boolean;
+  /** S7: the tab group (`SavedTabs.tagGroups`) it is in. */
+  groupTag?: string;
   /** A reader's docked details-and-notes panel, and its share of the tab. */
   panel?: { view: SavedView; ratio: number };  /** S2: where the tab was before (oldest first) and after, so Back and Forward work after a restart. */
   back?: TabHistoryEntry[];
@@ -25,6 +28,8 @@ export interface SavedTabs {
   groups: SavedGroup[];
   /** Which group had focus. */
   active: number;
+  /** S7: the window's tab groups (name, colour, collapsed). */
+  tagGroups?: TagGroup[];
 }
 export interface SavedWindow {
   workspaceId: string;
@@ -48,6 +53,15 @@ const empty = (): WindowState => ({ version: 2, windows: [], layouts: {}, recent
 const MAX_DEPTH = 8;
 
 const validView = (value: any): value is SavedView => !!value && typeof value === "object" && typeof value.type === "string";
+/** S7: saved tab groups that can be read back; others are dropped (their tabs come back ungrouped). */
+export function readTagGroups(value: any): TagGroup[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const groups: TagGroup[] = value
+    .filter((g: any) => g && typeof g.id === "string" && g.id.length <= 64 && typeof g.name === "string" && TAG_COLORS.includes(g.color))
+    .slice(0, 64)
+    .map((g: any) => ({ id: g.id, name: g.name.slice(0, 80), color: g.color, ...(g.collapsed === true ? { collapsed: true } : {}) }));
+  return groups.length ? groups : undefined;
+}
 const validTab = (t: any): t is SavedTab =>
   !!t && validView(t.view) && (t.panel === undefined || (validView(t.panel?.view) && Number.isFinite(t.panel.ratio)));
 /** The views of a version 1 tab, which could hold a split of views, in reading order. */
@@ -72,7 +86,11 @@ export function readSavedTabs(value: any): SavedTabs | undefined {
         active: Number.isInteger(g.active) ? g.active : 0,
         size: Number.isFinite(g.size) && g.size > 0 ? g.size : 1,
       }));
-    return groups.length ? { groups, active: Number.isInteger(value.active) ? value.active : 0 } : undefined;
+    if (!groups.length) return undefined;
+    const tagGroups = readTagGroups(value.tagGroups);
+    const known = new Set(tagGroups?.map((g) => g.id));
+    for (const g of groups) g.tabs = g.tabs.map(({ groupTag, ...t }) => (typeof groupTag === "string" && known.has(groupTag) && !t.pinned ? { ...t, groupTag } : t));
+    return { groups, active: Number.isInteger(value.active) ? value.active : 0, ...(tagGroups ? { tagGroups } : {}) };
   }
   if (!Array.isArray(value.tabs) || value.tabs.length > 200) return undefined;
   const tabs: SavedTab[] = [];

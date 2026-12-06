@@ -25,7 +25,8 @@ export function menubarTemplate(host: MenubarHost, entries: readonly MenubarEntr
     withContributions(viewMenu(host), "view", entries, run),
     withContributions(goMenu(host), "go", entries, run),
     ...PLUGIN_MENUS.flatMap((menu) => contributedMenu(menu, entries, run) ?? []),
-    host.launcher ? host.launcher.windowMenu() : { role: "windowMenu" },
+    // S7: plugins add to Window too (Tab Bookmarks…, Tab Sets…).
+    withContributions(host.launcher ? host.launcher.windowMenu() : { role: "windowMenu" }, "window", entries, run),
     ...help,
   ];
 }

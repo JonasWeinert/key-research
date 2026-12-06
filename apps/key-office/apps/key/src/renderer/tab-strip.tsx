@@ -8,6 +8,7 @@ import { Icon, type IconName } from "./icons";
 import { hasItemDrag, readItemDrag } from "./item-link";
 import { openItemAt } from "./item-actions";
 import { dragHint, follow, isOverContent, moveTo, pressTab, release, shiftFor, type DropTarget, type StripGeometry, type TabDrag, type TabDrop } from "./tab-drag";
+import { bridge } from "./preload-bridge";
 import "./tab-strip.css";
 import { FirstUseTip } from "./explain";
 
@@ -44,6 +45,17 @@ export interface TabSummary {
   closable: boolean;
   /** Pinned tabs sit first, show only their icon, and have no close button. */
   pinned?: boolean;
+  /** S7: the tab group it is in. */
+  tag?: TabTag;
+}
+
+/** S7: a tab group: a named, coloured set of tabs that can fold to its name. */
+export interface TabTag {
+  id: string;
+  name: string;
+  /** One of TAG_COLORS (shared/tab-model.ts): `--kx-tab-group-<color>`. */
+  color: string;
+  collapsed?: boolean;
 }
 
 /** A group's strip talks to main through this. */
@@ -61,6 +73,107 @@ export interface TabsApi {
   notifyChromePressed?(): void;
   /** A tab dropped outside the window: open it in a new one. */
   tearOff?(tabId: string): Promise<unknown>;
+  /** S7: a tab group's menu (rename, colour, fold, ungroup, close), and its changes. */
+  showTagMenu?(tagId: string, x: number, y: number): Promise<unknown>;
+  updateTag?(tagId: string, patch: { name?: string; collapsed?: boolean }): Promise<unknown>;
+}
+
+// S7: main asks a group's chip to take its name (Add Tab to New Group, the chip's Rename…).
+const tagEditors = new Map<string, () => void>();
+let tagEditsHeard = false;
+function onTagEdit(tagId: string, edit: () => void): () => void {
+  if (!tagEditsHeard) {
+    tagEditsHeard = true;
+    try {
+      bridge().on("tab-group-edit", (value) => tagEditors.get(String((value as { groupTag?: unknown } | undefined)?.groupTag))?.());
+    } catch {
+      // No preload (tests): nothing asks.
+    }
+  }
+  tagEditors.set(tagId, edit);
+  return () => {
+    if (tagEditors.get(tagId) === edit) tagEditors.delete(tagId);
+  };
+}
+
+/** Whether `tab` hides in its folded group (the tab in front stays). */
+export const foldedAway = (tab: TabSummary) => Boolean(tab.tag?.collapsed && !tab.active);
+
+/** S7: a tab group's chip before its tabs: its name in its colour. A click folds or unfolds it;
+ *  right-click, Shift-F10 or the menu key opens its menu; it takes its name inline. */
+export function TagChip({ tag, count, api, vertical = false }: { tag: TabTag; count: number; api: TabsApi; vertical?: boolean }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(tag.name);
+  useEffect(() => onTagEdit(tag.id, () => (setDraft(tag.name), setEditing(true))), [tag.id, tag.name]);
+  const label = tag.name || "Unnamed group";
+  const colour = tag.color[0].toUpperCase() + tag.color.slice(1);
+  const menu = (x: number, y: number) => void api.showTagMenu?.(tag.id, Math.round(x), Math.round(y));
+  const commit = () => {
+    setEditing(false);
+    if (draft.trim() !== tag.name) void api.updateTag?.(tag.id, { name: draft.trim() });
+  };
+  if (editing)
+    return (
+      <span className={vertical ? "kx-tag-chip kx-tag-chip-vertical" : "kx-tag-chip"} data-color={tag.color} data-editing="">
+        <input
+          className="kx-tag-chip-name"
+          aria-label="Tab group name"
+          autoFocus
+          value={draft}
+          maxLength={80}
+          placeholder="Name this group"
+          onChange={(e) => setDraft(e.target.value)}
+          onPointerDown={(e) => e.stopPropagation()}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === "Enter") commit();
+            if (e.key === "Escape") (setDraft(tag.name), setEditing(false));
+          }}
+        />
+      </span>
+    );
+  return (
+    <button
+      type="button"
+      className={vertical ? "kx-tag-chip kx-tag-chip-vertical" : "kx-tag-chip"}
+      data-color={tag.color}
+      data-tag-chip={tag.id}
+      data-collapsed={tag.collapsed || undefined}
+      data-unnamed={tag.name ? undefined : ""}
+      aria-expanded={!tag.collapsed}
+      aria-label={`${label}, ${colour} tab group, ${count} ${count === 1 ? "tab" : "tabs"}`}
+      title={tag.collapsed ? `Show the tabs of ${label}` : `Fold ${label}`}
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={() => void api.updateTag?.(tag.id, { collapsed: !tag.collapsed })}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        menu(e.clientX, e.clientY);
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== "ContextMenu" && !(e.key === "F10" && e.shiftKey)) return;
+        e.preventDefault();
+        const r = e.currentTarget.getBoundingClientRect();
+        menu(r.left, r.bottom);
+      }}
+    >
+      <span className="kx-tag-chip-dot" aria-hidden="true" />
+      {tag.name && <span className="kx-tag-chip-name">{tag.name}</span>}
+      {tag.collapsed && <span className="kx-tag-chip-count">{count}</span>}
+    </button>
+  );
+}
+
+/** The tabs with each group's chip before its first tab in the run. */
+export function withTagChips<T>(tabs: TabSummary[], row: (tab: TabSummary, index: number) => T, chip: (tag: TabTag, count: number) => T): T[] {
+  return tabs.flatMap((tab, index) => {
+    const tag = tab.tag;
+    const starts = tag && tabs[index - 1]?.tag?.id !== tag.id;
+    if (!starts) return [row(tab, index)];
+    let count = 0;
+    while (tabs[index + count]?.tag?.id === tag.id) count++;
+    return [chip(tag, count), row(tab, index)];
+  });
 }
 
 const KIND_GLYPH: Record<TabKind, IconName> = {
@@ -135,9 +248,11 @@ function Tab({ tab, index, shift, dragged, focusable, onKey, onClose, onMenu }: 
       role="tab"
       data-tab-id={tab.id}
       data-pinned={tab.pinned || undefined}
+      data-tag-color={tab.tag?.color}
+      hidden={foldedAway(tab) || undefined}
       data-dragging={dragged || undefined}
       aria-selected={tab.active}
-      aria-label={tab.title}
+      aria-label={tab.tag ? `${tab.title}, in ${tab.tag.name || "an unnamed group"}` : tab.title}
       title={tab.pinned ? `${tab.title} (pinned)` : tab.title}
       tabIndex={focusable ? 0 : -1}
       style={shift ? { transform: `translateX(${shift}px)` } : undefined}
@@ -384,8 +499,11 @@ export function GroupTabStrip({
     if (dragRef.current?.pointerId === event.pointerId) end(commit);
   };
 
-  const focusTab = (index: number) => {
-    const target = tabs[(index + tabs.length) % tabs.length];
+  const focusTab = (index: number, step = 1) => {
+    // Tabs folded away in their group are passed over.
+    let at = index;
+    for (let n = 0; n < tabs.length && tabs[(at + tabs.length) % tabs.length] && foldedAway(tabs[(at + tabs.length) % tabs.length]); n++) at += step;
+    const target = tabs[(at + tabs.length) % tabs.length];
     if (!target) return;
     setFocusId(target.id);
     listRef.current?.querySelector<HTMLElement>(`.kx-tab[data-tab-id="${CSS.escape(target.id)}"]`)?.focus();
@@ -398,10 +516,10 @@ export function GroupTabStrip({
       void api.reorder(tab.id, index + (key === "ArrowLeft" ? -1 : 1));
     } else if (key === "ArrowLeft" || key === "ArrowRight") {
       event.preventDefault();
-      focusTab(index + (key === "ArrowLeft" ? -1 : 1));
+      focusTab(index + (key === "ArrowLeft" ? -1 : 1), key === "ArrowLeft" ? -1 : 1);
     } else if (key === "Home" || key === "End") {
       event.preventDefault();
-      focusTab(key === "Home" ? 0 : tabs.length - 1);
+      focusTab(key === "Home" ? 0 : tabs.length - 1, key === "Home" ? 1 : -1);
     } else if (key === "Enter" || key === " ") {
       event.preventDefault();
       void api.activate(tab.id);
@@ -482,7 +600,9 @@ export function GroupTabStrip({
           for (const item of items.slice(0, 8)) openItemAt(item, "tab", item.title);
         }}
       >
-        {tabs.map((tab, index) => (
+        {withTagChips(
+          tabs,
+          (tab, index) => (
           <Tab
             key={tab.id}
             tab={tab}
@@ -494,7 +614,9 @@ export function GroupTabStrip({
             onClose={close}
             onMenu={openMenu}
           />
-        ))}
+          ),
+          (tag, count) => <TagChip key={`tag:${tag.id}`} tag={tag} count={count} api={api} />,
+        )}
         <button type="button" className="kx-tabs-button kx-tabs-add" title="New tab" aria-label="New tab" onClick={(event) => menuAt(event, (x, y) => api.showNewMenu(x, y))}>
           <Icon name="plus" size={14} />
         </button>

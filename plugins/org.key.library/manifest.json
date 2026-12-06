@@ -6155,6 +6155,20 @@
         "group": "organise",
         "order": 1
       }
+    ],
+    "quickActions": [
+      {
+        "id": "inbox",
+        "title": "Inbox",
+        "icon": "inbox",
+        "command": "inbox"
+      },
+      {
+        "id": "all-highlights",
+        "title": "All highlights",
+        "icon": "highlight",
+        "command": "highlights"
+      }
     ]
   },
   "data": {
@@ -6207,7 +6221,8 @@
       "entity.*",
       "item.trash",
       "item.renameFiles",
-      "history"
+      "history",
+      "inbox"
     ],
     "crates": [
       "key-library-app"

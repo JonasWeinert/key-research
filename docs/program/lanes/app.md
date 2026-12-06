@@ -20,12 +20,12 @@ Queue from roadmap §2.7, in order.
 - [x] S6 Tray / menu bar extra (`main/tray.ts`: Settings › General › Show Key in the menu bar (notification area elsewhere), off by default; Quick Capture, Search Everything, recent workspaces from the launcher, Workspaces…, Quit; the icon is the logo mark drawn as a template bitmap; with it on, closing the last window keeps Key running and on Windows and Linux minimising hides a window there)
 - [x] F10 Accessibility kit (`@key/design-system` a11y.tsx, reached as `renderer/a11y`: `announce()` through one polite and one assertive region drawn in App.tsx, `useRovingTabIndex`, `useListboxNav`, `FocusScope`, `useVirtualA11y`, `usePrefersReducedMotion`; `@key/plugin-ui` re-exports the pure parts, since a sandboxed plugin's nodes are focused by Key; the accessible-name check `renderer/a11y/names.ts` runs over every action specimen surface; docs/design/accessibility.md)
   - BLOCKED: needs OK — vitest-axe on the specimen pages adds dev dependencies (`vitest-axe`, `axe-core` 4.14, MPL-2.0) and a lockfile change; the accessible-name check covers the named-control part without them
-- [ ] S12 Sidebar and bottom bar layout, quick actions
-- [ ] S7 Tab groups, bookmarks, sets
-- [ ] S8 Search across all workspaces
-- [ ] L4 History (UI)
-- [ ] R8 All highlights (UI)
-- [ ] R9 · I1 Promote to idea; Ideas
-- [ ] L3 Reading progress and lists
-- [ ] L10 Discovery map (view)
-- [ ] X1 Screen-reader experience (shell part)
+- [x] S12 Sidebar and bottom bar layout, quick actions (`shared/bars.ts`: order, hidden and pins per bar, kept by the kernel with the layout, app-wide and per workspace; `quickActions` in key-plugin-api, declared by review, literature, office, notes, databases and library; `contributions/quick-actions.ts`; one Customise sheet, `theme/CustomiseBars.tsx`, from the bars' right-click menus, the View menu, the palette and inline in Settings › Appearance › Layout; Pin to Sidebar / Bottom Bar on palette rows; `ui.layout.get`, `ui.layout.set`, `ui.quickActions.list`, `ui.pin.add`, `ui.pin.remove`. Performance overview has no quick action: Key has no such view yet)
+- [x] S7 Tab groups, bookmarks, sets (`groupTag` and per-window `tagGroups` in `shared/tab-model.ts`, saved with the window and restored under fresh ids; a chip per group in the strip and vertical tabs that folds, renames inline and opens a group menu (colour, fold, new tab, ungroup, close); Add Tab to New Group / Add Tab to Group / Remove from Group in the tab menu, which now also draws plugins' `tab/context` entries (`renderer/tab-menu.ts`); `--kx-tab-group-*` tokens; `ui.tab.group`, `ui.tabGroup.update`, `ui.tabGroup.remove`, `ui.tab.ref`, `ui.tabs.saved`, `ui.tabs.restore` (bookmarks open through S8's `ui.tab.openRef`); `org.key.tabs` (key-tabs plugin records of `TabRef`: `tabs.bookmark.*`, `tabs.set.*`) with Bookmark Tab, Tab Bookmarks… and Tab Sets… sheets, palette rows, quick actions and Window menu entries, which plugins can now add to. No Tab Groups ▸ list in the Window menu)
+- [ ] S8 Search across all workspaces — moved to office-media
+- [ ] L4 History (UI) — moved to office-media
+- [ ] R8 All highlights (UI) — moved to reader
+- [ ] R9 · I1 Promote to idea; Ideas — moved to reader
+- [ ] L3 Reading progress and lists — moved to office-media
+- [ ] L10 Discovery map (view) — moved to office-media
+- [x] X1 Screen-reader experience (shell part) (the palette is a combobox over one listbox, its row in front the active descendant; virtual lists say their real size and position: the database view's rows, literature results, the note library's hits, the tag tree among siblings, board cards and the agent thread's blocks (`motion/table/Table.tsx` already did); `prefers-contrast: more` strengthens text, lines, fills and field edges over any theme, and `forced-colors` maps the UI to system colours with edges and outlines; long background jobs are spoken from the scheduler's ledger, `renderer/long-jobs.ts`. The tab strips were already tab lists with arrow keys. The reading view, PDF text and annotations are the reader lane's part; the outside audit waits for both)

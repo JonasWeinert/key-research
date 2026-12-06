@@ -303,6 +303,7 @@ function Panel({ invoke, workspaceId, editor, onClose, searchRef, search }: Pane
                     id={`kx-note-library-${row.index}`}
                     group={group}
                     index={row.index}
+                    setSize={groups.length}
                     selected={row.index === current}
                     onActive={setCurrent}
                     compact

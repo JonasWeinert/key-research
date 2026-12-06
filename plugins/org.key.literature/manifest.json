@@ -1259,6 +1259,14 @@
         "group": "organise",
         "order": 2
       }
+    ],
+    "quickActions": [
+      {
+        "id": "database-search",
+        "title": "Database search",
+        "icon": "databaseSearch",
+        "command": "databases"
+      }
     ]
   }
 }

@@ -17,7 +17,7 @@ import { GlobalDrawer } from "../../../apps/key-office/apps/key/src/renderer/Glo
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { fold, plural, type PropertyInfo, type Suggestion, type SuggestionKind, type TagIndex } from "./tag-analysis";
-import { ancestors, applyPrediction, buildTree, planChange, sortTree, visibleRows, type ManagerPlan, type PlannedChange, type TagNode, type TagSort, type TagTree } from "./tag-plan";
+import { ancestors, applyPrediction, buildTree, planChange, sortTree, treeSiblings, visibleRows, type ManagerPlan, type PlannedChange, type TagNode, type TagSort, type TagTree } from "./tag-plan";
 import "./tag-manager.css";
 import { Explain, FirstUseTip } from "../../../apps/key-office/apps/key/src/renderer/explain";
 import { useTokenPx } from "../../../apps/key-office/apps/key/src/renderer/theme/token-px";
@@ -353,6 +353,7 @@ export default function TagManager({ invoke, workspaceId, onClose, focus }: { in
   const groups = GROUPS.map(([kind, title, detail]) => ({ kind, title, detail, list: visible.filter((s) => s.kind === kind) })).filter((g) => g.list.length);
   const highlighted = useMemo(() => new Set(panel.mode !== "suggestions" && panel.mode !== "history" ? formTags.map(key) : []), [panel.mode, formTags]);
   const tops = new Map(virtual.getVirtualItems().map((v) => [key(rows[v.index].name), v.start]));
+  const siblings = useMemo(() => treeSiblings(rows.map((r) => r.depth)), [rows]);
   const draggedNested = dragging && dragged.current.some((t) => tree?.nodes.get(key(t))?.parent);
   const openForm = (next: FormPanel) => {
     setFormTags("tags" in next ? next.tags : []);
@@ -480,6 +481,8 @@ export default function TagManager({ invoke, workspaceId, onClose, focus }: { in
                         <TagRow
                           key={k}
                           node={node}
+                          setSize={siblings[v.index]?.size}
+                          posInSet={siblings[v.index]?.pos}
                           top={v.start}
                           moving={moving}
                           exitTo={exitTo.current.get(k)}
@@ -687,6 +690,9 @@ function ToolButton({ icon, label, onClick }: { icon: Parameters<typeof Icon>[0]
 
 function TagRow(props: {
   node: TagNode;
+  /** X1: where it is among its siblings (only rows in view are drawn). */
+  setSize?: number;
+  posInSet?: number;
   top: number;
   moving: boolean;
   /** A merged-away tag slides into this one as it leaves. */
@@ -747,6 +753,8 @@ function TagRow(props: {
       aria-selected={props.selected}
       aria-expanded={node.children.length ? props.expanded : undefined}
       aria-level={node.depth + 1}
+      aria-setsize={props.setSize}
+      aria-posinset={props.posInSet}
       data-highlight={props.highlighted || undefined}
       data-drop={props.drop || undefined}
       data-group={node.group || undefined}

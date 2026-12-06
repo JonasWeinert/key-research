@@ -56,10 +56,28 @@
       "docx.*",
       "pptx.*",
       "install-key-cite-word",
-      "install-key-cite-libreoffice"
+      "install-key-cite-libreoffice",
+      "new-document",
+      "new-presentation"
     ],
     "crates": [
       "key-office"
+    ]
+  },
+  "contributes": {
+    "quickActions": [
+      {
+        "id": "new-document",
+        "title": "New Word document",
+        "icon": "fileDoc",
+        "command": "new-document"
+      },
+      {
+        "id": "new-presentation",
+        "title": "New presentation",
+        "icon": "fileSlides",
+        "command": "new-presentation"
+      }
     ]
   }
 }

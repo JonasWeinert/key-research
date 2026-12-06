@@ -14,6 +14,13 @@ export interface UiWindowHost {
   splitRight(tabId?: string): void;
   reorder(tabId: string, index: number): void;
   pin(tabId: string, pinned: boolean): void;
+  /** S7: tab groups, and tabs as recipes (bookmarks and sets). */
+  tagTabs?(tabIds: string[], groupTag: string | null | undefined, group: { name?: string; color?: string }): string | null;
+  tagGroupUpdate?(groupTag: string, patch: { name?: string; color?: string; collapsed?: boolean }): void;
+  tagGroupRemove?(groupTag: string, closeTabs: boolean): Promise<void>;
+  tabRef?(tabId: string): { ref: Record<string, unknown> | null; title: string };
+  savedTabs?(): Record<string, unknown>;
+  restoreTabs?(saved: Record<string, unknown>): Promise<void>;
   groupFocus(groupId: string, keyboard?: boolean): void;
   groupResize(sizes: number[], done: boolean): void;
   groupEqualize(): void;
@@ -130,6 +137,13 @@ export class UiActions {
         if (!this.hosts.windows().some(live => live.snapshot().windowId === state.windowId)) return unavailable(name, "The specified window closed while reading context");
         return { windows: this.hosts.windows().map(window => window.snapshot()), renderer };
       }
+      // S12: the bars' layout and pins are the window's renderer's (it holds the command registry).
+      case "ui.layout.get":
+      case "ui.layout.set":
+      case "ui.quickActions.list":
+      case "ui.pin.add":
+      case "ui.pin.remove":
+        return this.hosts.renderer(name, p);
       case "ui.tab.open": {
         const { workspaceId, target, groupId, placement } = p as UiActionParams["ui.tab.open"];
         if (groupId !== undefined && placement) return invalid(name, "groupId and placement exclude each other");
@@ -185,6 +199,40 @@ export class UiActions {
         else window.pin(input.tabId, (p as UiActionParams["ui.tab.pin"]).pinned);
         return window.snapshot();
       }
+      case "ui.tab.group": {
+        const { tabIds, groupTag, name: tagName, color } = p as UiActionParams["ui.tab.group"];
+        if (!window.tagTabs) return unavailable(name, "Tab groups are not available in this window");
+        if (!tabIds.length) return invalid(name, "Name at least one tab");
+        if (tabIds.some(tabId => !state.tabs.some(tab => tab.tabId === tabId))) return unavailable(name, "The specified tab does not belong to this window");
+        if (typeof groupTag === "string" && !state.tagGroups?.some(group => group.id === groupTag)) return unavailable(name, "The specified tab group does not belong to this window");
+        if (tabIds.every(tabId => state.tabs.find(tab => tab.tabId === tabId)?.pinned)) return unavailable(name, "Pinned tabs stay out of tab groups");
+        const made = window.tagTabs(tabIds, groupTag, { name: tagName, color });
+        return { ...window.snapshot(), groupTag: made };
+      }
+      case "ui.tabGroup.update":
+      case "ui.tabGroup.remove": {
+        const { groupTag } = p as UiActionParams["ui.tabGroup.update"];
+        if (!window.tagGroupUpdate || !window.tagGroupRemove) return unavailable(name, "Tab groups are not available in this window");
+        if (!state.tagGroups?.some(group => group.id === groupTag)) return unavailable(name, "The specified tab group does not belong to this window");
+        if (name === "ui.tabGroup.update") {
+          const { name: tagName, color, collapsed } = p as UiActionParams["ui.tabGroup.update"];
+          window.tagGroupUpdate(groupTag, { name: tagName, color, collapsed });
+        } else await window.tagGroupRemove(groupTag, (p as UiActionParams["ui.tabGroup.remove"]).closeTabs === true);
+        return window.snapshot();
+      }
+      case "ui.tab.ref": {
+        const { tabId } = p as UiActionParams["ui.tab.ref"];
+        if (!window.tabRef) return unavailable(name, "Tab recipes are not available in this window");
+        if (!state.tabs.some(tab => tab.tabId === tabId)) return unavailable(name, "The specified tab does not belong to this window");
+        return window.tabRef(tabId);
+      }
+      case "ui.tabs.saved":
+        if (!window.savedTabs) return unavailable(name, "Tab sets are not available in this window");
+        return { saved: window.savedTabs() };
+      case "ui.tabs.restore":
+        if (!window.restoreTabs) return unavailable(name, "Tab sets are not available in this window");
+        await window.restoreTabs((p as UiActionParams["ui.tabs.restore"]).saved);
+        return window.snapshot();
       case "ui.group.focus": {
         const input = p as UiActionParams["ui.group.focus"];
         if (!state.groups.some(group => group.groupId === input.groupId)) return unavailable(name, "The specified group does not belong to this window");

@@ -1,7 +1,7 @@
 // A search box over the window for Open Quickly (⌘P), Commands (⌘K), Send to… (⌘⇧S)
 // and adding to a canvas: the shared search in its sections, with commands on top. The search is
 // org.key.search's (`org.key.search.palette`): while it is off the palette lists commands only.
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { GlobalDialog } from "./GlobalDrawer";
 import { Icon, type IconName } from "./icons";
 import type { Invoke } from "./library-api";
@@ -11,6 +11,10 @@ import type { PaletteSearch, PaletteSearchArgs } from "../../../../../../plugins
 import { SEARCH_OFF, useSearchPalette } from "./contributions/search";
 import { provideSeam, SHELL_PALETTE, type ShellPalette } from "./contributions/seams";
 import { commandScore } from "./fuzzy";
+import { ContextMenu } from "./context-menu";
+import { Button } from "@key/design-system";
+import { commandPin, type BarName } from "../shared/bars";
+import { isPinned, setPinned } from "./contributions/quick-actions";
 // Its command rows are found rows (.kx-found-*), drawn whether Search is on or off.
 import "./search-sections.css";
 import "./palette.css";
@@ -69,6 +73,10 @@ function PaletteBody({ invoke, workspaceId, label, placeholder, options, command
     onExpand(findState);
   });
   const list = useRef<HTMLDivElement>(null);
+  // X1: the field is a combobox over one listbox (commands, then the search's sections); the
+  // row in front is its active descendant, so focus stays in the field.
+  const listId = useId();
+  const optionId = (index: number) => `${listId}-o${index}`;
   const q = query.trim();
   const shownCommands = (q ? commands.map((c) => [c, commandScore(q, c)] as const).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1]).map(([c]) => c) : commands).slice(0, q ? 6 : 12);
   const visible = search.visible;
@@ -77,6 +85,17 @@ function PaletteBody({ invoke, workspaceId, label, placeholder, options, command
   useEffect(() => {
     list.current?.querySelector(`[data-palette-index="${active}"], .kx-found-row[data-index="${active - shownCommands.length}"]`)?.scrollIntoView({ block: "nearest" });
   }, [active, shownCommands.length]);
+  // S12: a command row's menu pins it to the sidebar or the bottom bar (right-click, or
+  // Shift-F10 and the menu key on the selected row).
+  const [pinMenu, setPinMenu] = useState<{ x: number; y: number; command: Command }>();
+  const openPinMenu = (index: number) => {
+    const command = shownCommands[index];
+    const row = list.current?.querySelector<HTMLElement>(`[data-palette-index="${index}"]`);
+    if (!command || !row) return false;
+    const r = row.getBoundingClientRect();
+    setPinMenu({ x: r.left + 24, y: r.bottom, command });
+    return true;
+  };
   const pick = (index: number, how: { alt: boolean; meta: boolean; shift: boolean }) => {
     if (index < shownCommands.length) {
       onClose();
@@ -96,9 +115,15 @@ function PaletteBody({ invoke, workspaceId, label, placeholder, options, command
             value={query}
             placeholder={placeholder}
             aria-label={placeholder}
+            role="combobox"
+            aria-expanded={total > 0}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={total > 0 && active < total ? optionId(active) : undefined}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Escape") return onClose();
+              if (e.key === "Escape") return pinMenu ? setPinMenu(undefined) : onClose();
+              if ((e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) && openPinMenu(active)) return e.preventDefault();
               if (e.key === "Enter" && e.metaKey && expand) {
                 e.preventDefault();
                 return expand();
@@ -128,19 +153,27 @@ function PaletteBody({ invoke, workspaceId, label, placeholder, options, command
             )}
           </div>
         )}
-        <div className="kx-palette-list" ref={list}>
+        <div className="kx-palette-list" ref={list} id={listId} role="listbox" aria-label={label}>
           {shownCommands.length > 0 && (
-            <section className="kx-palette-commands">
-              <div className="kx-palette-heading">Commands</div>
+            <section className="kx-palette-commands" role="group" aria-label="Commands">
+              <div className="kx-palette-heading" aria-hidden="true">Commands</div>
               {shownCommands.map((command, i) => (
                 <button
                   key={command.id}
                   type="button"
                   className="kx-found-row"
                   data-palette-index={i}
+                  role="option"
+                  id={optionId(i)}
+                  tabIndex={-1}
                   aria-selected={i === active}
                   onMouseMove={() => i !== active && setActive(i)}
                   onClick={() => pick(i, { alt: false, meta: false, shift: false })}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    setActive(i);
+                    setPinMenu({ x: e.clientX, y: e.clientY, command });
+                  }}
                 >
                   <Icon name={command.icon} size={15} className="kx-found-icon" />
                   <span className="kx-found-text">
@@ -154,12 +187,37 @@ function PaletteBody({ invoke, workspaceId, label, placeholder, options, command
           {search.list({
             active: active - shownCommands.length,
             onActive: (i) => setActive(i + shownCommands.length),
+            optionId: (i) => optionId(i + shownCommands.length),
             onPick: (entry, e) => {
               if (!onPick(entry, { alt: e.altKey, meta: e.metaKey, shift: e.shiftKey })) onClose();
             },
             empty: shownCommands.length ? null : !searching ? (q ? `No command matches “${q}”` : SEARCH_OFF) : q ? `Nothing matches “${q}”` : "Type to search notes, sources, highlights, canvases and pages",
           })}
         </div>
+        {pinMenu && (
+          <ContextMenu x={pinMenu.x} y={pinMenu.y} label={`${pinMenu.command.label} menu`} onClose={() => setPinMenu(undefined)}>
+            {(close) =>
+              (["sidebar", "bottomBar"] as BarName[]).map((bar) => {
+                const target = commandPin(pinMenu.command.id);
+                const pinned = isPinned(bar, target, workspaceId);
+                const where = bar === "sidebar" ? "Sidebar" : "Bottom Bar";
+                return (
+                  <Button
+                    key={bar}
+                    role="menuitem"
+                    onClick={() => {
+                      close();
+                      void setPinned(bar, target, !pinned, workspaceId).catch(() => {});
+                    }}
+                  >
+                    <Icon name="pin" size={13} />
+                    {pinned ? `Unpin from ${where}` : `Pin to ${where}`}
+                  </Button>
+                );
+              })
+            }
+          </ContextMenu>
+        )}
         <footer className="kx-palette-foot">
           {footer ??
             // Hints with a separator between them (never after the last), spaced evenly.

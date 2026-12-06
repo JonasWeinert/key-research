@@ -208,6 +208,10 @@ contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "library", titl
 contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "tags", title: "Organise tags…", icon: "tag", group: PALETTE_LEAD, order: 40, when: "workspace.open" }, {
   run: ({ workspaceId }) => workspaceId && openTagManager(workspaceId),
 });
+contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "inbox", title: "Show Inbox", icon: "inbox", group: PALETTE_LEAD, order: 35, when: "workspace.open" }, {
+  keywords: "new unread feeds alerts",
+  run: ({ workspaceId }) => open({ section: "inbox", workspaceId }),
+});
 contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "highlights", title: "All highlights", icon: "highlight", group: PALETTE_LEAD, order: 80 }, {
   run: ({ workspaceId }) => open({ section: "highlights", workspaceId }),
 });

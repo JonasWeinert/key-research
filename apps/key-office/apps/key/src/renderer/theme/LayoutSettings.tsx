@@ -12,6 +12,7 @@ import { activityItems, activityLook, arrangeActivity, currentActivityId, moveAc
 import { pluginsRevision, subscribePlugins } from "../contributions/lifecycle";
 import { useContributionPoint } from "../contributions/registry";
 import type { ThemeApi } from "./AppearanceSettings";
+import { BarEditor } from "./CustomiseBars";
 import "./layout-settings.css";
 
 /** Key's presets while the kernel has not answered (crates/key-plugin-api key-layouts.json). */
@@ -224,6 +225,15 @@ export default function LayoutSettings({ api = (window as unknown as { key?: { t
           <Choice label="Corner rounding" value={L.rounding} options={STEPS} disabled={L.inset === "none" && L.tabStyle !== "floating"} onChange={(rounding) => set({ rounding })} />
         </Row>
       </Group>
+      {/* S12: the bars' layout for every workspace; a workspace's own is in Customise Sidebar… and
+          Customise Bottom Bar… (the bars' menus and the View menu). */}
+      {(["sidebar", "bottomBar"] as const).map((bar) => (
+        <Group key={bar} title={bar === "sidebar" ? "Sidebar" : "Bottom bar"} footer="For every workspace. A workspace can have its own: right-click the bar, then Customise.">
+          <div className="kx-settings-row kx-settings-row-wide">
+            <BarEditor bar={bar} layout={active} choose={(choice) => (api ? api.choose({ layout: choice }).then(refresh) : Promise.reject(Error("Key’s kernel is not running")))} />
+          </div>
+        </Group>
+      ))}
       {L.activityBar !== "off" && (
         <Group title="Activity bar items" footer="Option-↑ and Option-↓ move the focused item in the bar itself.">
           <div className="kx-settings-row kx-settings-row-wide">

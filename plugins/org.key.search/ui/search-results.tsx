@@ -58,6 +58,7 @@ export function FoundHit({
   id,
   pattern,
   workspace,
+  setSize,
 }: {
   group: ItemGroup;
   index: number;
@@ -78,6 +79,8 @@ export function FoundHit({
   pattern?: RegExp;
   /** S8: the workspace it was found in, when that is not this one. */
   workspace?: string;
+  /** X1: in a virtual list, how many hits there are (the hit says where it is among them). */
+  setSize?: number;
 }) {
   const { item } = group;
   const kind = kindOf(item);
@@ -88,6 +91,7 @@ export function FoundHit({
       id={id}
       role="option"
       aria-selected={selected}
+      {...(setSize !== undefined ? { "aria-setsize": setSize, "aria-posinset": index + 1 } : {})}
       data-index={index}
       className={`kx-hit kx-found-hit${compact ? " kx-found-hit--compact" : ""}`}
       {...itemAttrs(item)}

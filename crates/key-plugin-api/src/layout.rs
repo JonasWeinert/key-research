@@ -312,9 +312,89 @@ impl ActivityChoice {
     }
 }
 
+/// S12: the person's sidebar or bottom bar: the order of its entries, the ones hidden, and the
+/// quick actions and commands pinned there. Entries are `<pluginId>/<id>` (a sidebar section or
+/// item, a status item) or a pin, `pin:<target>`; a pin's target is a quick action
+/// (`<pluginId>/<id>`) or a palette command (`command:<id>`). Ids of entries no longer
+/// contributed are kept, so a plugin switched off and on again comes back where it was.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BarChoice {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub order: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hidden: Vec<String>,
+    /// Pin targets, in the order they were pinned (their place is in `order`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pins: Vec<String>,
+}
+
+/// A pin's target: a quick action (`<pluginId>/<id>`) or a command (`command:<id>`).
+pub fn valid_pin_target(target: &str) -> bool {
+    match target.strip_prefix("command:") {
+        Some(command) => !command.is_empty() && command.len() <= 96 && command.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | ':' | '/')),
+        None => valid_activity_id(target),
+    }
+}
+/// An entry of a bar: a contributed one (`<pluginId>/<id>`) or a pin (`pin:<target>`).
+pub fn valid_bar_entry(id: &str) -> bool {
+    id.strip_prefix("pin:").map_or_else(|| valid_activity_id(id), valid_pin_target)
+}
+
+impl BarChoice {
+    pub fn is_empty(&self) -> bool {
+        self.order.is_empty() && self.hidden.is_empty() && self.pins.is_empty()
+    }
+    /// Refuses malformed ids, lists over 128 entries and over 32 pins; drops repeats.
+    pub fn checked(self) -> Result<BarChoice, String> {
+        for list in [&self.order, &self.hidden] {
+            if list.len() > 128 {
+                return Err("a bar keeps at most 128 entries".into());
+            }
+            if let Some(bad) = list.iter().find(|id| !valid_bar_entry(id)) {
+                return Err(format!("{bad} is not a bar entry (<pluginId>/<id> or pin:<target>)"));
+            }
+        }
+        if self.pins.len() > 32 {
+            return Err("a bar keeps at most 32 pins".into());
+        }
+        if let Some(bad) = self.pins.iter().find(|t| !valid_pin_target(t)) {
+            return Err(format!("{bad} is not a quick action (<pluginId>/<id>) or a command (command:<id>)"));
+        }
+        let dedupe = |list: Vec<String>| {
+            let mut seen = std::collections::BTreeSet::new();
+            list.into_iter().filter(|id| seen.insert(id.clone())).collect::<Vec<_>>()
+        };
+        Ok(BarChoice { order: dedupe(self.order), hidden: dedupe(self.hidden), pins: dedupe(self.pins) })
+    }
+}
+
+/// S12: both bars, as one workspace overrides them.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Bars {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sidebar: Option<BarChoice>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bottom_bar: Option<BarChoice>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bar_choices_check_their_entries_and_pins() {
+        let ok = BarChoice {
+            order: vec!["org.key.library/collections".into(), "pin:org.key.notes/new-note".into(), "pin:command:palette".into(), "org.key.library/collections".into()],
+            hidden: vec!["org.key.feeds/follows".into()],
+            pins: vec!["org.key.notes/new-note".into(), "command:palette".into()],
+        };
+        assert_eq!(ok.clone().checked().unwrap().order.len(), 3);
+        assert!(BarChoice { pins: vec!["nonsense".into()], ..Default::default() }.checked().is_err());
+        assert!(BarChoice { order: vec!["pin:command:".into()], ..Default::default() }.checked().is_err());
+        assert!(BarChoice { pins: (0..33).map(|i| format!("command:c{i}")).collect(), ..Default::default() }.checked().is_err());
+    }
 
     #[test]
     fn presets_resolve_over_classic() {

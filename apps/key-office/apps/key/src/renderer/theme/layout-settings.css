@@ -239,3 +239,48 @@
   background: var(--kx-fill-2);
   color: var(--kx-text);
 }
+
+/* S12: Customise Sidebar… and Customise Bottom Bar… (CustomiseBars.tsx). */
+.kx-bar-editor {
+  display: grid;
+  width: 100%;
+  gap: var(--kx-space-3);
+}
+.kx-customise-list > li {
+  cursor: grab;
+}
+.kx-customise-list > li[data-dragging] {
+  opacity: 0.5;
+}
+.kx-customise-list > li:focus-visible {
+  outline: var(--kx-focus-width) solid var(--kx-accent);
+  outline-offset: calc(-1 * var(--kx-focus-width));
+}
+.kx-customise-detail {
+  display: block;
+  color: var(--kx-text-3);
+  font-size: var(--kx-font-size-small);
+}
+.kx-customise-heading {
+  margin: var(--kx-space-2) 0 0;
+  font: 600 var(--kx-font-size-small) var(--kx-font);
+  color: var(--kx-text-2);
+}
+.kx-customise-candidates {
+  display: grid;
+  gap: var(--kx-space-2);
+}
+.kx-customise-candidates h4 {
+  margin: 0;
+  padding: 0 var(--kx-space-1);
+  font: 500 var(--kx-font-size-small) var(--kx-font);
+  color: var(--kx-text-3);
+}
+.kx-customise-empty,
+.kx-customise-error {
+  margin: 0;
+  color: var(--kx-text-2);
+}
+.kx-customise-error {
+  color: var(--kx-red-text);
+}

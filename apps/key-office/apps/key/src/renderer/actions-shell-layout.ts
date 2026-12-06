@@ -1,5 +1,6 @@
 /** Shell controls supply explicit ids; menus/windows retain their separate shell verbs. */
 import type { TabsApi, TabDrop } from "./tab-strip";
+import { tabMenuOffer } from "./tab-menu";
 import { validateUiAction, type UiActionName, type UiActionParams, type UiWindow } from "../shared/actions-ui";
 
 export interface ShellLayoutBridge {
@@ -30,8 +31,10 @@ export function groupTabsApi(bridge: ShellLayoutBridge, windowId: number | undef
     dropTab: layout.dropTab,
     showNewMenu: () => bridge.tabAction("new", { groupId }),
     showMenu: (x, y) => bridge.tabAction("tab-menu", { x, y, groupId }),
-    showTabMenu: (tabId, x, y) => bridge.tabAction("tab-context-menu", { tabId, x, y }),
+    showTabMenu: (tabId, x, y) => { const contributed = tabMenuOffer(tabId); return bridge.tabAction("tab-context-menu", { tabId, x, y, ...(contributed ? { contributed } : {}) }); },
     tearOff: tabId => bridge.tabAction("tear-off", { tabId }),
+    showTagMenu: (tagId, x, y) => bridge.tabAction("tab-group-menu", { groupTag: tagId, x, y }),
+    updateTag: (tagId, patch) => bridge.action<UiWindow>("ui.tabGroup.update", validateUiAction("ui.tabGroup.update", { windowId, groupTag: tagId, ...patch }) as Record<string, unknown>),
     notifyChromePressed: () => { void bridge.tabAction("chrome-pressed"); },
   };
 }

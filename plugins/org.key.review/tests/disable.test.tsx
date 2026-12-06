@@ -29,8 +29,8 @@ const surfaces = () => ({
   v2: !!seam<ReviewV2Seam>("org.key.review.v2"),
   linked: !!seam("org.key.review.source") && !!seam("org.key.review.send"),
 });
-// The tab, the sidebar row, the sheets' host, two palette rows and "Send to review…".
-const ON = { contributions: 6, v2: true, linked: true };
+// The tab, the sidebar row, the sheets' host, three palette rows (Show reviews, New and Open) and "Send to review…".
+const ON = { contributions: 7, v2: true, linked: true };
 
 it("loads from the package with its tab, sidebar row, sheets, palette rows and seams", async () => {
   const { pluginModules } = await import("../../../apps/key-office/apps/key/src/renderer/plugin-index");

@@ -56,6 +56,24 @@ describe("actual shell layout control adapters", () => {
     await tabs.showNewMenu(12, 34); await tabs.showMenu(12, 34); await tabs.showTabMenu!("a", 4, 5); await tabs.tearOff!("b"); tabs.notifyChromePressed!();
     expect(events).toEqual([["move", "a", "g", 0], ["split", "b", "g", "left"], ["new", { groupId: "g" }], ["tab-menu", { groupId: "g", x: 12, y: 34 }], ["tab-context-menu", { tabId: "a", x: 4, y: 5 }], ["tear-off", { tabId: "b" }], ["chrome-pressed", {}]]);
   });
+  it("draws a tab group's chip before its tabs, folds it, and asks for its menu (S7)", async () => {
+    const tabs = { activate: vi.fn(), close: vi.fn(), reorder: vi.fn(), showNewMenu: vi.fn(), showMenu: vi.fn(), showTagMenu: vi.fn(), updateTag: vi.fn() } as never as Parameters<typeof GroupTabStrip>[0]["api"];
+    const tag = { id: "t", name: "Reading", color: "teal", collapsed: true };
+    await act(async () => root.render(<GroupTabStrip api={tabs} groupId="g" tabs={[{ id: "a", title: "A", kind: "note", active: true, closable: true, tag }, { id: "b", title: "B", kind: "note", active: false, closable: true, tag }, { id: "c", title: "C", kind: "note", active: false, closable: true }]} first focused />));
+    const chip = container.querySelector<HTMLButtonElement>('[data-tag-chip="t"]')!;
+    expect(chip.getAttribute("aria-label")).toBe("Reading, Teal tab group, 2 tabs");
+    expect(chip.nextElementSibling?.getAttribute("data-tab-id")).toBe("a");
+    // Folded: the tab in front stays, the other hides.
+    expect(container.querySelector('[data-tab-id="a"]')!.hasAttribute("hidden")).toBe(false);
+    expect(container.querySelector('[data-tab-id="b"]')!.hasAttribute("hidden")).toBe(true);
+    await act(async () => chip.click());
+    expect(tabs.updateTag).toHaveBeenCalledWith("t", { collapsed: false });
+    await key(chip, "F10", { shiftKey: true });
+    expect(tabs.showTagMenu).toHaveBeenCalledWith("t", expect.any(Number), expect.any(Number));
+    // Arrow keys pass over the folded tab.
+    await key(container.querySelector('[data-tab-id="a"]')!, "ArrowRight");
+    expect(document.activeElement?.getAttribute("data-tab-id")).toBe("c");
+  });
   it("retains explicit split, group focus, preview/final sizes and history requests", async () => {
     const { layout, events } = fixture();
     await layout.splitRight("b"); await layout.focusGroup("g");

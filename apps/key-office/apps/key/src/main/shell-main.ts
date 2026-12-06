@@ -103,7 +103,7 @@ import { pointAtPdf, showPdfPointer } from "./browser/pdf-pointer";
 import { watchPowerState } from "./power-state";
 import { TabSwitcher } from "./tab-switcher";
 import { switcherOrder, touchMru } from "../shared/tab-switcher";
-import { WindowStateStore, type SavedGroup, type SavedTab, type SavedTabs, type SavedView, type SavedWindow, type WindowState } from "./window-state";
+import { readSavedTabs, WindowStateStore, type SavedGroup, type SavedTab, type SavedTabs, type SavedView, type SavedWindow, type WindowState } from "./window-state";
 import {
   activateWorkspaceTab,
   activeGroup,
@@ -131,6 +131,13 @@ import {
   splitWorkspaceTab,
   tabsState,
   tabsToClose,
+  addTagGroup,
+  tagGroupTabs,
+  tagWorkspaceTab,
+  TAG_COLORS,
+  ungroupTagGroup,
+  updateTagGroup,
+  withoutTag,
   MAX_GROUPS,
   PANEL_RATIO,
   placeSearchResultBeside,
@@ -667,6 +674,7 @@ function snapshot(w: ShellWindow) {
           id: t.id,
           groupId: g.id,
           pinned: Boolean(t.pinned),
+          ...(t.groupTag ? { groupTag: t.groupTag } : {}),
           title: view.title,
           views: [view],
           ...(panel && views.has(panel.viewId) ? { panel: { ...viewSummary(panel.viewId), ratio: panel.ratio, tab: panel.tab ?? "details" } } : {}),
@@ -675,6 +683,8 @@ function snapshot(w: ShellWindow) {
     ),
     activeTabId: activeWorkspaceTab(state)?.id ?? null,
     activeViewId: activeViewId(w),
+    /** S7: the window's tab groups, which tabs name by `groupTag`. */
+    tagGroups: state.tagGroups ?? [],
   };
 }
 /** The shell's content verbs: one implementation for its legacy tab actions and the typed UI catalogue. */
@@ -961,6 +971,21 @@ function uiHost(w: ShellWindow): UiWindowHost {
     splitRight: tabId => splitRight(w, tabId),
     reorder: (tabId, index) => shellTabLayout.reorder(w, tabId, index),
     pin: (tabId, pinned) => pinTab(w, tabId, pinned),
+    tagTabs: (tabIds, groupTag, group) => tagTabs(w, tabIds, groupTag, group),
+    tagGroupUpdate: (groupTag, patch) => tagGroupUpdate(w, groupTag, patch),
+    tagGroupRemove: (groupTag, close) => tagGroupRemove(w, groupTag, close),
+    tabRef: (tabId) => {
+      const tab = findTab(w.state, tabId)?.tab;
+      const ref = tab ? savedView(tab.viewId) : undefined;
+      return { ref: ref && ref.type !== "home" ? (ref as unknown as Record<string, unknown>) : null, title: (tab && views.get(tab.viewId)?.title) ?? "" };
+    },
+    savedTabs: () => savedTabs(w) as unknown as Record<string, unknown>,
+    restoreTabs: async (saved) => {
+      const read = readSavedTabs(saved);
+      if (!read) throw Error("These saved tabs cannot be read");
+      await restoreTabs(w, read);
+      layout(w);
+    },
     groupFocus: (groupId, keyboard) => shellGroupLayout.focus(w, groupId, keyboard),
     groupResize: (sizes, done) => shellGroupLayout.resize(w, sizes, done),
     groupEqualize: () => shellGroupLayout.equalize(w),
@@ -2212,6 +2237,49 @@ async function closeTabs(w: ShellWindow, ids: string[]) {
 function pinTab(w: ShellWindow, tabId: string, pinned: boolean) {
   shellTabLayout.pin(w, tabId, pinned);
 }
+/** S7: puts tabs in a tab group (null: out of theirs; undefined: a new one); the new group's id. */
+function tagTabs(w: ShellWindow, tabIds: string[], groupTag: string | null | undefined, group: { name?: string; color?: string } = {}): string | null {
+  let made: string | null = groupTag ?? null;
+  if (groupTag === undefined) {
+    const added = addTagGroup(w.state, tabIds, { name: group.name, color: TAG_COLORS.find((c) => c === group.color) });
+    w.state = added.state;
+    made = added.id ?? null;
+  } else for (const id of tabIds) w.state = tagWorkspaceTab(w.state, id, groupTag);
+  layout(w);
+  return made;
+}
+function tagGroupUpdate(w: ShellWindow, groupTag: string, patch: { name?: string; color?: string; collapsed?: boolean }) {
+  w.state = updateTagGroup(w.state, groupTag, { ...patch, color: TAG_COLORS.find((c) => c === patch.color) });
+  // A folded group whose tab was in front shows the tab in front still; the strip hides the rest.
+  layout(w);
+}
+async function tagGroupRemove(w: ShellWindow, groupTag: string, close: boolean) {
+  if (close) {
+    await closeTabs(w, tagGroupTabs(w.state, groupTag));
+    // Tabs the person kept stay, out of the group.
+  }
+  w.state = ungroupTagGroup(w.state, groupTag);
+  layout(w);
+}
+/** S7: a Home tab after a tab group's last tab, in that group. */
+function newTabInTag(w: ShellWindow, tagId: string) {
+  const ids = tagGroupTabs(w.state, tagId);
+  const last = ids.length ? findTab(w.state, ids[ids.length - 1]) : undefined;
+  if (!last) return;
+  const tab = singleWorkspaceTab(homeView().id);
+  w.state = addWorkspaceTab(w.state, tab, { groupId: last.group.id, index: last.index + 1 });
+  w.state = tagWorkspaceTab(w.state, tab.id, tagId);
+  layout(w);
+}
+/** S7: the `tab/context` entries a renderer offered (renderer/tab-menu.ts), checked. */
+function tabMenuOffered(value: unknown): { id: string; label: string; enabled: boolean; group: string }[] {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 24).flatMap((e) =>
+    e && typeof e.id === "string" && e.id.length <= 200 && typeof e.label === "string" && e.label.trim()
+      ? [{ id: e.id, label: e.label.slice(0, 120), enabled: e.enabled !== false, group: typeof e.group === "string" ? e.group.slice(0, 80) : "" }]
+      : [],
+  );
+}
 // An emptied extra window closes; the last window keeps a Home tab.
 function afterClose(w: ShellWindow) {
   const empty = !allTabs(w.state).length;
@@ -2998,13 +3066,14 @@ function savedTabs(w: ShellWindow): SavedTabs {
       const panelView = panel && savedView(panel.viewId);
       const record = views.get(tab.viewId);
       const back = savedHistory(record?.back), forward = savedHistory(record?.forward);
-      tabs.push({ view, ...(tab.pinned ? { pinned: true } : {}), ...(panel && panelView ? { panel: { view: panelView, ratio: panel.ratio } } : {}), ...(back.length ? { back } : {}), ...(forward.length ? { forward } : {}) });
+      tabs.push({ view, ...(tab.pinned ? { pinned: true } : {}), ...(tab.groupTag ? { groupTag: tab.groupTag } : {}), ...(panel && panelView ? { panel: { view: panelView, ratio: panel.ratio } } : {}), ...(back.length ? { back } : {}), ...(forward.length ? { forward } : {}) });
     }
     if (!tabs.length) continue;
     if (group.id === w.state.activeGroupId) active = groups.length;
     groups.push({ tabs, active: shown, size: group.size });
   }
-  return { groups, active };
+  const tagGroups = w.state.tagGroups?.filter((g) => groups.some((s) => s.tabs.some((t) => t.groupTag === g.id)));
+  return { groups, active, ...(tagGroups?.length ? { tagGroups } : {}) };
 }
 function windowStateNow(): WindowState {
   const ordered = focusOrder.map((id) => shells.get(id)).filter((w): w is ShellWindow => !!w && !w.closed && !w.window.isDestroyed());
@@ -3340,7 +3409,7 @@ async function restoredTab(saved: SavedTab): Promise<WorkspaceTab | undefined> {
     const panel = await restoredView(saved.panel.view);
     if (panel) view.panel = { viewId: panel.id, ratio: Math.min(0.8, Math.max(0.2, saved.panel.ratio)) };
   }
-  return { ...singleWorkspaceTab(view.id), ...(saved.pinned === true ? { pinned: true } : {}) };
+  return { ...singleWorkspaceTab(view.id), ...(saved.pinned === true ? { pinned: true } : saved.groupTag ? { groupTag: saved.groupTag } : {}) };
 }
 /** Adds a saved arrangement's groups to `w` (after any it has), skipping what can no longer be opened. */
 async function restoreTabs(w: ShellWindow, saved: SavedTabs) {
@@ -3348,8 +3417,11 @@ async function restoreTabs(w: ShellWindow, saved: SavedTabs) {
   if (w.closed) return;
   const groups: TabGroup[] = [];
   let focused: string | undefined;
+  // S7: the saved tab groups come back under fresh ids, so they never merge with this window's.
+  const tagIds = new Map((saved.tagGroups ?? []).map((g) => [g.id, randomUUID()]));
+  const tagGroups = (saved.tagGroups ?? []).map((g) => ({ ...g, id: tagIds.get(g.id)! }));
   restored.forEach((tabs, index) => {
-    const kept = tabs.filter((t): t is WorkspaceTab => !!t);
+    const kept = tabs.filter((t): t is WorkspaceTab => !!t).map((t) => (t.groupTag ? (tagIds.has(t.groupTag) ? { ...t, groupTag: tagIds.get(t.groupTag)! } : withoutTag(t)) : t));
     if (!kept.length) return;
     const group = newTabGroup(kept, saved.groups[index].size);
     group.activeTabId = (tabs[saved.groups[index].active] ?? kept[0]).id;
@@ -3363,6 +3435,7 @@ async function restoreTabs(w: ShellWindow, saved: SavedTabs) {
   w.state = normalizeTabs({
     groups: [...existing.map((g) => ({ ...g, size: g.size * (1 - scale) })), ...groups.map((g) => ({ ...g, size: g.size * scale }))],
     activeGroupId: focused!,
+    tagGroups: [...(w.state.tagGroups ?? []), ...tagGroups],
   });
 }
 /** Moves a tab, with its live views, to another window (a new one by default). */
@@ -3371,7 +3444,8 @@ function moveTab(from: ShellWindow, tabId: string, to?: ShellWindow, at?: { x: n
   if (!found) return;
   if (!to && allTabs(from.state).length === 1 && liveShells().length === 1) return;
   from.state = closeWorkspaceTab(from.state, tabId);
-  const tab = { ...found.tab };
+  // Tab groups belong to a window: a tab that leaves its window leaves its group.
+  const tab = withoutTag({ ...found.tab });
   if (to) {
     to.state = addWorkspaceTab(to.state, tab);
     layout(to);
@@ -5124,6 +5198,24 @@ async function start(services: KernelServices): Promise<unknown> {
         const page = viewed?.web?.url ?? viewed?.temp?.url;
         // A document: its file is Key's to keep, so Save As is here (the rest is Share's).
         const saveAs = viewed && appPlugins.contentHandler(viewed.content?.section)?.save;
+        // S7: tab groups (a pinned tab stays out of them), and plugins' `tab/context` entries,
+        // which run in the renderer (renderer/tab-menu.ts).
+        const tags = w.state.tagGroups ?? [];
+        const tagName = (t: { name: string; color: string }) => t.name || `Unnamed ${t.color} group`;
+        const grouping: MenuItemConstructorOptions[] = tab.pinned
+          ? []
+          : [
+              { label: "Add Tab to New Group", click: () => { const made = tagTabs(w, [tabId], undefined); if (made) emitTo(w, "tab-group-edit", { groupTag: made }); } },
+              ...(tags.some((t) => t.id !== tab.groupTag)
+                ? [{ label: "Add Tab to Group", submenu: tags.filter((t) => t.id !== tab.groupTag).map((t) => ({ label: tagName(t), click: () => void tagTabs(w, [tabId], t.id) })) }]
+                : []),
+              ...(tab.groupTag ? [{ label: "Remove from Group", click: () => void tagTabs(w, [tabId], null) }] : []),
+            ];
+        const offered = tabMenuOffered(p.contributed);
+        const contributed: MenuItemConstructorOptions[] = offered.flatMap((e, i) => [
+          ...(i && e.group !== offered[i - 1].group ? [{ type: "separator" as const }] : []),
+          { label: e.label, enabled: e.enabled, click: () => emitTo(w, "tab-menu-run", { id: e.id, tabId }) },
+        ]);
         Menu.buildFromTemplate([
           // Export, Print, Show in Finder and Copy Link are Share's (renderer/share), for every kind of tab.
           { label: "Share…", click: () => emitTo(w, "share", { viewId: tab.viewId, x: Math.round(p.x), y: Math.round(p.y) }) },
@@ -5133,6 +5225,8 @@ async function start(services: KernelServices): Promise<unknown> {
           { label: "New Tab to the Right", click: () => { w.state = addWorkspaceTab(w.state, singleWorkspaceTab(homeView().id), { groupId: group.id, index: index + 1 }); layout(w); } },
           { type: "separator" as const },
           { label: tab.pinned ? "Unpin Tab" : "Pin Tab", click: () => pinTab(w, tabId, !tab.pinned) },
+          ...grouping,
+          ...(contributed.length ? [{ type: "separator" as const }, ...contributed] : []),
           { type: "separator" as const },
           { label: "Split Right", enabled: !full, click: () => splitRight(w, tabId) },
           ...(left ? [{ label: "Move to Left Group", click: moveTo(left) }] : []),
@@ -5154,6 +5248,25 @@ async function start(services: KernelServices): Promise<unknown> {
           { label: "Close Tab", click: () => void closeTab(w, tabId) },
           { label: "Close Other Tabs", enabled: tabsToClose(w.state, tabId, "others").length > 0, click: () => void closeTabs(w, tabsToClose(w.state, tabId, "others")) },
           { label: "Close Tabs to the Right", enabled: tabsToClose(w.state, tabId, "right").length > 0, click: () => void closeTabs(w, tabsToClose(w.state, tabId, "right")) },
+        ]).popup({ window: w.window, x: Math.round(p.x), y: Math.round(p.y) });
+        return snapshot(w);
+      }
+      // S7: a tab group's chip: rename, colour, fold, ungroup, close.
+      case "tab-group-menu": {
+        const tag = w.state.tagGroups?.find((t) => t.id === String(p.groupTag));
+        if (!tag) return snapshot(w);
+        const count = tagGroupTabs(w.state, tag.id).length;
+        Menu.buildFromTemplate([
+          { label: "Rename Group…", click: () => emitTo(w, "tab-group-edit", { groupTag: tag.id }) },
+          {
+            label: "Colour",
+            submenu: TAG_COLORS.map((color) => ({ label: color[0].toUpperCase() + color.slice(1), type: "radio" as const, checked: tag.color === color, click: () => tagGroupUpdate(w, tag.id, { color }) })),
+          },
+          { label: tag.collapsed ? "Show Group's Tabs" : "Fold Group", click: () => tagGroupUpdate(w, tag.id, { collapsed: !tag.collapsed }) },
+          { label: "New Tab in Group", click: () => newTabInTag(w, tag.id) },
+          { type: "separator" as const },
+          { label: "Ungroup", click: () => void tagGroupRemove(w, tag.id, false) },
+          { label: count === 1 ? "Close Group's Tab" : `Close Group's ${count} Tabs`, click: () => void tagGroupRemove(w, tag.id, true) },
         ]).popup({ window: w.window, x: Math.round(p.x), y: Math.round(p.y) });
         return snapshot(w);
       }

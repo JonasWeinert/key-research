@@ -223,3 +223,19 @@ export function applyPrediction(index: TagIndex, deltas: TagDelta[]): TagIndex {
   });
   return { ...index, tags, items: items.map((item) => ({ ...item, tags: item.tags.map((t) => shift.get(t)!) })), tree };
 }
+
+/** X1: each row's place among its siblings in a flattened tree, from the rows' depths. */
+export function treeSiblings(depths: readonly number[]): { pos: number; size: number }[] {
+  const out: { pos: number; size: number }[] = [];
+  // The open sibling runs, one per depth: the rows of each.
+  const runs: number[][] = [];
+  const close = (depth: number) => {
+    for (const run of runs.splice(depth)) for (const [i, row] of (run ?? []).entries()) out[row] = { pos: i + 1, size: run.length };
+  };
+  depths.forEach((depth, row) => {
+    close(depth + 1);
+    (runs[depth] ??= []).push(row);
+  });
+  close(0);
+  return out;
+}

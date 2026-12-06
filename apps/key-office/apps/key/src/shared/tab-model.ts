@@ -5,6 +5,20 @@ export interface WorkspaceTab {
   viewId: string;
   /** Pinned tabs sit, compact, before every other tab of their group and survive Close Others. */
   pinned?: boolean;
+  /** S7: the tab group (a named, coloured set of tabs in the strip) it belongs to. */
+  groupTag?: string;
+}
+
+/** S7: the colours a tab group can take (each a `--kx-tab-group-<colour>` token). */
+export const TAG_COLORS = ["grey", "blue", "teal", "green", "yellow", "orange", "red", "pink", "purple"] as const;
+export type TagColor = (typeof TAG_COLORS)[number];
+/** S7: a named, coloured set of tabs in a window's strips, which can fold to its name. Its tabs sit
+ *  together in their editor group. */
+export interface TagGroup {
+  id: string;
+  name: string;
+  color: TagColor;
+  collapsed?: boolean;
 }
 
 export interface TabGroup {
@@ -19,6 +33,8 @@ export interface WorkspaceTabsState {
   /** Left to right. Never empty: a window without tabs keeps one empty group. */
   groups: TabGroup[];
   activeGroupId: string;
+  /** S7: the window's tab groups, in the order they were made. */
+  tagGroups?: TagGroup[];
 }
 
 export type GroupSide = "left" | "right";
@@ -113,8 +129,76 @@ export function normalizeTabs(state: WorkspaceTabsState): WorkspaceTabsState {
     return g.size === size && g.activeTabId === activeTabId ? g : { ...g, size, activeTabId };
   });
   const activeGroupId = groups.some((g) => g.id === state.activeGroupId) ? state.activeGroupId : groups[0].id;
-  return { groups, activeGroupId };
+  // S7: a tab group with no tabs goes; a tab whose group went leaves it.
+  const used = new Set(groups.flatMap((g) => g.tabs.flatMap((t) => (t.groupTag ? [t.groupTag] : []))));
+  const tagGroups = (state.tagGroups ?? []).filter((t) => used.has(t.id));
+  const known = new Set(tagGroups.map((t) => t.id));
+  if (groups.some((g) => g.tabs.some((t) => t.groupTag && !known.has(t.groupTag))))
+    groups = groups.map((g) => ({ ...g, tabs: g.tabs.map((t) => (t.groupTag && !known.has(t.groupTag) ? withoutTag(t) : t)) }));
+  return { groups, activeGroupId, ...(tagGroups.length ? { tagGroups } : {}) };
 }
+
+export const withoutTag = (tab: WorkspaceTab): WorkspaceTab => {
+  const { groupTag: _, ...rest } = tab;
+  return rest;
+};
+
+/** S7: puts `tabId` in the tab group `tagId` (null: out of any), beside that group's other tabs in
+ *  its editor group. A pinned tab stays out of tab groups. */
+export function tagWorkspaceTab(state: WorkspaceTabsState, tabId: string, tagId: string | null): WorkspaceTabsState {
+  const found = findTab(state, tabId);
+  if (!found || found.tab.pinned || (tagId && !(state.tagGroups ?? []).some((t) => t.id === tagId))) return state;
+  if ((found.tab.groupTag ?? null) === tagId) return state;
+  const tab = tagId ? { ...found.tab, groupTag: tagId } : withoutTag(found.tab);
+  const next = mapGroup(state, found.group.id, (g) => {
+    const rest = g.tabs.filter((t) => t.id !== tabId);
+    // After the last tab of its new group; leaving one, after the last of the old one.
+    const anchor = tagId ?? found.tab.groupTag;
+    const last = rest.reduce((at, t, i) => (t.groupTag === anchor ? i : at), -1);
+    const at = last >= 0 ? last + 1 : Math.min(found.index, rest.length);
+    rest.splice(at, 0, tab);
+    return { ...g, tabs: rest };
+  });
+  return normalizeTabs(next);
+}
+
+/** S7: a new tab group holding `tabIds` (unpinned ones), named and coloured; its id is returned. */
+export function addTagGroup(state: WorkspaceTabsState, tabIds: string[], group: { name?: string; color?: TagColor } = {}): { state: WorkspaceTabsState; id?: string } {
+  const tabs = tabIds.map((id) => findTab(state, id)).filter((f) => f && !f.tab.pinned);
+  if (!tabs.length) return { state };
+  const used = new Set((state.tagGroups ?? []).map((t) => t.color));
+  const color = group.color && TAG_COLORS.includes(group.color) ? group.color : (TAG_COLORS.find((c) => !used.has(c)) ?? "grey");
+  const tag: TagGroup = { id: newId(), name: (group.name ?? "").trim().slice(0, 80), color };
+  let next: WorkspaceTabsState = { ...state, tagGroups: [...(state.tagGroups ?? []), tag] };
+  for (const id of tabIds) next = tagWorkspaceTab(next, id, tag.id);
+  return { state: next, id: tag.id };
+}
+
+/** S7: renames, recolours or folds a tab group. */
+export function updateTagGroup(state: WorkspaceTabsState, tagId: string, patch: { name?: string; color?: TagColor; collapsed?: boolean }): WorkspaceTabsState {
+  if (!(state.tagGroups ?? []).some((t) => t.id === tagId)) return state;
+  return {
+    ...state,
+    tagGroups: state.tagGroups!.map((t) =>
+      t.id !== tagId
+        ? t
+        : {
+            ...t,
+            ...(patch.name !== undefined ? { name: patch.name.trim().slice(0, 80) } : {}),
+            ...(patch.color && TAG_COLORS.includes(patch.color) ? { color: patch.color } : {}),
+            ...(patch.collapsed !== undefined ? { collapsed: patch.collapsed } : {}),
+          },
+    ),
+  };
+}
+
+/** S7: the tab group goes; its tabs stay where they are, out of any group. */
+export function ungroupTagGroup(state: WorkspaceTabsState, tagId: string): WorkspaceTabsState {
+  return normalizeTabs({ ...state, tagGroups: (state.tagGroups ?? []).filter((t) => t.id !== tagId), groups: state.groups.map((g) => ({ ...g, tabs: g.tabs.map((t) => (t.groupTag === tagId ? withoutTag(t) : t)) })) });
+}
+
+/** S7: the ids of the tabs in a tab group, strip by strip. */
+export const tagGroupTabs = (state: WorkspaceTabsState, tagId: string): string[] => allTabs(state).filter((t) => t.groupTag === tagId).map((t) => t.id);
 
 function mapGroup(state: WorkspaceTabsState, groupId: string, update: (group: TabGroup) => TabGroup): WorkspaceTabsState {
   return { ...state, groups: state.groups.map((g) => (g.id === groupId ? update(g) : g)) };
@@ -165,9 +249,18 @@ export function closeWorkspaceTab(state: WorkspaceTabsState, tabId: string): Wor
   if (!found) return state;
   const { group, index } = found;
   const tabs = group.tabs.filter((t) => t.id !== tabId);
-  if (!tabs.length && state.groups.length > 1) return removeGroup(state, group.id);
+  if (!tabs.length && state.groups.length > 1) return pruneTags(removeGroup(state, group.id));
   const activeTabId = group.activeTabId === tabId ? (tabs[Math.min(index, tabs.length - 1)]?.id ?? null) : group.activeTabId;
-  return mapGroup(state, group.id, (g) => ({ ...g, tabs, activeTabId }));
+  return pruneTags(mapGroup(state, group.id, (g) => ({ ...g, tabs, activeTabId })));
+}
+/** S7: a tab group whose last tab went goes too. */
+function pruneTags(state: WorkspaceTabsState): WorkspaceTabsState {
+  if (!state.tagGroups?.length) return state;
+  const used = new Set(allTabs(state).flatMap((t) => (t.groupTag ? [t.groupTag] : [])));
+  if (state.tagGroups.every((t) => used.has(t.id))) return state;
+  const { tagGroups, ...rest } = state;
+  const kept = tagGroups.filter((t) => used.has(t.id));
+  return kept.length ? { ...rest, tagGroups: kept } : rest;
 }
 
 /** Takes a group out; its width goes to the neighbour that takes focus (the right one, or the left at the end). */
@@ -177,7 +270,7 @@ function removeGroup(state: WorkspaceTabsState, groupId: string): WorkspaceTabsS
   const removed = state.groups[index];
   const heir = state.groups[index + 1] ?? state.groups[index - 1];
   const groups = state.groups.filter((g) => g.id !== groupId).map((g) => (g.id === heir.id ? { ...g, size: g.size + removed.size } : g));
-  return normalizeTabs({ groups, activeGroupId: state.activeGroupId === groupId ? heir.id : state.activeGroupId });
+  return normalizeTabs({ ...state, groups, activeGroupId: state.activeGroupId === groupId ? heir.id : state.activeGroupId });
 }
 
 /** Reorders within a group; a tab stays among the pinned tabs, or among the others. */
@@ -231,7 +324,7 @@ export function splitWorkspaceTab(state: WorkspaceTabsState, tabId: string, targ
     return { ...g, tabs, activeTabId: g.activeTabId === tabId ? (tabs[Math.min(at, tabs.length - 1)]?.id ?? null) : g.activeTabId };
   });
   const emptied = groups.find((g) => g.id !== fresh.id && !g.tabs.length);
-  const next = { groups, activeGroupId: fresh.id };
+  const next = { ...state, groups, activeGroupId: fresh.id };
   return emptied ? removeGroup(next, emptied.id) : normalizeTabs(next);
 }
 
@@ -241,7 +334,7 @@ export function addGroupWithTab(state: WorkspaceTabsState, tab: WorkspaceTab, ta
   if (state.groups.length >= MAX_GROUPS) return addWorkspaceTab(state, tab, { groupId: target.id });
   const fresh = newTabGroup([tab], target.size / 2);
   const groups = state.groups.flatMap((g) => (g.id !== target.id ? [g] : side === "left" ? [fresh, { ...g, size: g.size / 2 }] : [{ ...g, size: g.size / 2 }, fresh]));
-  return normalizeTabs({ groups, activeGroupId: fresh.id });
+  return normalizeTabs({ ...state, groups, activeGroupId: fresh.id });
 }
 
 /** The group beside `groupId` on `side`, if any. */
@@ -268,13 +361,14 @@ export function equalizeGroups(state: WorkspaceTabsState): WorkspaceTabsState {
 export function pinWorkspaceTab(state: WorkspaceTabsState, tabId: string, pinned: boolean): WorkspaceTabsState {
   const found = findTab(state, tabId);
   if (!found || Boolean(found.tab.pinned) === pinned) return state;
-  return mapGroup(state, found.group.id, (g) => {
+  // A pinned tab leaves its tab group (S7).
+  return normalizeTabs(mapGroup(state, found.group.id, (g) => {
     const rest = g.tabs.filter((tab) => tab.id !== tabId);
     const at = rest.filter((tab) => tab.pinned).length;
     const { pinned: _, ...unpinned } = found.tab;
-    rest.splice(at, 0, pinned ? { ...found.tab, pinned: true } : unpinned);
+    rest.splice(at, 0, pinned ? { ...withoutTag(found.tab), pinned: true } : unpinned);
     return { ...g, tabs: rest };
-  });
+  }));
 }
 
 /** The tabs Close Other Tabs or Close Tabs to the Right would close, within the tab's group:

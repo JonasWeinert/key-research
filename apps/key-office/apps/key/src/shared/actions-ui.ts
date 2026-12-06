@@ -13,7 +13,9 @@ export interface UiWindow {
   workspaceId: string;
   focused: boolean;
   groups: { groupId: string; tabIds: string[]; activeTabId: string | null; size?: number }[];
-  tabs: { tabId: string; groupId: string; title: string; pinned?: boolean; views: UiView[] }[];
+  tabs: { tabId: string; groupId: string; title: string; pinned?: boolean; groupTag?: string; views: UiView[] }[];
+  /** S7: the window's tab groups, which tabs name by `groupTag`. */
+  tagGroups?: { id: string; name: string; color: string; collapsed?: boolean }[];
   activeGroupId?: string;
   activeTabId: string | null;
   activeViewId: string | null;
@@ -45,11 +47,22 @@ export interface UiActionParams {
   "ui.tab.split": { windowId: number; tabId?: string; groupId?: string; direction: "left" | "right" };
   "ui.tab.reorder": { windowId: number; tabId: string; index: number };
   "ui.tab.pin": { windowId: number; tabId: string; pinned: boolean };
+  "ui.tab.group": { windowId: number; tabIds: string[]; groupTag?: string | null; name?: string; color?: string };
+  "ui.tabGroup.update": { windowId: number; groupTag: string; name?: string; color?: string; collapsed?: boolean };
+  "ui.tabGroup.remove": { windowId: number; groupTag: string; closeTabs?: boolean };
+  "ui.tab.ref": { windowId: number; tabId: string };
+  "ui.tabs.saved": { windowId: number };
+  "ui.tabs.restore": { windowId: number; saved: Record<string, unknown> };
   "ui.group.focus": { windowId: number; groupId: string; keyboard?: boolean };
   "ui.group.resize": { windowId: number; groupIds: string[]; sizes: number[]; done: boolean };
   "ui.group.equalize": { windowId: number };
   "ui.pane.navigate": { windowId: number; viewId: string; step: -1 | 1 };
   "ui.pane.history.get": { windowId: number; viewId: string };
+  "ui.layout.get": { windowId: number };
+  "ui.layout.set": { windowId: number; bar: "sidebar" | "bottomBar"; order?: string[]; hidden?: string[]; scope?: "app" | "workspace" | "followApp" };
+  "ui.quickActions.list": { windowId: number };
+  "ui.pin.add": { windowId: number; bar: "sidebar" | "bottomBar"; target: string };
+  "ui.pin.remove": { windowId: number; bar: "sidebar" | "bottomBar"; target: string };
   "ui.pane.focus": { windowId: number; viewId: string };
   "ui.selection.set": { windowId: number; viewId: string; ids: string[] };
   "ui.reveal": { windowId: number; viewId: string; anchor: UiRevealAnchor };
@@ -166,6 +179,15 @@ const bool: Schema = { enum: [true, false] };
 const any: Schema = {};
 const kind = object({ name: text, extensions: array(id) }, ["extensions"]);
 const view = object({ viewId: id, kind: text, title: text, workspaceId: nullableId, item: object({ kind: id, id }) }, ["viewId", "kind", "title", "workspaceId"]);
+/** S12: one bar's layout as ui.layout.get reads it. */
+const barName = literal("sidebar", "bottomBar");
+const barEntry: Schema = { type: "string", pattern: "^(pin:)?[A-Za-z0-9.\\-_:/]+$", maxLength: 140 };
+const barLayout = object({
+  order: array(barEntry), hidden: array(barEntry), pins: array(barEntry),
+  entries: array(object({ id: barEntry, title: text, kind: literal("entry", "pin"), hidden: bool, available: bool })),
+});
+const layoutState = object({ workspaceId: nullableId, own: bool, sidebar: barLayout, bottomBar: barLayout });
+const pinTarget: Schema = { type: "string", pattern: "^([a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+/[a-z0-9-]{1,32}|command:[A-Za-z0-9.\\-_:/]{1,96})$" };
 /** One place in a pane's history (ui.pane.history.get). */
 const historyPlace = object({ title: { type: "string" }, kind: { type: "string" } }, ["title", "kind"]);
 /** A menu-bar entry (ui.menubar.get); a nested menu's entries (`submenu`) have the same shape. */
@@ -173,7 +195,15 @@ const menubarNode = object({
   label: { type: "string" }, id: { type: "string" }, command: { type: "string" }, role: { type: "string" }, accelerator: { type: "string" },
   enabled: bool, checked: bool, submenu: { type: "array", items: { type: "object" } },
 }, ["label", "enabled"]);
-const windowState = object({ windowId, workspaceId: id, focused: { enum: [true, false] }, groups: array(object({ groupId: id, tabIds: array(id), activeTabId: nullableId, size: { type: "number" } }, ["groupId", "tabIds", "activeTabId"])), tabs: array(object({ tabId: id, groupId: id, title: text, pinned: { enum: [true, false] }, views: array(view) }, ["tabId", "groupId", "title", "views"])), activeGroupId: id, activeTabId: nullableId, activeViewId: nullableId }, ["windowId", "workspaceId", "focused", "groups", "tabs", "activeTabId", "activeViewId"]);
+/** S7: a tab group's colour (each a `--kx-tab-group-<colour>` token). */
+const tagColor = literal("grey", "blue", "teal", "green", "yellow", "orange", "red", "pink", "purple");
+const tagName: Schema = { type: "string", maxLength: 80 };
+const tagGroup = object({ id, name: text, color: tagColor, collapsed: bool }, ["id", "name", "color"]);
+const windowState = object({ windowId, workspaceId: id, focused: { enum: [true, false] }, groups: array(object({ groupId: id, tabIds: array(id), activeTabId: nullableId, size: { type: "number" } }, ["groupId", "tabIds", "activeTabId"])), tabs: array(object({ tabId: id, groupId: id, title: text, pinned: { enum: [true, false] }, groupTag: id, views: array(view) }, ["tabId", "groupId", "title", "views"])), tagGroups: array(tagGroup), activeGroupId: id, activeTabId: nullableId, activeViewId: nullableId }, ["windowId", "workspaceId", "focused", "groups", "tabs", "activeTabId", "activeViewId"]);
+/** F9: a view's reopen recipe (shared/tab-ref.ts `TabRef`); main checks it with `isTabRef`. */
+const tabRef: Schema = { type: "object", properties: { type: literal("home", "content", "pdf", "office", "web", "web-pdf", "view") }, required: ["type"] };
+/** A window's tabs as it saves them (main/window-state.ts `SavedTabs`); main reads it with `readSavedTabs`. */
+const savedTabs: Schema = { type: "object", properties: { groups: array({ type: "object" }), active: { type: "integer", minimum: 0, maximum: 64 }, tagGroups: array(tagGroup) }, required: ["groups", "active"] };
 const tabOpened: Schema = { ...windowState, properties: { ...windowState.properties, opened: object({ tabId: id, viewId: id }) } };
 export const rendererUiContextSchema = object({
   focus: object({ viewId: nullableId, role: { anyOf: [text, { type: "null" }] }, label: { anyOf: [text, { type: "null" }] } }),
@@ -206,7 +236,18 @@ const specs: { [K in UiActionName]: { title: string; description: string; params
   "ui.group.focus": { title: "Focus an editor group", description: "Focuses an explicitly named group through the existing shell layout. keyboard true also transfers native content focus; false or omitted retains the mouse path.", params: object({ windowId, groupId: id, keyboard: { enum: [true, false] } }, ["windowId", "groupId"]), result: windowState, target: "main" },
   "ui.group.resize": { title: "Resize editor groups", description: "Sets shares for the complete, ordered groupIds of the named window. Stale order is refused. Existing normalization retains nonpositive shares; done false places views without final persistence, done true also publishes and saves tabs.", params: object({ windowId, groupIds: { ...ids, maxItems: 6 }, sizes: { type: "array", items: { type: "number" }, maxItems: 6 }, done: { enum: [true, false] } }), result: windowState, target: "main" },
   "ui.group.equalize": { title: "Equalize editor groups", description: "Gives every group of the named window an equal share through the existing shell layout and persistence path.", params: object({ windowId }), result: windowState, target: "main" },
+  "ui.tab.group": { title: "Group tabs", description: "S7: puts tabs of the named window in a tab group, a named, coloured set in the strip. With groupTag, into that group; with groupTag null, out of their group; without it, into a new group (name and color optional: the first unused colour). Pinned tabs stay out of tab groups. A group's tabs sit together in their editor group.", params: object({ windowId, tabIds: { ...ids, maxItems: 200 }, groupTag: nullableId, name: tagName, color: tagColor }, ["windowId", "tabIds"]), result: { ...windowState, properties: { ...windowState.properties, groupTag: nullableId } }, target: "main" },
+  "ui.tabGroup.update": { title: "Change a tab group", description: "S7: renames, recolours, folds (collapsed: only its name shows, and the active tab) or unfolds a tab group of the named window.", params: object({ windowId, groupTag: id, name: tagName, color: tagColor, collapsed: bool }, ["windowId", "groupTag"]), result: windowState, target: "main" },
+  "ui.tabGroup.remove": { title: "Ungroup or close a tab group", description: "S7: the tab group goes. Its tabs stay out of any group, or with closeTabs they close through their save and unsaved-change checks (stopping at the first the person keeps).", params: object({ windowId, groupTag: id, closeTabs: bool }, ["windowId", "groupTag"]), result: windowState, target: "main" },
+  "ui.tab.ref": { title: "Read a tab's recipe", description: "S7: the named tab's reopen recipe (TabRef: enough to open its view again, never its live content or drafts) and title, for bookmarks. Null when the tab cannot be reopened (Home).", params: object({ windowId, tabId: id }), result: object({ ref: { anyOf: [tabRef, { type: "null" }] }, title: text }, ["ref", "title"]), target: "main" },
+  "ui.tabs.saved": { title: "Read a window's tabs", description: "S7: the named window's tabs as it saves them (editor groups of TabRefs, pins, tab groups), for tab sets.", params: object({ windowId }), result: object({ saved: savedTabs }), target: "main" },
+  "ui.tabs.restore": { title: "Open a set of tabs", description: "S7: opens saved tabs (a tab set) in the named window after its own, skipping what can no longer be opened; tab groups come back under new ids.", params: object({ windowId, saved: savedTabs }), result: windowState, target: "main" },
   "ui.pane.history.get": { title: "Read pane history", description: "What Back and Forward would show in the named pane, nearest first: each place's title and kind (a library section, note, record, source, PDF, document, web page or plugin view). A browser tab lists its own pages first. Hidden panes may be read.", params: object({ windowId, viewId: id }), result: object({ back: array(historyPlace), forward: array(historyPlace) }, ["back", "forward"]), target: "main" },
+  "ui.layout.get": { title: "Read the bars' layout", description: "What the named window's sidebar and bottom bar show, in order: each section or item (`<pluginId>/<id>`) and each pin (`pin:<target>`), with its title, whether it is hidden, and whether it is available now (a plugin turned off keeps its place). `own` says whether the window's workspace has its own layout rather than the one for all workspaces.", params: object({ windowId }), result: layoutState, target: "renderer" },
+  "ui.layout.set": { title: "Arrange a bar", description: "Sets the order and hidden entries of the sidebar or the bottom bar, as Customise Sidebar… and Customise Bottom Bar… do. scope app (the default while the workspace has no layout of its own) changes it for all workspaces; workspace gives the window's workspace its own; followApp drops the workspace's own so it follows all workspaces again. Entries left out of order keep their places after the listed ones.", params: object({ windowId, bar: barName, order: { ...array(barEntry), maxItems: 128 }, hidden: { ...array(barEntry), maxItems: 128 }, scope: literal("app", "workspace", "followApp") }, ["windowId", "bar"]), result: layoutState, target: "renderer" },
+  "ui.quickActions.list": { title: "List what can be pinned", description: "Every quick action a running plugin offers (target `<pluginId>/<id>`) and every command in the palette (target `command:<id>`), with its title and icon: what ui.pin.add pins to the sidebar or the bottom bar.", params: object({ windowId }), result: object({ actions: array(object({ target: pinTarget, title: text, icon: text, command: text, plugin: nullableId, kind: literal("quickAction", "command") })) }), target: "renderer" },
+  "ui.pin.add": { title: "Pin to a bar", description: "Pins a quick action or a palette command (a target from ui.quickActions.list) to the end of the sidebar or the bottom bar, where the window's workspace keeps its layout. A pin runs through the command registry, so the command's conditions and its plugin's permissions apply. At most 32 pins per bar.", params: object({ windowId, bar: barName, target: pinTarget }), result: layoutState, target: "renderer" },
+  "ui.pin.remove": { title: "Unpin from a bar", description: "Removes a pin from the sidebar or the bottom bar, with its place and hidden mark.", params: object({ windowId, bar: barName, target: pinTarget }), result: layoutState, target: "renderer" },
   "ui.pane.navigate": { title: "Navigate pane history", description: "Steps back (-1) or forward (1) in a named visible pane. Retains the shell's dirty/no-entry guards and native web history. An entry already open elsewhere is focused there, as in the existing Back/Forward controls. Web navigation is requested, not awaited.", params: object({ windowId, viewId: id, step: { type: "integer", enum: [-1, 1] } }), result: windowState, target: "main" },
   "ui.pane.focus": { title: "Focus a pane", description: "Activates and focuses the named tab view or docked panel within the named window.", params: object({ windowId, viewId: id }), result: windowState, target: "main" },
   "ui.selection.set": { title: "Select rows", description: "Replaces the named view's row selection with explicit ids (empty clears it). Unloaded/filtered ids and hidden views are refused. Initially supported by library source lists; ui.context reports each mounted adapter.", params: object({ windowId, viewId: id, ids: inputIds }), result: object({ kind: id, ids }), target: "renderer" },
@@ -317,7 +358,7 @@ function check(schema: Schema, value: unknown, path: string): void {
   }
 }
 /** Actions that only read. */
-const READS = new Set(["ui.context", "ui.menubar.get", "ui.pane.history.get", "ui.share.info", "ui.clipboard.readFiles", "ui.window.fullScreen"]);
+const READS = new Set(["ui.context", "ui.menubar.get", "ui.pane.history.get", "ui.layout.get", "ui.quickActions.list", "ui.tab.ref", "ui.tabs.saved", "ui.share.info", "ui.clipboard.readFiles", "ui.window.fullScreen"]);
 export function uiActionSpecs(): ActionSpec[] {
   return Object.entries(specs).map(([name, spec]) => structuredClone({ ...spec, params: spec.params as Record<string, unknown>, result: spec.result as Record<string, unknown>, name, kinds: [], contexts: ["workspace"], mutates: !READS.has(name) }));
 }

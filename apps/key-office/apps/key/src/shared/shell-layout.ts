@@ -4,6 +4,8 @@
 // reaches the kernel, and derives what both main and the renderer need to agree on: the order
 // of the window's columns and the content's chrome in pixels.
 
+import { checkBarChoice, type BarChoice, type WorkspaceBars } from "./bars";
+
 export type SidebarPlace = "left" | "right" | "hidden";
 export type TabsPlace = "top" | "side";
 export type ActivityPlace = "left" | "right" | "off";
@@ -73,6 +75,10 @@ export interface ActiveLayout {
   overrides: LayoutPatch;
   layout: ShellLayout;
   activity: ActivityChoice;
+  /** S12: the bars, app-wide and per workspace (shared/bars.ts). */
+  sidebar?: BarChoice;
+  bottomBar?: BarChoice;
+  workspaces?: Record<string, WorkspaceBars>;
   problem?: string | null;
 }
 
@@ -80,7 +86,11 @@ export interface ActiveLayout {
 export interface LayoutPresetEntry { id: string; name: string; description: string; plugin?: string; layout: ShellLayout }
 
 /** The layout part of `themes.choose`. */
-export interface LayoutChoice { preset?: string | null; set?: LayoutPatch; reset?: boolean; activity?: ActivityChoice }
+export interface LayoutChoice {
+  preset?: string | null; set?: LayoutPatch; reset?: boolean; activity?: ActivityChoice;
+  /** S12: the bars; with `workspace`, that workspace's own. `forgetWorkspace` drops them. */
+  sidebar?: BarChoice; bottomBar?: BarChoice; workspace?: string; forgetWorkspace?: boolean;
+}
 
 export const KEY_LAYOUT: ActiveLayout = { preset: "classic", name: "Classic", automatic: true, modified: false, overrides: {}, layout: CLASSIC_LAYOUT, activity: {} };
 
@@ -105,7 +115,7 @@ export function checkLayoutChoice(input: unknown): LayoutChoice {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw Error("Choose a layout, options or the activity bar");
   const value = input as Record<string, unknown>;
   const out: LayoutChoice = {};
-  for (const key of Object.keys(value)) if (!["preset", "set", "reset", "activity"].includes(key)) throw Error(`${key} is not part of a layout choice`);
+  for (const key of Object.keys(value)) if (!["preset", "set", "reset", "activity", "sidebar", "bottomBar", "workspace", "forgetWorkspace"].includes(key)) throw Error(`${key} is not part of a layout choice`);
   if ("preset" in value) {
     if (value.preset !== null && (typeof value.preset !== "string" || !PRESET_ID.test(value.preset))) throw Error("Not a layout id");
     out.preset = value.preset as string | null;
@@ -124,6 +134,17 @@ export function checkLayoutChoice(input: unknown): LayoutChoice {
       return v as string[];
     };
     out.activity = { ...(a.order !== undefined ? { order: list(a.order) } : {}), ...(a.hidden !== undefined ? { hidden: list(a.hidden) } : {}) };
+  }
+  if ("sidebar" in value) out.sidebar = checkBarChoice(value.sidebar);
+  if ("bottomBar" in value) out.bottomBar = checkBarChoice(value.bottomBar);
+  if ("workspace" in value) {
+    if (typeof value.workspace !== "string" || !value.workspace || value.workspace.length > 128) throw Error("Name the workspace whose bars these are");
+    out.workspace = value.workspace;
+  }
+  if ("forgetWorkspace" in value) {
+    if (typeof value.forgetWorkspace !== "boolean") throw Error("forgetWorkspace is true or false");
+    if (value.forgetWorkspace && !out.workspace) throw Error("forgetWorkspace names a workspace");
+    out.forgetWorkspace = value.forgetWorkspace;
   }
   return out;
 }

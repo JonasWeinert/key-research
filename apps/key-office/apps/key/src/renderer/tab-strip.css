@@ -245,3 +245,140 @@ html[data-full-screen] .key-shell .kx-tabs[data-first] .kx-tabs-inset {
     transition: none;
   }
 }
+
+/* S7: tab groups. A chip in the group's colour before its tabs; its tabs carry the colour as an
+   underline. A folded group shows its chip and the tab in front. */
+.kx-tag-chip {
+  --kx-tag: var(--kx-tab-group-grey);
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  max-width: 160px;
+  height: 22px;
+  margin: 0 2px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--kx-radius-sm);
+  background: var(--kx-tag);
+  color: var(--kx-tab-group-ink);
+  font: inherit;
+  font-size: var(--kx-font-size-small);
+  font-weight: 600;
+  cursor: default;
+  -webkit-app-region: no-drag;
+}
+.kx-tag-chip[data-unnamed] {
+  padding: 0 6px;
+}
+.key-shell .kx-tag-chip:focus-visible {
+  outline: 2px solid var(--kx-accent);
+  outline-offset: 1px;
+}
+.kx-tag-chip-dot {
+  display: none;
+}
+.kx-tag-chip[data-unnamed] .kx-tag-chip-dot {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--kx-tab-group-ink);
+}
+.kx-tag-chip-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.kx-tag-chip-count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+.kx-tag-chip input.kx-tag-chip-name {
+  width: 120px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+.kx-tag-chip input.kx-tag-chip-name::placeholder {
+  color: inherit;
+  opacity: 0.7;
+}
+.kx-tag-chip-vertical {
+  max-width: none;
+  margin: 4px 8px 2px;
+  align-self: flex-start;
+}
+.kx-vtabs[data-narrow] .kx-tag-chip-name {
+  display: none;
+}
+.kx-vtabs[data-narrow] .kx-tag-chip-dot {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--kx-tab-group-ink);
+}
+.kx-tab[data-tag-color]::after,
+.kx-vtab[data-tag-color]::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 1px;
+  height: 2px;
+  border-radius: var(--kx-radius-hair);
+  background: var(--kx-tag);
+  pointer-events: none;
+}
+.kx-vtab[data-tag-color]::after {
+  left: 0;
+  right: auto;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  height: auto;
+}
+.kx-tab[hidden],
+.kx-vtab[hidden] {
+  display: none;
+}
+.kx-tag-chip[data-color="grey"],
+:is(.kx-tab, .kx-vtab)[data-tag-color="grey"] {
+  --kx-tag: var(--kx-tab-group-grey);
+}
+.kx-tag-chip[data-color="blue"],
+:is(.kx-tab, .kx-vtab)[data-tag-color="blue"] {
+  --kx-tag: var(--kx-tab-group-blue);
+}
+.kx-tag-chip[data-color="teal"],
+:is(.kx-tab, .kx-vtab)[data-tag-color="teal"] {
+  --kx-tag: var(--kx-tab-group-teal);
+}
+.kx-tag-chip[data-color="green"],
+:is(.kx-tab, .kx-vtab)[data-tag-color="green"] {
+  --kx-tag: var(--kx-tab-group-green);
+}
+.kx-tag-chip[data-color="yellow"],
+:is(.kx-tab, .kx-vtab)[data-tag-color="yellow"] {
+  --kx-tag: var(--kx-tab-group-yellow);
+}
+.kx-tag-chip[data-color="orange"],
+:is(.kx-tab, .kx-vtab)[data-tag-color="orange"] {
+  --kx-tag: var(--kx-tab-group-orange);
+}
+.kx-tag-chip[data-color="red"],
+:is(.kx-tab, .kx-vtab)[data-tag-color="red"] {
+  --kx-tag: var(--kx-tab-group-red);
+}
+.kx-tag-chip[data-color="pink"],
+:is(.kx-tab, .kx-vtab)[data-tag-color="pink"] {
+  --kx-tag: var(--kx-tab-group-pink);
+}
+.kx-tag-chip[data-color="purple"],
+:is(.kx-tab, .kx-vtab)[data-tag-color="purple"] {
+  --kx-tag: var(--kx-tab-group-purple);
+}

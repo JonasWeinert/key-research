@@ -13,7 +13,14 @@ export interface UiViewAdapter {
 const unavailable = (action: string, message: string): never => { throw new ActionRunError({ action, code: "target_unavailable", message }); };
 export class RendererActions {
   private views = new Map<string, UiViewAdapter>();
+  /** Actions the window's shell answers itself (S12's bars), by name. */
+  private handlers = new Map<string, (params: Record<string, unknown>) => unknown>();
   constructor(private readonly document: Document) {}
+  /** Answers `action` with `handler` (the params already checked); returns what takes it away. */
+  handle(action: UiActionName, handler: (params: Record<string, unknown>) => unknown): () => void {
+    this.handlers.set(action, handler);
+    return () => { if (this.handlers.get(action) === handler) this.handlers.delete(action); };
+  }
   register(viewId: string, adapter: UiViewAdapter): () => void {
     if (!viewId || !adapter.workspaceId) throw Error("Name a view and its workspace");
     if (this.views.has(viewId)) throw Error(`UI action adapter already registered: ${viewId}`);
@@ -31,6 +38,8 @@ export class RendererActions {
   async run(action: string, params: Record<string, unknown>): Promise<unknown> {
     const p = validateUiAction(action as UiActionName, params);
     if (action === "ui.context") return this.context();
+    const handler = this.handlers.get(action);
+    if (handler) return handler(p as Record<string, unknown>);
     if (action !== "ui.selection.set" && action !== "ui.reveal") throw new ActionRunError({ action, code: "unknown_action", message: "This action does not run in a renderer" });
     const viewId = (p as UiActionParams["ui.selection.set"]).viewId;
     const adapter = this.views.get(viewId);
