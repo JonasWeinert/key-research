@@ -339,6 +339,15 @@
         "keywords": "notes note markdown write cite link mention page blocks",
         "order": 10
       }
+    ],
+    "menus": [
+      {
+        "menu": "menubar/file",
+        "action": "new-note",
+        "title": "New Note",
+        "group": "new",
+        "order": 1
+      }
     ]
   },
   "scheduling": {

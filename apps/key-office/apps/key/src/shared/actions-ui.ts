@@ -35,6 +35,7 @@ export type UiRevealAnchor =
   | { kind: "heading"; anchor: string };
 export interface UiActionParams {
   "ui.context": { windowId?: number };
+  "ui.menubar.get": Record<string, never>;
   "ui.tab.open": { windowId: number; workspaceId?: string; target: UiTabTarget; groupId?: string; placement?: UiPlacement };
   "ui.tab.activate": { windowId: number; tabId: string };
   "ui.tab.close": { windowId: number; tabId: string };
@@ -162,6 +163,11 @@ const bool: Schema = { enum: [true, false] };
 const any: Schema = {};
 const kind = object({ name: text, extensions: array(id) }, ["extensions"]);
 const view = object({ viewId: id, kind: text, title: text, workspaceId: nullableId, item: object({ kind: id, id }) }, ["viewId", "kind", "title", "workspaceId"]);
+/** A menu-bar entry (ui.menubar.get); a nested menu's entries (`submenu`) have the same shape. */
+const menubarNode = object({
+  label: { type: "string" }, id: { type: "string" }, command: { type: "string" }, role: { type: "string" }, accelerator: { type: "string" },
+  enabled: bool, checked: bool, submenu: { type: "array", items: { type: "object" } },
+}, ["label", "enabled"]);
 const windowState = object({ windowId, workspaceId: id, focused: { enum: [true, false] }, groups: array(object({ groupId: id, tabIds: array(id), activeTabId: nullableId, size: { type: "number" } }, ["groupId", "tabIds", "activeTabId"])), tabs: array(object({ tabId: id, groupId: id, title: text, pinned: { enum: [true, false] }, views: array(view) }, ["tabId", "groupId", "title", "views"])), activeGroupId: id, activeTabId: nullableId, activeViewId: nullableId }, ["windowId", "workspaceId", "focused", "groups", "tabs", "activeTabId", "activeViewId"]);
 const tabOpened: Schema = { ...windowState, properties: { ...windowState.properties, opened: object({ tabId: id, viewId: id }) } };
 export const rendererUiContextSchema = object({
@@ -170,6 +176,7 @@ export const rendererUiContextSchema = object({
 });
 const specs: { [K in UiActionName]: { title: string; description: string; params: Schema; result: Schema; target: "main" | "renderer" } } = {
   "ui.context": { title: "Inspect UI context", description: "Lists all live workspace windows, groups, tabs and panes. With windowId, also reads that shell's real DOM focus and registered view selections. Omitting windowId never infers the focused window.", params: object({ windowId }, []), result: object({ windows: array(windowState), renderer: rendererUiContextSchema }, ["windows"]), target: "main" },
+  "ui.menubar.get": { title: "Read the menu bar", description: "The app's menu bar as it is now (for the focused window and the tab in front): each menu's entries in order with their labels, command ids, shortcuts and enabled and checked states, and nested menus. Plugins' menus (Library, Source, Annotate, Cite, Tools) are present while their plugin is on and has entries; Insert, Format and Table follow the editor in front.", params: object({}), result: object({ menus: array(menubarNode) }, ["menus"]), target: "main" },
   "ui.tab.open": { title: "Open a tab", description: "Opens a target in the named window, as the shell's own links do: library sections, a note (at a passage), canvas, record (by id or as a row, at a passage), file, terminal, web page, source page (read: its PDF reader with the page as its panel), entity or review. Content already open is focused where it is; otherwise it opens as a tab in groupId, in the focused group, or beside (split) or in place of (here) placement.fromViewId. groupId and placement exclude each other; a target in a named group cannot read. workspaceId may be omitted only for sources, meaning the window's own workspace. Returns the window, and with groupId the opened tab and view.", params: object({ windowId, workspaceId: id, target: { oneOf: [
     object({ section: literal("sources", "records", "highlights", "search", "inbox", "databases"), projectId: nullableId }, ["section"]),
     object({ section: literal("note"), noteId: id, title: text, reveal: text }, ["section", "noteId"]),
@@ -303,7 +310,7 @@ function check(schema: Schema, value: unknown, path: string): void {
   }
 }
 /** Actions that only read. */
-const READS = new Set(["ui.context", "ui.share.info", "ui.clipboard.readFiles", "ui.window.fullScreen"]);
+const READS = new Set(["ui.context", "ui.menubar.get", "ui.share.info", "ui.clipboard.readFiles", "ui.window.fullScreen"]);
 export function uiActionSpecs(): ActionSpec[] {
   return Object.entries(specs).map(([name, spec]) => structuredClone({ ...spec, params: spec.params as Record<string, unknown>, result: spec.result as Record<string, unknown>, name, kinds: [], contexts: ["workspace"], mutates: !READS.has(name) }));
 }

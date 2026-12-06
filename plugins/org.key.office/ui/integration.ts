@@ -289,7 +289,24 @@ export function hostIntegration(context: IntegrationContext): HostIntegration {
   return {
     citations,
     // R21: comments are the notes' comment editor (plain text in the file, see office-kit panes/threads.tsx).
-    comments: commentFieldFor(workspaceId, invoke),
+    comments: {
+      ...commentFieldFor(workspaceId, invoke),
+      // A deck's rich comments, kept by the office plugin on the deck's file (main/comment-records.ts).
+      ...(context.format === "pptx" && context.path
+        ? {
+            records: {
+              list: async () => {
+                const path = context.path?.();
+                return path ? ((await bridge().officeCommentRecords?.("list", workspaceId, path)) as Record<string, { markdown: string; text: string }> | undefined) ?? {} : {};
+              },
+              put: async (record) => {
+                const path = context.path?.();
+                if (path) await bridge().officeCommentRecords?.("put", workspaceId, path, record);
+              },
+            },
+          }
+        : {}),
+    },
     ...(context.statusBar ? { statusBar: context.statusBar } : {}),
     // The Citations pane is the readers' reference list and sidebar (references.tsx).
     ...(context.cards ? { panes: { [CITATIONS_PANE]: citationsPaneFor(invoke, workspaceId, context.cards) } } : {}),

@@ -1,3 +1,4 @@
+import { installMenubarSync } from "./contributions/menubar";
 import { shellUi } from "./actions-shell";
 import { libraryAction } from "./actions-library";
 import { registerRemoteCommands } from "./commands/remote-commands";
@@ -9,7 +10,7 @@ import ShortcutHints from "./commands/ShortcutHints";
 // Answers the Go menu's commands for the window: Open Quickly, Commands, Copy Link,
 // Copy Citation, Send to… and the shortcut list. Commands act on what is selected
 // (library rows, canvas cards) or else on the focused pane's item.
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { activeEditorKind, commandRegistry } from "./commands/registry";
 import { commandSpec, paletteCommands } from "./commands/catalog";
 import { setEffectiveKeymap } from "./contributions/shortcuts";
@@ -19,7 +20,7 @@ import type { KeyboardSettings } from "../shared/keyboard-settings";
 import { openKeySettings } from "./settings-catalog";
 import { copyCitation, copyInTextCitation, copyItemLink, describeCount, openItemAt, sendToNote, toast, type InsertMode } from "./item-actions";
 import { seam } from "./contributions/seams";
-import { isPluginEnabled } from "./contributions/lifecycle";
+import { isPluginEnabled, subscribePlugins } from "./contributions/lifecycle";
 import type { CanvasItems } from "../../../../../../plugins/org.key.canvas/ui/api";
 import { onSendTo, quickLook, quickLookCurrent, quickLookTarget, selectedItems, showInInspector } from "./item-ui";
 import { bridge, type Invoke, type Note } from "./library-api";
@@ -75,6 +76,10 @@ export default function CommandCenter({
     send(); const off = commandRegistry.subscribe(send);
     return () => { live = false; off(); };
   }, []);
+  // S9: the menu bar's plugin and editor menus, for what has the focus now.
+  const contextRef = useRef(context);
+  contextRef.current = context;
+  useEffect(() => installMenubarSync(commandRegistry, () => contextRef.current(), (entries) => bridge().syncMenubar?.(entries), [subscribePlugins]), []);
   const [remoteCommands, setRemoteCommands] = useState<CommandMetadata[]>([]);
   useEffect(() => {
     let live = true;

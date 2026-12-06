@@ -582,6 +582,76 @@
         "title": "Export PDF with Annotations",
         "group": "share",
         "when": "item.kind == 'source' && item.hasFile"
+      },
+      {
+        "menu": "menubar/source",
+        "action": "pdf.find",
+        "title": "Find in PDF",
+        "group": "find",
+        "order": 1
+      },
+      {
+        "menu": "menubar/source",
+        "action": "pdf.next-match",
+        "title": "Next Match",
+        "group": "find",
+        "order": 2
+      },
+      {
+        "menu": "menubar/source",
+        "action": "pdf.previous-match",
+        "title": "Previous Match",
+        "group": "find",
+        "order": 3
+      },
+      {
+        "menu": "menubar/source",
+        "action": "pdf.reading",
+        "title": "Reading Mode",
+        "group": "panels",
+        "order": 1
+      },
+      {
+        "menu": "menubar/source",
+        "action": "pdf.details",
+        "title": "Details and Notes",
+        "group": "panels",
+        "order": 2
+      },
+      {
+        "menu": "menubar/source",
+        "action": "pdf.references",
+        "title": "References",
+        "group": "panels",
+        "order": 3
+      },
+      {
+        "menu": "menubar/source",
+        "action": "pdf.bookmarks",
+        "title": "Bookmarks",
+        "group": "panels",
+        "order": 4
+      },
+      {
+        "menu": "menubar/annotate",
+        "action": "pdf.bookmark",
+        "title": "Bookmark Page",
+        "group": "mark",
+        "order": 1
+      },
+      {
+        "menu": "menubar/annotate",
+        "action": "pdf.draw",
+        "title": "Draw on the Page",
+        "group": "draw",
+        "order": 1
+      },
+      {
+        "menu": "menubar/annotate",
+        "action": "pdf.markArea",
+        "title": "Mark an Area",
+        "group": "draw",
+        "order": 2
       }
     ]
   }

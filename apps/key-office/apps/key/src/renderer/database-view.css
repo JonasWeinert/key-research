@@ -497,14 +497,14 @@
 }
 .kx-db-expansion-inner {
   position: relative;
-  padding: 14px 16px;
+  padding: 12px 16px;
   border: 0.5px solid var(--kx-line);
   border-radius: var(--kx-radius-md);
   background: var(--kx-bg-raised);
   animation: kx-db-expand 160ms var(--kx-ease);
 }
 .kx-db-expansion.is-band {
-  padding: 2px 20px 18px;
+  padding: 2px 20px 16px;
 }
 /* The band's notch points at the open card. */
 .kx-db-expansion.is-band .kx-db-expansion-inner::before {

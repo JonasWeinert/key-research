@@ -2586,5 +2586,5 @@ button.kx-chip-add {
 /* L11: a search hit's details under it in a narrow library (the list's own are placed by the view). */
 .kx-db-expansion.kx-results-expansion {
   position: static;
-  padding: 2px 0 10px;
+  padding: 2px 0 8px;
 }

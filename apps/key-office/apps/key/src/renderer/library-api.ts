@@ -458,6 +458,7 @@ export interface Bridge extends Partial<RendererActionBridge> {
   runViewCommand?(viewId: string, id: string): Promise<unknown>;
   runShellCommand?(id: string): void;
   syncCommands?(metadata: unknown): void;
+  syncMenubar?(entries: unknown): void;
   appSettings(): Promise<{ settings: AppSettings; info: AppInfo }>;
   setAppSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
   workspaces(): Promise<WorkspaceSummary[]>;
@@ -473,6 +474,7 @@ export interface Bridge extends Partial<RendererActionBridge> {
   officeActions(kind?: string): Promise<{ name: string; title: string; description: string; kinds: string[]; mutates: boolean; params: unknown; result: unknown }[]>;
   /** Runs an office action by name (`document.info`, `citations.cite`…). */
   officeAction<T = unknown>(name: string, params?: Record<string, unknown>): Promise<T>;
+  officeCommentRecords?(op: "list" | "put", workspaceId: string, path: string, record?: unknown): Promise<unknown>;
   /** Versioned catalogue and explicit-parameter action calls (B1). */
   actions(workspaceId: string): Promise<ActionCatalogue>;
   action<T = unknown>(name: string, params: Record<string, unknown>, options?: import("../shared/actions").ActionTransportOptions): Promise<T>;

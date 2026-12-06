@@ -221,7 +221,7 @@
   -webkit-line-clamp: 2;
 }
 .kx-detail[data-size="inline"] .kx-detail-actions {
-  padding-bottom: 10px;
+  padding-bottom: 8px;
 }
 .kx-detail[data-size="inline"][data-media] .kx-detail-body {
   display: grid;
@@ -241,5 +241,5 @@
 .kx-inline-action {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }

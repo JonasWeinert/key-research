@@ -197,10 +197,19 @@ export interface CommentFieldProps {
   className?: string;
 }
 
+/** A PowerPoint comment's rich form, kept outside the file (key-office pptx/src/comments.rs). */
+export interface RichCommentRecord { collection: string; id: string; data: { markdown: string; text: string } }
+
 export interface HostComments {
   Field: ComponentType<CommentFieldProps>;
   /** The comment as plain text, for files whose comments are plain (citations keep their formatted text). */
   text(markdown: string): string;
+  /** Where a deck's rich comments are kept (Key: the office plugin's records on the deck's file).
+   *  Without it, or for a deck Key keeps nothing for, comments read from the file. */
+  records?: {
+    list(): Promise<Record<string, { markdown: string; text: string }>>;
+    put(record: RichCommentRecord): Promise<void>;
+  };
 }
 
 export interface HostIntegration {

@@ -250,6 +250,37 @@ pub enum MenuId {
     AppTools,
     #[serde(rename = "palette")]
     Palette,
+    // S9: the menu bar. File, Edit, View, Go, Window and Help are the shell's (a plugin adds
+    // entries to them); Library, Source, Annotate, Cite and Tools are plugins' menus, shown while
+    // one has entries; Insert, Format and Table also take the editor in front's commands.
+    #[serde(rename = "menubar/file")]
+    MenubarFile,
+    #[serde(rename = "menubar/edit")]
+    MenubarEdit,
+    #[serde(rename = "menubar/view")]
+    MenubarView,
+    #[serde(rename = "menubar/go")]
+    MenubarGo,
+    #[serde(rename = "menubar/library")]
+    MenubarLibrary,
+    #[serde(rename = "menubar/source")]
+    MenubarSource,
+    #[serde(rename = "menubar/annotate")]
+    MenubarAnnotate,
+    #[serde(rename = "menubar/cite")]
+    MenubarCite,
+    #[serde(rename = "menubar/insert")]
+    MenubarInsert,
+    #[serde(rename = "menubar/format")]
+    MenubarFormat,
+    #[serde(rename = "menubar/table")]
+    MenubarTable,
+    #[serde(rename = "menubar/tools")]
+    MenubarTools,
+    #[serde(rename = "menubar/window")]
+    MenubarWindow,
+    #[serde(rename = "menubar/help")]
+    MenubarHelp,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

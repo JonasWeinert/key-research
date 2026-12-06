@@ -254,7 +254,21 @@ export type MenuId =
   | "app/edit"
   | "app/view"
   | "app/tools"
-  | "palette";
+  | "palette"
+  | "menubar/file"
+  | "menubar/edit"
+  | "menubar/view"
+  | "menubar/go"
+  | "menubar/library"
+  | "menubar/source"
+  | "menubar/annotate"
+  | "menubar/cite"
+  | "menubar/insert"
+  | "menubar/format"
+  | "menubar/table"
+  | "menubar/tools"
+  | "menubar/window"
+  | "menubar/help";
 
 export interface MenuItem {
   menu: MenuId;

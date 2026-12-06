@@ -963,6 +963,22 @@
           "type": "object"
         }
       }
+    ],
+    "menus": [
+      {
+        "menu": "menubar/tools",
+        "action": "agent.panel.toggle",
+        "title": "Show Agent",
+        "group": "agent",
+        "order": 1
+      },
+      {
+        "menu": "menubar/tools",
+        "action": "agent.thread.newTab",
+        "title": "New Agent Thread",
+        "group": "agent",
+        "order": 2
+      }
     ]
   },
   "owns": {

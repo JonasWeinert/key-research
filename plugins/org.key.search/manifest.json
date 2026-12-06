@@ -579,7 +579,8 @@
       "key-embed"
     ],
     "commands": [
-      "search"
+      "search",
+      "look-up"
     ]
   }
 }

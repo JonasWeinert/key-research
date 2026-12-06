@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { EditorController } from "../state/editor";
 import { useEditorState } from "../state/editor";
 import { engine, errorText } from "../dialogs/b/kit";
-import { CommentMessage, ReplyBox as KitReplyBox, type Drafts } from "@key/office-kit/panes/threads";
+import { CommentMessage, ReplyBox as KitReplyBox, draftBody, type Drafts } from "@key/office-kit/panes/threads";
 import { Glyph, Notice, PaneButton, Placeholder, pane, read, useLive } from "./kit";
 
 interface Comment {
@@ -14,6 +14,8 @@ interface Comment {
   resolved: boolean;
   parent?: number | null;
   text: string;
+  /** The comment's note Markdown (review.comments). */
+  markdown?: string | null;
   anchor?: unknown;
 }
 
@@ -24,8 +26,8 @@ const drafts: Drafts = new Map();
 export async function flushCommentDrafts(editor: EditorController): Promise<void> {
   for (const [key, d] of [...drafts]) {
     try {
-      if (d.kind === "edit") await engine(editor, "review.editComment", { id: d.id, text: d.text });
-      else if (d.text.trim()) await engine(editor, "review.reply", { id: d.id, text: d.text.trimEnd() });
+      if (d.kind === "edit") await engine(editor, "review.editComment", { id: d.id, ...draftBody(d) });
+      else if (d.text.trim()) await engine(editor, "review.reply", { id: d.id, ...draftBody({ ...d, text: d.text.trimEnd() }) });
       drafts.delete(key);
     } catch {
       /* the draft stays */
@@ -125,11 +127,11 @@ function CommentsPane({ editor }: { editor: EditorController }) {
 // The comment and Reply blocks are the kit's (`@key/office-kit/panes/threads`), shared with
 // PowerPoint's Comments pane.
 function Message({ editor, c, editable, onDone, onError, focus, onFocused }: { editor: EditorController; c: Comment; editable: boolean; onDone: () => void; onError: (e: string | null) => void; focus?: boolean; onFocused?: () => void }) {
-  return <CommentMessage c={c} editable={editable} drafts={drafts} commit={(id, text) => engine(editor, "review.editComment", { id, text })} onDone={onDone} onError={onError} focus={focus} onFocused={onFocused} comments={editor.host.comments} />;
+  return <CommentMessage c={c} editable={editable} drafts={drafts} commit={(id, body) => engine(editor, "review.editComment", { id, ...body })} onDone={onDone} onError={onError} focus={focus} onFocused={onFocused} comments={editor.host.comments} />;
 }
 
 function ReplyBox({ editor, root, autoFocus, onDone, onError }: { editor: EditorController; root: number; autoFocus: boolean; onDone: () => void; onError: (e: string | null) => void }) {
-  return <KitReplyBox root={root} drafts={drafts} post={(text) => engine(editor, "review.reply", { id: root, text })} autoFocus={autoFocus} onDone={onDone} onError={onError} comments={editor.host.comments} />;
+  return <KitReplyBox root={root} drafts={drafts} post={(body) => engine(editor, "review.reply", { id: root, ...body })} autoFocus={autoFocus} onDone={onDone} onError={onError} comments={editor.host.comments} />;
 }
 
 pane({ id: "comments", title: "Comments", side: "right", width: 290, toggle: "view.commentsPane", component: CommentsPane });

@@ -21,7 +21,8 @@ export const COMMAND_DEFAULTS: Record<string, Partial<CommandSpec>> = {
   // the editors Enter, ⌃⌘C and double-click edit, ⌘-click opens).
   "citation.edit": { category: "Cite", allowInInput: true },
   "citation.open-cited": { category: "Cite", allowInInput: true },
-  "send-to": { category: "Selection", keys: platformKeys("Mod+Shift+s") },
+  // S9: ⌥⌘S (⇧⌘S is Save As).
+  "send-to": { category: "Selection", keys: platformKeys("Mod+Alt+s") },
   "selection.inspect": { category: "Selection" },
   "selection.open-beside": { category: "Selection", keys: platformKeys("Alt+Enter") },
   "selection.quick-look": { category: "Selection", keys: platformKeys("Space", "Mod+y") },
