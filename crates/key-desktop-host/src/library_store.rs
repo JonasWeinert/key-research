@@ -649,7 +649,19 @@ impl Library {
     pub fn source_info(&self, hash: &str) -> Option<Result<Output, String>> {
         let (source, path) = self.reader_source(hash)?;
         let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
-        Some(json_output(json!({"hash": hash, "size": size, "title": source.title()})))
+        // Where a reader last left it, so it opens there again (also after a restart).
+        let view_state = self.store.view_state(&source.id).ok().flatten();
+        Some(json_output(json!({"hash": hash, "size": size, "title": source.title(), "viewState": view_state})))
+    }
+
+    /// Keeps a reader's place in the source (`state` is the reader's view state).
+    pub fn save_view_state(&self, hash: &str, state: Option<&Json>) -> Option<Result<Output, String>> {
+        let source = self.store.source_by_hash(hash).ok()??;
+        Some((|| {
+            let view: key_store::reading::ViewState = serde_json::from_value(state.cloned().unwrap_or(Json::Null)).map_err(|e| format!("Invalid view state: {e}"))?;
+            self.store.set_view_state(&source.id, &view)?;
+            json_output(json!({"ok": true}))
+        })())
     }
 
     pub fn source_range(&self, hash: &str, offset: u64, length: usize) -> Option<Result<Vec<u8>, String>> {

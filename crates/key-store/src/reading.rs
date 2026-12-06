@@ -28,8 +28,39 @@ CREATE TABLE IF NOT EXISTS source_reading (
 CREATE INDEX IF NOT EXISTS source_reading_read ON source_reading(read_at);
 ";
 
+/// Where a reader last left the document (its view, not the reading history): added to
+/// `source_reading` after it first shipped, so older libraries gain the columns here.
+const VIEW_COLUMNS: &str = "
+ALTER TABLE source_reading ADD COLUMN view_page INTEGER;
+ALTER TABLE source_reading ADD COLUMN view_fraction REAL;
+ALTER TABLE source_reading ADD COLUMN view_horizontal REAL;
+ALTER TABLE source_reading ADD COLUMN view_zoom REAL;
+ALTER TABLE source_reading ADD COLUMN view_spread TEXT;
+";
+
 pub(crate) fn ensure_schema(db: &Connection) -> Result<()> {
-    db.execute_batch(SCHEMA).map_err(e)
+    db.execute_batch(SCHEMA).map_err(e)?;
+    let has_view: i64 = db
+        .query_row("SELECT count(*) FROM pragma_table_info('source_reading') WHERE name = 'view_zoom'", [], |r| r.get(0))
+        .map_err(e)?;
+    if has_view == 0 {
+        db.execute_batch(VIEW_COLUMNS).map_err(e)?;
+    }
+    Ok(())
+}
+
+/// A reader's place in a document: page (0-based), how far down it and across the view,
+/// zoom, and the page layout ("single" or "two"), so it opens there again after a restart.
+#[derive(Clone, Debug, Default, Serialize, serde::Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ViewState {
+    pub page_index: i64,
+    pub page_offset_fraction: f64,
+    #[serde(default)]
+    pub horizontal_fraction: f64,
+    pub zoom: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spread: Option<String>,
 }
 
 pub const STATUSES: &[&str] = &["unread", "reading", "read"];
@@ -99,6 +130,43 @@ impl Store {
             }
             None => Reading { status, page_count, ..Default::default() },
         })
+    }
+
+    /// Where a reader last left this source, if it was ever opened.
+    pub fn view_state(&self, id: &str) -> Result<Option<ViewState>> {
+        let db = self.reading_db()?;
+        let id = crate::journal::resolve_source(&db, id)?;
+        let row = db
+            .query_row(
+                "SELECT view_page, view_fraction, view_horizontal, view_zoom, view_spread FROM source_reading WHERE source_id = ?1 AND view_page IS NOT NULL",
+                [&id],
+                |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<f64>>(1)?, r.get::<_, Option<f64>>(2)?, r.get::<_, Option<f64>>(3)?, r.get::<_, Option<String>>(4)?)),
+            )
+            .optional()
+            .map_err(e)?;
+        Ok(row.map(|(page, fraction, horizontal, zoom, spread)| ViewState {
+            page_index: page,
+            page_offset_fraction: fraction.unwrap_or(0.0),
+            horizontal_fraction: horizontal.unwrap_or(0.0),
+            zoom: zoom.unwrap_or(1.0),
+            spread,
+        }))
+    }
+
+    /// Keeps where a reader is in this source. Not journaled: it is the view, not the library.
+    pub fn set_view_state(&self, id: &str, view: &ViewState) -> Result<()> {
+        let fraction = |v: f64| if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 };
+        let zoom = if view.zoom.is_finite() { view.zoom.clamp(0.05, 10.0) } else { 1.0 };
+        let spread = view.spread.as_deref().filter(|s| matches!(*s, "single" | "two"));
+        let db = self.reading_db()?;
+        let id = crate::journal::resolve_source(&db, id)?;
+        db.execute("INSERT OR IGNORE INTO source_reading(source_id) VALUES (?1)", [&id]).map_err(e)?;
+        db.execute(
+            "UPDATE source_reading SET view_page = ?2, view_fraction = ?3, view_horizontal = ?4, view_zoom = ?5, view_spread = ?6 WHERE source_id = ?1",
+            params![id, view.page_index.max(0), fraction(view.page_offset_fraction), fraction(view.horizontal_fraction), zoom, spread],
+        )
+        .map_err(e)?;
+        Ok(())
     }
 
     /// The user's choice of status for these sources, journaled; automatic changes never
@@ -274,6 +342,20 @@ mod tests {
         store.redo().unwrap();
         assert_eq!(store.related_sources(&a).unwrap().manual.len(), 1);
         assert!(store.link_related(&a, &a, true).is_err());
+    }
+
+    #[test]
+    fn a_reader_view_is_kept_per_source_and_cleaned() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let id = source(&store, 12);
+        assert_eq!(store.view_state(&id).unwrap(), None);
+        let view = ViewState { page_index: 7, page_offset_fraction: 0.4, horizontal_fraction: 0.0, zoom: 1.5, spread: Some("two".into()) };
+        store.set_view_state(&id, &view).unwrap();
+        assert_eq!(store.view_state(&id).unwrap(), Some(view));
+        store.set_view_state(&id, &ViewState { page_index: -3, page_offset_fraction: 4.0, horizontal_fraction: f64::NAN, zoom: 99.0, spread: Some("bad".into()) }).unwrap();
+        assert_eq!(store.view_state(&id).unwrap(), Some(ViewState { page_index: 0, page_offset_fraction: 1.0, horizontal_fraction: 0.0, zoom: 10.0, spread: None }));
+        assert_eq!(store.reading(&id).unwrap().status, "unread", "keeping the view does not count as reading");
     }
 
     #[test]

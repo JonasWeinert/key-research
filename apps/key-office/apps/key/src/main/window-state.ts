@@ -18,7 +18,8 @@ export type SavedView =
       recordId?: string;
       title: string;
     }
-  | { type: "pdf"; workspaceId: string; hash: string; title: string }
+  /** `viewState`: where the reader was (page, zoom, layout), so the tab reopens there. */
+  | { type: "pdf"; workspaceId: string; hash: string; title: string; viewState?: unknown }
   | { type: "office"; kind: string; path: string; workspaceId?: string }
   /** A browser tab, and a PDF opened from the browser (kept for a while, not in a library). */
   | { type: "web"; url: string; title: string; link?: { workspaceId: string; recordId: string } }
