@@ -13,6 +13,7 @@ vi.mock("@key-reader/pdfjs/PdfJsBenchmarkApp", () => ({ default: ({ onChromeStat
   return <div data-pdf-engine="jsdom-boundary" />;
 } }));
 import { ActionSpecimen, actionSpecimenBuilders, installActionSpecimenHost, type ActionSpecimenSurface } from "./action-specimen-builders";
+import { unnamedControls } from "./a11y/names";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 // Plugin packages' .tsx sit outside this package and are compiled with the classic JSX runtime under vitest.
@@ -88,6 +89,8 @@ describe("main-view specimen fixtures", () => {
       expect(view!.textContent!.replace(/\s+/g, " ")).toContain(fixture.text);
       expect(host.unexpected).toEqual([]);
       expect(Object.keys(actionSpecimenBuilders)).toEqual(Object.keys(cases));
+      // F10: every control the surface draws has a name a screen reader can say.
+      if (theme === "light") expect(unnamedControls(container), surface).toEqual([]);
       if (surface === "source-inspector") {
         expect(document.querySelector<HTMLTextAreaElement>('[aria-label="Title"]')?.value).toBe(specimenSources[0].title);
         expect(document.querySelector(".kx-inspector-facts")?.textContent).toContain("Journal of Learning");

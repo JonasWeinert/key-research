@@ -5,6 +5,7 @@ import { menubarEntries, menubarTemplate, menubarTree, TITLED, type MenubarEntry
 import { testMode, testWindowOptions } from "./test-mode";
 import { routeDatabaseHistory } from "./database-edit-menu";
 import { startupMark } from "./startup-marks";
+import { KeyTray, trayBitmap } from "./tray";
 import {
   app,
   BrowserWindow,
@@ -17,6 +18,7 @@ import {
   shell as systemShell,
   clipboard,
   nativeImage,
+  Tray,
   globalShortcut,
   nativeTheme,
   type MenuItemConstructorOptions,
@@ -138,6 +140,7 @@ import {
   type WorkspaceTab,
   type WorkspaceTabsState,
 } from "../shared/tab-model";
+import { SAVED_HISTORY, tabHistory, tabRefKey, type TabHistoryEntry, type TabRef } from "../shared/tab-ref";
 import { couldNot } from "../shared/plain-error";
 import { userBusyBroadcaster } from "./user-busy";
 
@@ -239,7 +242,9 @@ type OwnedView = {
   /** The window whose content view currently holds this view's native WebContentsView. */
   host?: ShellWindow;
 };
-type PaneEntry = Pick<OwnedView, "title" | "contentKey" | "content">;
+/** One place in a tab's history: a DOM pane's content (followed in place), or, for any kind of
+ *  view the tab showed before (S2), its reopen recipe (F9). */
+type PaneEntry = Pick<OwnedView, "title" | "contentKey" | "content"> & { ref?: TabRef };
 /** One window: one workspace, its own tabs, sidebar width and modal overlay. Every window
  * talks to the same registry, Rust hosts and view records, so a document is never open twice. */
 type ShellWindow = {
@@ -630,8 +635,8 @@ function viewSummary(id: string) {
       proxy: proxyService?.barState(v.view?.webContents, v.web.url),
       signin: signInService?.barState(v.view?.webContents),
       loading: v.web.loading,
-      canGoBack: v.web.canGoBack,
-      canGoForward: v.web.canGoForward,
+      canGoBack: v.web.canGoBack || !!v.back?.length,
+      canGoForward: v.web.canGoForward || !!v.forward?.length,
       stalled: v.web.stalled || undefined,
       article: v.web.article && { title: v.web.article.title, doi: v.web.article.doi, inLibrary: !!v.articleState?.sourceId && !v.articleState.possible, possiblyInLibrary: !!v.articleState?.possible, busy: !!v.articleState?.busy },
       findPdf: v.findPdf && { ...v.findPdf, proxy: v.findPdf.stage === "landed" ? proxyService?.proxyNameFor(v.web.url) : undefined },
@@ -960,6 +965,7 @@ function uiHost(w: ShellWindow): UiWindowHost {
     groupResize: (sizes, done) => shellGroupLayout.resize(w, sizes, done),
     groupEqualize: () => shellGroupLayout.equalize(w),
     history: (viewId, step) => stepHistory(w, viewId, step),
+    paneHistory: (viewId) => paneHistory(viewId),
     focus: viewId => { focus(viewId); focusShown(w); },
     openContent: async (workspaceId, content, placement) => {
       await openContentVerb(w, { ...content, ...(workspaceId ? { workspaceId } : {}), ...(placement ? { placement: placement.mode, fromViewId: placement.fromViewId } : {}) });
@@ -2041,8 +2047,95 @@ function navigateInPlace(w: ShellWindow, pane: OwnedView, record: OwnedView) {
   focus(pane.id);
   tabsChanged(w);
 }
+/** S2: follows a link in place across kinds (a note's link to a PDF, a reader's to a web page):
+ *  `record` takes `target`'s place in its tab, which keeps `target`'s recipe in its history, and
+ *  `target` closes. False when `target` cannot give its place (unsaved, a plugin's tab that
+ *  closes itself, a reader with its panel open, nothing to reopen it from). */
+function swapInPlace(w: ShellWindow, target: OwnedView, record: OwnedView): boolean {
+  if (target.dirty || target.panel || target.temp || appPlugins.contentHandler(target.content?.section)) return false;
+  const ref = savedView(target.id);
+  if (!ref || !findViewTab(w.state, target.id) || findViewTab(w.state, record.id)) return false;
+  views.set(record.id, record);
+  record.back = [...carriedHistory(target.back, record.kind), { title: target.title, ref }].slice(-50);
+  record.forward = [];
+  w.state = replaceWorkspaceView(w.state, target.id, record.id);
+  void retireView(target);
+  layout(w);
+  tabsChanged(w);
+  return true;
+}
+/** Closes a view that gave its place in its tab (it has no unsaved changes, and its tab stays). */
+async function retireView(record: OwnedView) {
+  const kind = nativeKinds[record.kind];
+  if (kind) await kind.dispose(record);
+  views.delete(record.id);
+  documents.closed(record.id);
+  const session = searchPreviews.get(record.id);
+  if (session) {
+    session.dismissed = true;
+    ++session.sequence;
+    searchPreviews.delete(record.id);
+  }
+  syncDatabaseResidency();
+}
+/** Back (-1) or forward (1) to an entry kept as a recipe: what it names opens in the tab's place
+ *  (or, open elsewhere, is focused there), and the view it replaces is kept as a recipe too. */
+async function stepToRecipe(w: ShellWindow, view: OwnedView, step: number): Promise<void> {
+  const list = step < 0 ? view.back : view.forward;
+  const entry = list?.at(-1);
+  const ref = entry && entryRef(entry);
+  if (!entry || !ref || view.dirty || view.panel || appPlugins.contentHandler(view.content?.section)) return;
+  const here = savedView(view.id);
+  if (!here) return;
+  const key = tabRefKey(ref);
+  const elsewhere = [...views.values()].find((v) => v !== view && shellOfView(v.id) && savedView(v.id) && tabRefKey(savedView(v.id)!) === key);
+  if (elsewhere) return focus(elsewhere.id);
+  const next = await restoredView(ref);
+  if (views.get(view.id) !== view || !findViewTab(w.state, view.id)) {
+    if (next) void retireView(next);
+    return;
+  }
+  list!.pop();
+  if (!next) return tabsChanged(w);
+  const mine: PaneEntry = { title: view.title, ref: here };
+  const [back, forward] = step < 0 ? [view.back, [...(view.forward ?? []), mine]] : [[...(view.back ?? []), mine], view.forward];
+  next.back = carriedHistory(back, next.kind);
+  next.forward = carriedHistory(forward, next.kind);
+  w.state = replaceWorkspaceView(w.state, view.id, next.id);
+  void retireView(view);
+  layout(w);
+  tabsChanged(w);
+}
+/** S2: what Back and Forward would show in a view, nearest first (ui.pane.history.get). */
+function paneHistory(viewId: string) {
+  const v = views.get(viewId);
+  const place = (e: PaneEntry) => {
+    const ref = e.ref;
+    const kind = ref ? (ref.type === "content" ? ref.section : ref.type === "office" ? "document" : ref.type) : (e.content?.section ?? "home");
+    return { title: e.title || (ref && "title" in ref ? String(ref.title) : "") || "Untitled", kind };
+  };
+  const back = [...(v?.back ?? [])].reverse().map(place);
+  const forward = [...(v?.forward ?? [])].reverse().map(place);
+  // A browser tab's own pages come first.
+  const web = v?.kind === "web" ? v.view?.webContents.navigationHistory : undefined;
+  if (web) {
+    const pages = web.getAllEntries();
+    const at = web.getActiveIndex();
+    const page = (p: { title: string; url: string }) => ({ title: p.title || p.url, kind: "web" });
+    back.unshift(...pages.slice(0, Math.max(0, at)).reverse().map(page));
+    forward.unshift(...pages.slice(at + 1).map(page));
+  }
+  return { back, forward };
+}
 /** Back (-1) or forward (1) in a pane's history; an entry open elsewhere is focused there. */
 function stepHistory(w: ShellWindow, viewId: string, step: number) {
+  const view = views.get(viewId);
+  // A browser tab steps through its own pages first, then through the tab's history.
+  const web = view?.kind === "web" ? view.view?.webContents.navigationHistory : undefined;
+  const native = !!web && (step < 0 ? web.canGoBack() : web.canGoForward());
+  const entry = view && !native ? (step < 0 ? view.back : view.forward)?.at(-1) : undefined;
+  // A recipe, or a DOM pane's content stepped to from a native view.
+  if (view && entry && (entry.ref || view.kind !== "home")) return void stepToRecipe(w, view, step);
   stepPaneHistory<OwnedView["content"], OwnedView>(views.get(viewId), step, {
     views: () => views.values(), open: view => Boolean(shellOfView(view.id)), focus,
     webHistory: view => view.view?.webContents.navigationHistory,
@@ -2058,10 +2151,14 @@ function add(record: OwnedView, w: ShellWindow = focusedShell(), options: { grou
   if (!options.explicit) placement = undefined;
   // A docked panel keeps showing its source: links followed from it open as tabs.
   const docked = target && panelHost(target.id);
-  if (mode === "here" && !docked && target?.kind === "home" && target.content && !target.dirty && record.kind === "home" && shellOfView(target.id) === w) {
+  // A pinned tab stays what it is: what its links open goes in a new tab beside it.
+  const pinned = target && findViewTab(w.state, target.id)?.tab.pinned;
+  if (mode === "here" && !docked && !pinned && target?.kind === "home" && target.content && !target.dirty && record.kind === "home" && shellOfView(target.id) === w) {
     navigateInPlace(w, target, record);
     return undefined;
   }
+  // S2: in place across kinds, with the tab's history.
+  if (mode === "here" && !docked && !pinned && target && shellOfView(target.id) === w && swapInPlace(w, target, record)) return record.view;
   views.set(record.id, record);
   const tab = singleWorkspaceTab(record.id);
   // Beside: in the group right of the one showing `target`, or a new group there.
@@ -2609,6 +2706,10 @@ function createShell(
     focusOrder.unshift(w.id);
     refreshMenu();
   });
+  // S6: with Key in the notification area, a minimised window waits there (Windows, Linux).
+  window.on("minimize", () => {
+    if (keyTray?.shown && process.platform !== "darwin") window.hide();
+  });
   window.on("close", (event) => {
     if (w.closed) return;
     event.preventDefault();
@@ -2616,7 +2717,7 @@ function createShell(
     // closing one of several keeps its arrangement for the next visit to its workspace.
     const ending = quitRequested || liveShells().length === 1;
     // The workspaces window keeps the app open: the workspace's arrangement waits for its next visit.
-    const staying = launcherMode && !quitRequested;
+    const staying = (launcherMode || !!keyTray?.shown) && !quitRequested;
     void launcher?.cacheSummary(w.workspaceId);
     if (ending && staying) windowState.layouts[w.workspaceId] = savedTabs(w);
     if (ending) freezeWindows();
@@ -2840,14 +2941,17 @@ function savedView(id: string): SavedView | undefined {
   if (v.kind === "web") return v.web ? { type: "web", url: v.web.url, title: v.title, ...(v.link ? { link: v.link } : {}) } : undefined;
   if (v.kind === "pdf")
     return v.workspaceId ? { type: "pdf", workspaceId: v.workspaceId, hash: v.source?.hash ?? v.id.split(":").at(-1)!, title: v.title, ...(v.viewState ? { viewState: v.viewState } : {}) } : undefined;
-  const c = v.content;
+  return contentRef(v.content, v.title);
+}
+/** A DOM pane's content as its reopen recipe; none for what cannot be reopened. */
+function contentRef(c: OwnedView["content"], title: string): SavedView | undefined {
   if (!c || c.section === "home") return { type: "home" };
   // A document reopens from its file (an untitled one has none).
   if (c.section === "document") return c.path ? { type: "office", kind: "document", path: c.path, workspaceId: c.workspaceId } : undefined;
   // A record that was never saved has nothing to reopen.
   if (c.section === "record" && !c.record?.id) return undefined;
   // A plugin's view in a tab reopens on what it showed (its key: an agent thread's id).
-  if (c.section === "view") return c.view ? { type: "view", view: c.view, ...(c.key ? { key: c.key } : {}), title: v.title, ...(c.workspaceId ? { workspaceId: c.workspaceId } : {}) } : undefined;
+  if (c.section === "view") return c.view ? { type: "view", view: c.view, ...(c.key ? { key: c.key } : {}), title, ...(c.workspaceId ? { workspaceId: c.workspaceId } : {}) } : undefined;
   if (!["sources", "records", "record", "note", "source", "webpage", "canvas", "search", "inbox", "databases", "file", ...ENTITY_SECTIONS].includes(c.section)) return undefined;
   return {
     type: "content",
@@ -2860,8 +2964,24 @@ function savedView(id: string): SavedView | undefined {
     fileId: c.fileId,
     entityId: c.entityId,
     recordId: c.record?.id,
-    title: v.title,
+    title,
   };
+}
+/** A history entry's recipe, whichever form it was kept in. */
+const entryRef = (e: PaneEntry): SavedView | undefined => e.ref ?? (e.content ? contentRef(e.content, e.title) : undefined);
+/** A tab's history as a view of `kind` keeps it: a native view only steps through recipes. */
+const carriedHistory = (entries: PaneEntry[] | undefined, kind: OwnedView["kind"]): PaneEntry[] =>
+  (entries ?? []).flatMap((e) => {
+    if (kind === "home" || e.ref) return [e];
+    const ref = entryRef(e);
+    return ref ? [{ title: e.title, ref }] : [];
+  });
+/** A tab's back or forward list as recipes, the nearest kept. */
+function savedHistory(entries: PaneEntry[] | undefined): TabHistoryEntry[] {
+  return (entries ?? []).slice(-SAVED_HISTORY).flatMap((e) => {
+    const ref = entryRef(e);
+    return ref ? [{ title: e.title, ref }] : [];
+  });
 }
 function savedTabs(w: ShellWindow): SavedTabs {
   const groups: SavedGroup[] = [];
@@ -2875,7 +2995,9 @@ function savedTabs(w: ShellWindow): SavedTabs {
       if (tab.id === group.activeTabId) shown = tabs.length;
       const panel = views.get(tab.viewId)?.panel;
       const panelView = panel && savedView(panel.viewId);
-      tabs.push({ view, ...(tab.pinned ? { pinned: true } : {}), ...(panel && panelView ? { panel: { view: panelView, ratio: panel.ratio } } : {}) });
+      const record = views.get(tab.viewId);
+      const back = savedHistory(record?.back), forward = savedHistory(record?.forward);
+      tabs.push({ view, ...(tab.pinned ? { pinned: true } : {}), ...(panel && panelView ? { panel: { view: panelView, ratio: panel.ratio } } : {}), ...(back.length ? { back } : {}), ...(forward.length ? { forward } : {}) });
     }
     if (!tabs.length) continue;
     if (group.id === w.state.activeGroupId) active = groups.length;
@@ -2910,7 +3032,6 @@ function freezeWindows() {
 
 /** People, journals and topics open as pages of their own; the host command that reads each. */
 const ENTITY_SECTIONS = ["person", "venue", "topic", "tag", "review"];
-const ENTITY_COMMAND: Record<string, string> = { person: "store_person", venue: "store_venue", topic: "store_topic", tag: "store_tag", review: "review_get" };
 const contentKey = (section: string, workspaceId?: string, projectId?: string, id?: string | null) =>
   section === "record" && id
     ? JSON.stringify(["record", workspaceId, id])
@@ -3151,11 +3272,11 @@ async function restoredView(saved: SavedView): Promise<OwnedView | undefined> {
       record = await registry.invoke("workspace_record", { id: saved.recordId }, workspaceId);
       if (!record) return undefined;
     }
-    // Whether the item is still there, through its typed read. A tab of a plugin that is turned
-    // off (its read is refused with plugin_disabled) comes back as it was saved; the window draws
-    // it as "turned off" with a way to turn the plugin on, and its content returns with it.
+    // Whether the item is still there, through its typed read (its TabRef kind's, F9: people,
+    // venues, topics, tags and reviews too). A tab of a plugin that is turned off (its read is
+    // refused with plugin_disabled) comes back as it was saved; the window draws it as "turned
+    // off" with a way to turn the plugin on, and its content returns with it.
     if ((await savedTabItem((name, params) => actionCatalogue.run(name, params), saved)) === "gone") return undefined;
-    if (ENTITY_SECTIONS.includes(section) && !(await registry.invoke(ENTITY_COMMAND[section], { id: saved.entityId }, workspaceId))) return undefined;
     const key =
       section === "source"
         ? JSON.stringify(["source", workspaceId, null, saved.sourceId])
@@ -3180,6 +3301,10 @@ async function restoredView(saved: SavedView): Promise<OwnedView | undefined> {
 async function restoredTab(saved: SavedTab): Promise<WorkspaceTab | undefined> {
   const view = await restoredView(saved.view);
   if (!view) return undefined;
+  // S2: Back and Forward pick up where they were (as recipes: each opens again when stepped to).
+  const back = tabHistory(saved.back), forward = tabHistory(saved.forward);
+  if (back.length) view.back = back;
+  if (forward.length) view.forward = forward;
   if (saved.panel && (view.kind === "pdf" || view.content?.section === "webpage")) {
     const panel = await restoredView(saved.panel.view);
     if (panel) view.panel = { viewId: panel.id, ratio: Math.min(0.8, Math.max(0.2, saved.panel.ratio)) };
@@ -3335,6 +3460,45 @@ const rendererMenubar = new Map<number, MenubarEntry[]>();
 let currentMenubar: MenuItemConstructorOptions[] = [];
 function refreshMenu() {
   baseMenu();
+  keyTray?.refresh();
+}
+/** S6: Key's icon in the menu bar or notification area (Settings › General), while it is on. */
+let keyTray: KeyTray | undefined;
+/** The icon: the logo's mark, a template image on a Mac (tinted by the system), the logo's teal elsewhere. */
+function trayIcon() {
+  const image = nativeImage.createEmpty();
+  const mac = process.platform === "darwin";
+  const size = 16;
+  const rgb = mac ? ([0, 0, 0] as const) : ([0x17, 0x78, 0x78] as const);
+  for (const scale of [1, 2]) image.addRepresentation({ scaleFactor: scale, width: size * scale, height: size * scale, buffer: trayBitmap(size * scale, rgb) });
+  if (mac) image.setTemplateImage(true);
+  return image;
+}
+function startTray() {
+  keyTray = new KeyTray(
+    {
+      platform: process.platform,
+      quickCapture: () => quickCapture(),
+      search: () => {
+        const front = liveShells().length ? focusedShell() : undefined;
+        if (!front) return void launcher?.show();
+        if (front.window.isMinimized() || !front.window.isVisible()) front.window.show();
+        front.window.focus();
+        emitTo(front, "command", "search");
+      },
+      recent: () => launcher?.recentItems(8) ?? [],
+      showWorkspaces: () => launcher?.show(),
+      show: () => {
+        const front = liveShells().length ? focusedShell() : undefined;
+        if (!front) return void launcher?.show();
+        front.window.show();
+        front.window.focus();
+      },
+      quit: () => app.quit(),
+    },
+    { createTray: (image) => new Tray(image as Electron.NativeImage), image: trayIcon, menu: (template) => Menu.buildFromTemplate(template) },
+  );
+  keyTray.sync(appSettings.get().menuBarExtra === true);
 }
 function baseMenu() {
   // The workspaces window, in front or alone, has a menu of its own: nothing here acts on a
@@ -3494,6 +3658,8 @@ function early(lent: KernelEarly): ShellHooks {
   });
   // On a Mac, Key stays open with the workspaces window closed too (the Dock icon brings it back).
   app.on("window-all-closed", () => {
+    // S6: with Key in the menu bar or notification area it keeps running there.
+    if (keyTray?.shown) return;
     if (!launcherMode || process.platform !== "darwin") app.quit();
   });
   app.on("activate", () => {
@@ -3765,6 +3931,7 @@ async function start(services: KernelServices): Promise<unknown> {
     menuChanged: () => refreshMenu(),
   });
   launcher.serve();
+  startTray();
   // The workspaces as listed. On a fresh profile (none registered yet) listing creates the
   // first one, which starts its host: the window and the shell's page come up meanwhile, and
   // the page's first asks (its tabs, the list) wait for it (`firstWorkspace`).
@@ -4150,6 +4317,8 @@ async function start(services: KernelServices): Promise<unknown> {
       for (const view of views.values()) if (view.kind !== "web") view.view?.webContents.send("keyboard-settings-changed", next.keyboard);
       refreshMenu();
     }
+    if (before.menuBarExtra !== next.menuBarExtra) keyTray?.sync(next.menuBarExtra === true);
+    if (JSON.stringify(before.linkPlacement) !== JSON.stringify(next.linkPlacement)) emit("link-placement-changed", next.linkPlacement);
     if (JSON.stringify(before.reader) !== JSON.stringify(next.reader))
       for (const view of views.values()) if (view.kind !== "web") view.view?.webContents.send("reader-settings-changed", next.reader);
     // Every view shows the same tips (explain.tsx keeps a copy).

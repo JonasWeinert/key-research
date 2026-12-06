@@ -238,6 +238,11 @@ export function createActionSpecimenHost(options: { sources?: Source[]; counts?:
       if (name === "ui.overlay.close" || name === "ui.pane.setTitle" || name === "ui.pane.state" || name === "ui.pane.saved") return null as T;
       // Key's item types, in Key's order (no workspace reordered them).
       if (name === "library.itemType.list") return structuredClone(itemTypeRegistry) as T;
+      // The reader: no recognised text (the fixture PDF has its own), no read-aloud voices, the
+      // workspace's default highlight colours (org.key.ocr, org.key.pdf, org.key.annotations).
+      if (name === "pdf.ocr.text") return { pages: [] } as T;
+      if (name === "pdf.readAloud.voices") return { voices: [] } as T;
+      if (name === "annotation.palette.list") return [] as T;
       // No passages wait for a source's note in the specimen.
       if (name === "ui.note.takeAppends") return { appends: [] } as T;
       // One plugin's queryable field (a hidden library column, a row in the inspector).

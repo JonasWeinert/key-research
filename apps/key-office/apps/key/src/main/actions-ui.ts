@@ -18,6 +18,8 @@ export interface UiWindowHost {
   groupResize(sizes: number[], done: boolean): void;
   groupEqualize(): void;
   history(viewId: string, step: -1 | 1): void;
+  /** S2: the places Back and Forward would show, nearest first. */
+  paneHistory?(viewId: string): { back: { title: string; kind: string }[]; forward: { title: string; kind: string }[] };
   focus(viewId: string): void;
   revealPdf(viewId: string, anchor: Extract<UiRevealAnchor, { kind: "pdf" }>): void;
   /** The shell's own content verbs, shared with its legacy tab actions. */
@@ -290,6 +292,7 @@ export class UiActions {
         if (!tab) return unavailable(name, "The specified view does not belong to this window");
         if (name === "ui.pane.focus") { window.focus(viewId); return window.snapshot(); }
         if (name === "ui.pane.show") { window.show(viewId); return window.snapshot(); }
+        if (name === "ui.pane.history.get") return window.paneHistory?.(viewId) ?? { back: [], forward: [] };
         // An action may not operate on a tab that is mounted but hidden. Activate explicitly.
         if (!state.groups.some(group => group.activeTabId === tab.tabId)) return unavailable(name, "The specified view is hidden; activate its tab first");
         if (name === "ui.pane.navigate") { window.history(viewId, (p as UiActionParams["ui.pane.navigate"]).step); return window.snapshot(); }

@@ -91,4 +91,13 @@ describe("pane history shell actions", () => {
     for (const params of [{ windowId: 1, step: -1 }, ...[0, -2, 2, "-1", NaN, null].map(step => ({ windowId: 1, viewId: "pane", step })), { windowId: 1, viewId: "pane", step: -1, count: 2 }]) await expect(actions.run("ui.pane.navigate", params)).rejects.toMatchObject({ failure: { code: "invalid_params" } });
     expect(pane).toEqual(before); expect(host.history).not.toHaveBeenCalled(); expect(calls).toEqual([]);
   });
+  it("reads a pane's history, a hidden one's too, nearest first (S2)", async () => {
+    const { host, actions } = fixture();
+    const read = { back: [{ title: "Paper", kind: "pdf" }, { title: "Notes", kind: "note" }], forward: [] };
+    host.paneHistory = vi.fn(() => read);
+    expect(await actions.run("ui.pane.history.get", { windowId: 1, viewId: "hidden-pane" })).toEqual(read);
+    expect(host.paneHistory).toHaveBeenCalledWith("hidden-pane");
+    expect(actions.list().find(s => s.name === "ui.pane.history.get")).toMatchObject({ target: "main", mutates: false });
+    await expect(actions.run("ui.pane.history.get", { windowId: 1, viewId: "foreign" })).rejects.toMatchObject({ failure: { code: "target_unavailable" } });
+  });
 });

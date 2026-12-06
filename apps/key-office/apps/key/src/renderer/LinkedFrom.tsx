@@ -10,6 +10,7 @@ import type { ItemLink, Link } from "../../../../../../plugins/org.key.library/u
 import { openItemAt } from "./item-actions";
 import { bridge as libraryBridge, type Invoke } from "./library-api";
 import "./linked-from.css";
+import { linkPlacement } from "./link-contexts";
 
 const KIND_ICON: Record<string, IconName> = { note: "note", canvas: "canvas", source: "doc", record: "doc", file: "file", person: "person", venue: "journal", topic: "topic" };
 
@@ -90,7 +91,7 @@ export default function LinkedFrom({ invoke, workspaceId, item }: { invoke: Invo
                 align="top"
                 leading={<Icon name={KIND_ICON[from.kind] ?? "doc"} size={13} />}
                 detail={detail || undefined}
-                onClick={() => openItemAt({ kind: from.kind, id: from.id, anchor: from.anchor }, "here", from.title, workspaceId, invoke)}
+                onClick={() => openItemAt({ kind: from.kind, id: from.id, anchor: from.anchor }, linkPlacement("backlinks"), from.title, workspaceId, invoke)}
               >
                 <span className="kx-linked-from-title">
                   {from.title}{from.anchorLabel && <span className="kx-linked-from-via"> · {from.anchorLabel}</span>}

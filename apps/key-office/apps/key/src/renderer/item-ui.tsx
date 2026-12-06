@@ -33,6 +33,7 @@ import type { MenuEntry } from "./contributions/menus";
 import { isEntityKind, itemMenuEntries } from "./item-menu";
 import { useThumbnail } from "./thumbnails";
 import { elementForKey, entryOf, itemElementOf, listOf, lookOpen, lookState, lookTarget, openLook, subscribeLook, toggleLook, type LookEntry, type LookRequest } from "./quick-look-model";
+import { linkPlacement } from "./link-contexts";
 export { closeLook as closeQuickLook, followLook as followQuickLook, lookOpen as quickLookOpen, registerLookActions, entryOf as lookEntry, type LookEntry, type LookAction } from "./quick-look-model";import "./item-ui.css";
 
 /** Marks an element as showing `item`: hover previews it, right-click offers its actions. */
@@ -283,7 +284,7 @@ function EmbedBody({ item, depth, label }: { item: ItemLink; depth: number; labe
           title="Open (⌥-click: beside)"
           aria-label="Open embedded item"
           onMouseDown={(e) => e.preventDefault()}
-          onClick={(e) => openItemAt(item, e.altKey ? "split" : "here", info?.title)}
+          onClick={(e) => openItemAt(item, e.altKey ? "split" : linkPlacement("embeds"), info?.title)}
         >
           <Icon name="external" size={13} />
         </button>

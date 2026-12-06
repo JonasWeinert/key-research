@@ -8,7 +8,9 @@ import KeyboardSettings from "./commands/KeyboardSettings";
 // what belongs to one workspace is in Workspace Settings (WorkspaceSettings.tsx), which uses
 // the same frame. Sections are listed in settings-catalog.ts. Styles in settings.css.
 import { FieldRow, SectionHeader } from "@key/design-system";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { LINK_PLACEMENTS, linkContextsPoint, rememberLinkPlacement } from "./link-contexts";
+import type { Placement } from "./item-actions";
 import { GlobalDrawer } from "./GlobalDrawer";
 import { Icon, type IconName } from "./icons";
 import { bridge, type AppInfo, type AppSettings, type Invoke, type Theme, type WorkspaceSummary } from "./library-api";
@@ -364,6 +366,9 @@ function General({
   onShowWelcome: () => void;
   onClose: () => void;
 }) {
+  const mac = typeof navigator === "undefined" || /Mac/.test(navigator.platform);
+  const trayPlace = mac ? "menu bar" : "notification area";
+  const linkContexts = useSyncExternalStore(linkContextsPoint.subscribe, linkContextsPoint.all);
   // Added by the workspace launcher; older builds' settings files do not have it.
   const openAtLaunch = (settings as AppSettings & { openAtLaunch?: OpenAtLaunch }).openAtLaunch ?? "workspaces";
   const reader = sanitizeReader(settings.reader);
@@ -379,6 +384,12 @@ function General({
             ))}
           </select>
         </Row>
+        <Row
+          label={`Show Key in the ${trayPlace}`}
+          detail={`Quick Capture, Search and your recent workspaces from the ${trayPlace}. Key keeps running there when you close its windows${mac ? "" : ", and minimised windows wait there"}.`}
+        >
+          <input type="checkbox" className="kx-switch" aria-label={`Show Key in the ${trayPlace}`} checked={settings.menuBarExtra === true} onChange={(e) => onSettings({ menuBarExtra: e.target.checked })} />
+        </Row>
       </Group>
       <Group title="Tabs">
         <Row label="New tabs open">
@@ -387,6 +398,26 @@ function General({
             <option value="end">At the end</option>
           </select>
         </Row>
+        {linkContexts.map(({ data: c }) => (
+          <Row key={c.id} label={c.label}>
+            <select
+              className="kx-settings-select"
+              aria-label={`${c.label} open`}
+              value={settings.linkPlacement?.[c.id] ?? c.default}
+              onChange={(e) => {
+                const linkPlacement = { ...(settings.linkPlacement ?? {}), [c.id]: e.target.value as Placement };
+                rememberLinkPlacement(linkPlacement);
+                onSettings({ linkPlacement });
+              }}
+            >
+              {LINK_PLACEMENTS.map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </Row>
+        ))}
       </Group>
       <Group title="Reading" footer="Key remembers the view you used last for each kind of source. Switch with ⇧⌘R while reading.">
         <Row label="Open PDFs in reading mode" help="settings.reading.mode" detail="The text, reflowed in your font and size. Highlights stay on the PDF.">

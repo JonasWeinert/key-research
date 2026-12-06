@@ -35,9 +35,9 @@ describe("savedTabItem", () => {
     expect(await savedTabItem(async () => null, { section: "file", workspaceId: "w1", fileId: "f1" })).toBe("gone");
   });
 
-  it("leaves sections without a read to their own checks (a review, a database search)", async () => {
+  it("leaves sections without an item to their own checks (a database search, the inbox)", async () => {
     const run = vi.fn();
-    expect(await savedTabItem(run, { section: "review", workspaceId: "w1" })).toBe("unchecked");
+    expect(await savedTabItem(run, { section: "inbox", workspaceId: "w1" })).toBe("unchecked");
     expect(await savedTabItem(run, { section: "databases", workspaceId: "w1" })).toBe("unchecked");
     expect(run).not.toHaveBeenCalled();
   });

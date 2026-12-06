@@ -1,36 +1,17 @@
 import { mkdir, open, readFile, rename } from "node:fs/promises";
 import { writeFileSync, renameSync } from "node:fs";
 import { dirname } from "node:path";
+import type { TabHistoryEntry, TabRef } from "../shared/tab-ref";
 
-/** Enough to open a view again: never its live content or drafts. */
-export type SavedView =
-  | { type: "home" }
-  | {
-      type: "content";
-      section: "sources" | "records" | "record" | "note" | "source" | "webpage" | "canvas" | "search" | "inbox" | "databases" | "file" | "person" | "venue" | "topic" | "tag" | "review";
-      workspaceId?: string;
-      projectId?: string;
-      noteId?: string;
-      canvasId?: string;
-      fileId?: string;
-      entityId?: string;
-      sourceId?: string;
-      recordId?: string;
-      title: string;
-    }
-  /** `viewState`: where the reader was (page, zoom, layout), so the tab reopens there. */
-  | { type: "pdf"; workspaceId: string; hash: string; title: string; viewState?: unknown }
-  | { type: "office"; kind: string; path: string; workspaceId?: string }
-  /** A browser tab, and a PDF opened from the browser (kept for a while, not in a library). */
-  | { type: "web"; url: string; title: string; link?: { workspaceId: string; recordId: string } }
-  | { type: "web-pdf"; url: string; hash: string; title: string }
-  /** A plugin's contributed view in a tab (section "view"), with what it showed (an agent thread). */
-  | { type: "view"; view: string; key?: string; title: string; workspaceId?: string };
+/** Enough to open a view again: never its live content or drafts (the view's TabRef, F9). */
+export type SavedView = TabRef;
 export interface SavedTab {
   view: SavedView;
   pinned?: boolean;
   /** A reader's docked details-and-notes panel, and its share of the tab. */
-  panel?: { view: SavedView; ratio: number };
+  panel?: { view: SavedView; ratio: number };  /** S2: where the tab was before (oldest first) and after, so Back and Forward work after a restart. */
+  back?: TabHistoryEntry[];
+  forward?: TabHistoryEntry[];
 }
 export interface SavedGroup {
   tabs: SavedTab[];
