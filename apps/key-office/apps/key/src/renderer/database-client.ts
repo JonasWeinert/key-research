@@ -13,7 +13,7 @@ export interface DatabaseFormulaCheck { ok: boolean; resultType?: "text" | "numb
 export type DatabaseLayout = "table" | "board" | "list" | "gallery" | "calendar" | "timeline";
 /** Column roles every database understands (F11): `done` is `doneColumn`. */
 export type DatabaseRole = "done" | "due" | "assignee" | "status";
-export interface DatabaseSchema { columns: DatabaseColumn[]; titleColumn: string; doneColumn?: string | null; roles?: Partial<Record<DatabaseRole, string>>; views: Record<string, unknown>[] }
+export interface DatabaseSchema { columns: DatabaseColumn[]; titleColumn: string; doneColumn?: string | null; roles?: Partial<Record<DatabaseRole, string>>; /** The container this table is in (B1). */ container?: string | null; views: Record<string, unknown>[] }
 export interface DatabaseRow { id: string; rank: string; subject: DatabaseRef | null; cells: Record<string, unknown>; revision: number; createdAt: number; updatedAt: number }
 export interface DatabaseWindowRow extends DatabaseRow { parentId: string | null; depth: number; childCount: number; childDone: number; context: boolean }
 export interface DatabasePageRow extends DatabaseRow { databaseId: string; body: string; parentId?: string | null }
@@ -97,6 +97,11 @@ export function databaseCommands(workspaceId: string, databaseAction: DatabaseAc
     autoAddRules: (databaseId: string) => databaseAction("database.autoAddRules", { workspaceId, databaseId }),
     removeAutoAdd: (databaseId: string, ruleId: string) => databaseAction("database.removeAutoAdd", { workspaceId, databaseId, ruleId }),
     itemView: (item: DatabaseRef) => databaseAction("library.item.view", { workspaceId, item: plainRef(item) }),
+    /** Containers (B1): table databases kept together, in order. */
+    container: (id: string) => databaseAction("database.container.get", { workspaceId, id }),
+    saveContainer: (title: string, databases: string[], id?: string, expectedRevision?: number) =>
+      databaseAction("database.container.save", { workspaceId, title, databases, ...(id ? { id } : {}), ...(expectedRevision !== undefined ? { expectedRevision } : {}) }),
+    addTable: (id: string, title: string) => databaseAction("database.container.addTable", { workspaceId, id, title }),
   };
 }
 async function rowViewer(workspaceId: string, databaseId: string): Promise<string | undefined> {

@@ -20,6 +20,10 @@ pub struct Schema {
     /// status. `done` is `doneColumn`, kept in step.
     #[serde(default, skip_serializing_if = "Roles::is_empty")]
     pub roles: Roles,
+    /// The container this table belongs to (a workspace record listing it, B1); the idle
+    /// sweep keeps both sides in step.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub container: Option<String>,
     #[serde(default)]
     pub views: Vec<Json>,
 }

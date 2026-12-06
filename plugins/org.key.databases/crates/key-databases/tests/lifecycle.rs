@@ -163,11 +163,52 @@ fn a_container_keeps_table_databases_in_order() {
     let id = saved["id"].as_str().unwrap().to_string();
     assert!(run("database.container.save", json!({"workspaceId": "w1", "title": "CRM", "databases": [people, people]})).is_err());
     assert!(run("database.container.save", json!({"workspaceId": "w1", "title": "CRM", "databases": [page.id]})).is_err());
+    let shown = |got: Value| got["databases"].as_array().unwrap().iter().map(|d| (d["id"].as_str().unwrap().to_string(), d["title"].as_str().unwrap().to_string())).collect::<Vec<_>>();
     let got = run("database.container.get", json!({"workspaceId": "w1", "id": id})).unwrap();
-    assert_eq!(got["databases"], json!([{"id": projects, "title": "Projects"}, {"id": people, "title": "People"}]));
+    assert_eq!(shown(got), vec![(projects.clone(), "Projects".to_string()), (people.clone(), "People".to_string())]);
     run("database.delete", json!({"workspaceId": "w1", "databaseId": projects})).unwrap();
     let got = run("database.container.get", json!({"workspaceId": "w1", "id": id})).unwrap();
-    assert_eq!(got["databases"], json!([{"id": people, "title": "People"}]));
+    assert_eq!(shown(got), vec![(people.clone(), "People".to_string())]);
     // Not among the workspace's records (the sidebar's list): its tables are.
     assert!(library.records(None, None, 100, 0).unwrap().iter().all(|r| r.kind != "container"));
+}
+
+/// B1: each table in a container points back at it (its schema's `container`); a table moved
+/// to another container leaves the first; "New table" adds one at the end; the idle sweep
+/// mends a pointer at a container that no longer lists the table and a container's gone member.
+#[test]
+fn tables_point_at_their_container_and_the_sweep_keeps_both_sides_in_step() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let library = key_library::Library::open(dir.path()).unwrap();
+    let plugins = Plugins::new(vec![key_databases::plugin()], Host::new(store.clone()).provide("library.records", records(library.clone())));
+    let run = |name: &str, params: Value| {
+        let call = plugins.prepare(name, params).unwrap().map_err(|e| format!("{e:?}"))?;
+        plugins.dispatch(call.command, &call.args).unwrap()
+    };
+    let table = |title: &str| run("database.create", json!({"workspaceId": "w1", "title": title})).unwrap()["id"].as_str().unwrap().to_string();
+    let container_of = |id: &str| store.database(id).unwrap().unwrap().schema.container;
+    let (a, b) = (table("A"), table("B"));
+    let first = run("database.container.save", json!({"workspaceId": "w1", "title": "One", "databases": [a, b]})).unwrap()["id"].as_str().unwrap().to_string();
+    assert_eq!((container_of(&a), container_of(&b)), (Some(first.clone()), Some(first.clone())));
+    let opened = run("database.open", json!({"workspaceId": "w1", "databaseId": a})).unwrap();
+    assert_eq!(opened["schema"]["container"], json!(first));
+    // B moves to a second container: the first no longer lists it.
+    let second = run("database.container.save", json!({"workspaceId": "w1", "title": "Two", "databases": [b]})).unwrap()["id"].as_str().unwrap().to_string();
+    assert_eq!(container_of(&b), Some(second.clone()));
+    let one = run("database.container.get", json!({"workspaceId": "w1", "id": first})).unwrap();
+    assert_eq!(one["databases"].as_array().unwrap().len(), 1);
+    // New table at the end.
+    let added = run("database.container.addTable", json!({"workspaceId": "w1", "id": first, "title": "C"})).unwrap();
+    let c = added["database"]["id"].as_str().unwrap().to_string();
+    assert_eq!(added["container"]["properties"]["databases"], json!([a, c]));
+    assert_eq!(container_of(&c), Some(first.clone()));
+    // Out of step (as after a crash or a sync): the sweep mends both sides.
+    store.set_database_container(&b, Some(&first)).unwrap();
+    let record = library.workspace_record(&first).unwrap().unwrap();
+    library.save_record(Some(&first), "container", "One", &json!({"databases": [a, c, "gone"]}), "", Some(record.revision)).unwrap();
+    store.set_database_container(&c, None).unwrap();
+    run("database.sweep", json!({"workspaceId": "w1"})).unwrap();
+    assert_eq!((container_of(&b), container_of(&c)), (None, Some(first.clone())));
+    assert_eq!(library.workspace_record(&first).unwrap().unwrap().properties["databases"], json!([a, c]));
 }

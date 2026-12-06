@@ -19,7 +19,7 @@ fn schema() -> Schema {
             Column { id: "r".into(), name: "Replication".into(), kind: "plugin".into(), config: config() },
         ],
         title_column: "t".into(),
-        done_column: None, roles: Default::default(),
+        done_column: None, roles: Default::default(), container: None,
         views: vec![],
     }
 }

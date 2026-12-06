@@ -1147,7 +1147,7 @@ mod tests {
             Column { id:"title".into(), name:"Title".into(), kind:"title".into(), config:serde_json::json!({}) },
             Column { id:"a".into(), name:"First".into(), kind:"relation".into(), config:serde_json::json!({}) },
             Column { id:"b".into(), name:"Second".into(), kind:"relation".into(), config:serde_json::json!({}) },
-        ], title_column:"title".into(), done_column: None, roles: Default::default(), views:vec![] };
+        ], title_column:"title".into(), done_column: None, roles: Default::default(), container: None, views:vec![] };
         store.create_database(&record.id, &schema).unwrap();
         let sources = (0..3000).map(|i| serde_json::from_value(serde_json::json!({"kind":"web", "title":format!("Source {i}"), "indexStatus":"done"})).unwrap()).collect();
         let ids = store.insert_sources(sources).unwrap();

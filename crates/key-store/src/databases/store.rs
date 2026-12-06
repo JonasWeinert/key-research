@@ -790,6 +790,24 @@ fn unlink_two_way(db: &rusqlite::Connection, database_id: &str, schema: &mut Sch
 
 impl Store {
     /// All schema identities, including those whose workspace record is missing.
+    /// Points a table at its container, or at none (B1). Not an undo step: the container
+    /// record is the change the person made; this keeps the table's side in step. Answers the
+    /// new revision, or `None` when nothing changed.
+    pub fn set_database_container(&self, id: &str, container: Option<&str>) -> Result<Option<i64>> {
+        let db = self.db()?;
+        let tx = db.unchecked_transaction().map_err(e)?;
+        let Some(text) = tx.query_row("SELECT schema FROM db_databases WHERE id=?", [id], |r| r.get::<_, String>(0)).optional().map_err(e)? else { return Ok(None) };
+        let mut schema: Schema = serde_json::from_str(&text).map_err(e)?;
+        if schema.container.as_deref() == container {
+            return Ok(None);
+        }
+        schema.container = container.map(str::to_string);
+        tx.execute("UPDATE db_databases SET schema=?2,revision=revision+1,updated_at=?3 WHERE id=?1", params![id, serde_json::to_string(&schema).map_err(e)?, now_ms()]).map_err(e)?;
+        let revision = tx.query_row("SELECT revision FROM db_databases WHERE id=?", [id], |r| r.get(0)).map_err(e)?;
+        tx.commit().map_err(e)?;
+        Ok(Some(revision))
+    }
+
     pub fn database_ids(&self) -> Result<Vec<String>> {
         let db = self.read()?;
         let mut stmt = db

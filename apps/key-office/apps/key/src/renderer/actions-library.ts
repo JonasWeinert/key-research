@@ -57,6 +57,9 @@ export type SourceAgentProvenance = { fields: Record<string, AgentMark>; tags: R
 
 /** A field the source page shows for an item type. */
 export type ItemTypeField = { key: string; label: string; kind?: string };
+/** A workspace record as the library answers it (a database, a container). */
+export interface LibraryRecord { id: string; kind: string; title: string; body: string; properties: Record<string, unknown>; revision: number; documentHash?: string | null }
+
 export interface LibraryActionContract {
   "fill.property.apply": [{ hash: string; name: string; value: string | number | boolean; expectedValue: unknown; provenance: unknown }, null];
   "fill.property.copyKnown": [{ hashes: string[]; name: string; input: string }, { filled: number; skipped: number; method: string }];
@@ -124,6 +127,10 @@ export interface LibraryActionContract {
   "database.addMatching": [DatabaseId & { kind: string; filters?: DB["DatabaseFilterToken"][] | null; keepAdding?: string | null }, DB["DatabaseAddResult"]];
   "database.autoAddRules": [DatabaseId, DB["DatabaseAutoAddRule"][]];
   "database.removeAutoAdd": [DatabaseId & { ruleId: string }, boolean];
+  // Containers (B1): table databases kept together; records as the library keeps them.
+  "database.container.get": [{ id: string }, { container: LibraryRecord; databases: LibraryRecord[] }];
+  "database.container.save": [{ id?: string; title: string; databases: string[]; expectedRevision?: number }, LibraryRecord];
+  "database.container.addTable": [{ id: string; title: string }, { container: LibraryRecord; database: LibraryRecord }];
   "library.item.view": [{ item: DB["DatabaseRef"] }, DB["ItemView"]];
   "link.highlightUses": [{ sourceId: string; highlightId: string }, LibraryHighlightUse[]];
   "fill.recipe.list": [Empty, Recipe[]];

@@ -18,7 +18,7 @@ pub fn schema() -> Schema {
         column("position", "Order", "number", json!({})),
     ];
     let shown = Json::Array(["outcome", "certainty", "position"].iter().map(|id| json!({ "id": id, "width": if *id == "outcome" { 280 } else { 140 }, "hidden": false, "pinned": *id == "outcome" })).collect());
-    Schema { columns, title_column: "outcome".into(), done_column: None, roles: Default::default(), views: vec![json!({ "id": "sof", "name": "Summary of findings", "layout": "table", "filter": null, "sorts": [{ "column": "position", "descending": false }], "group": null, "columns": shown })] }
+    Schema { columns, title_column: "outcome".into(), done_column: None, roles: Default::default(), container: None, views: vec![json!({ "id": "sof", "name": "Summary of findings", "layout": "table", "filter": null, "sorts": [{ "column": "position", "descending": false }], "group": null, "columns": shown })] }
 }
 
 /// Writes the state's ratings and order (making the database on first use).

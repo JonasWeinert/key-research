@@ -186,7 +186,7 @@ fn default_schema() -> Schema {
             config: serde_json::json!({}),
         }],
         title_column: "title".into(),
-        done_column: None, roles: Default::default(),
+        done_column: None, roles: Default::default(), container: None,
         views: vec![
             serde_json::json!({"id":"all","name":"All","layout":"table","filter":null,"sorts":[],"group":null,"columns":[{"id":"title","width":240,"hidden":false,"pinned":false}]}),
         ],
@@ -460,7 +460,7 @@ impl Lifecycle {
             }
             drop(lifecycle);
         }
-        Ok(())
+        self.repair_containers(store, library)
     }
     pub fn create(
         &self,
@@ -1318,8 +1318,9 @@ impl Lifecycle {
 
     /// Saves a container (F11): one workspace record, kind `container`, that keeps table
     /// databases together, in order (`properties.databases`). Members must be table databases;
-    /// a database appears once.
-    pub fn save_container(&self, library: &dyn Records, id: Option<&str>, title: &str, members: &[String], expected_revision: Option<i64>) -> Result<WorkspaceRecord, String> {
+    /// a database appears once and is in one container: one taken from another leaves it. Each
+    /// member's schema points back at the container (B1), and tables it no longer lists stop.
+    pub fn save_container(&self, store: &Store, library: &dyn Records, id: Option<&str>, title: &str, members: &[String], expected_revision: Option<i64>) -> Result<WorkspaceRecord, String> {
         let mut seen = std::collections::HashSet::new();
         if members.iter().any(|m| !seen.insert(m)) {
             return Err("A database is in a container once".into());
@@ -1330,21 +1331,85 @@ impl Lifecycle {
                 return Err(format!("{} is not a table database", record.title));
             }
         }
-        if let Some(id) = id
-            && let Some(old) = library.workspace_record(id)?
-            && old.kind != CONTAINER
-        {
-            return Err("That record is not a container".into());
+        let before: Vec<String> = match id {
+            Some(id) => match library.workspace_record(id)? {
+                Some(old) if old.kind != CONTAINER => return Err("That record is not a container".into()),
+                Some(old) => members_of(&old),
+                None => Vec::new(),
+            },
+            None => Vec::new(),
+        };
+        let saved = library.save_record(id, CONTAINER, title, &serde_json::json!({ "databases": members }), "", expected_revision)?;
+        for member in members {
+            let other = store.database(member)?.and_then(|d| d.schema.container).filter(|c| *c != saved.id);
+            if let Some(other) = other
+                && let Some(old) = library.workspace_record(&other)?.filter(|r| r.kind == CONTAINER)
+            {
+                let rest: Vec<String> = members_of(&old).into_iter().filter(|m| m != member).collect();
+                library.save_record(Some(&old.id), CONTAINER, &old.title, &serde_json::json!({ "databases": rest }), "", Some(old.revision))?;
+            }
+            self.point(store, member, Some(&saved.id))?;
         }
-        library.save_record(id, CONTAINER, title, &serde_json::json!({ "databases": members }), "", expected_revision)
+        for gone in before.iter().filter(|m| !members.contains(m)) {
+            if store.database(gone)?.and_then(|d| d.schema.container).as_deref() == Some(saved.id.as_str()) {
+                self.point(store, gone, None)?;
+            }
+        }
+        Ok(saved)
     }
 
-    /// A container and its member databases still there (`{id, title}`, in order).
+    /// A new table database at the end of a container (the switcher's "New table").
+    pub fn add_table(&self, store: &Store, library: &dyn Records, id: &str, title: &str) -> Result<serde_json::Value, String> {
+        let container = library.workspace_record(id)?.filter(|r| r.kind == CONTAINER).ok_or("No such container")?;
+        let table = self.create(store, library, title)?;
+        let mut members = members_of(&container);
+        members.push(table.id.clone());
+        let saved = self.save_container(store, library, Some(id), &container.title, &members, Some(container.revision))?;
+        Ok(serde_json::json!({ "container": saved, "database": table }))
+    }
+
+    /// A table's pointer at its container, set or cleared; open tabs hear of it.
+    fn point(&self, store: &Store, table: &str, container: Option<&str>) -> Result<(), String> {
+        if let Some(revision) = store.set_database_container(table, container)? {
+            self.invalidate(table)?;
+            crate::events::database_changed(table, revision, None);
+        }
+        Ok(())
+    }
+
+    /// The idle sweep's repair of containers (B1): a table pointing at a container that is gone
+    /// or no longer lists it stops pointing; a container's member that is gone leaves its list;
+    /// a member that does not point back is pointed.
+    pub fn repair_containers(&self, store: &Store, library: &dyn Records) -> Result<(), String> {
+        let mut containers = std::collections::BTreeSet::new();
+        for id in store.database_ids()? {
+            key_store::priority::yield_if_needed();
+            let Some(container) = store.database(&id)?.and_then(|d| d.schema.container) else { continue };
+            match library.workspace_record(&container)?.filter(|r| r.kind == CONTAINER) {
+                Some(record) if members_of(&record).contains(&id) => { containers.insert(container); }
+                _ => self.point(store, &id, None)?,
+            }
+        }
+        for container in containers {
+            let Some(record) = library.workspace_record(&container)? else { continue };
+            let members = members_of(&record);
+            let present: Vec<String> = members.iter().filter(|m| store.database(m).ok().flatten().is_some()).cloned().collect();
+            if present.len() != members.len() {
+                library.save_record(Some(&record.id), CONTAINER, &record.title, &serde_json::json!({ "databases": present }), "", Some(record.revision))?;
+            }
+            for member in &present {
+                self.point(store, member, Some(&container))?;
+            }
+        }
+        Ok(())
+    }
+
+    /// A container and its member databases still there (their records, in order).
     pub fn container(&self, library: &dyn Records, id: &str) -> Result<serde_json::Value, String> {
         let record = library.workspace_record(id)?.filter(|r| r.kind == CONTAINER).ok_or("No such container")?;
-        let members: Vec<String> = record.properties.get("databases").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default();
-        let found = library.records_by_id(&members)?;
-        let databases: Vec<_> = members.iter().filter_map(|m| found.iter().find(|r| &r.id == m && r.kind == "database")).map(|r| serde_json::json!({ "id": r.id, "title": r.title })).collect();
+        let members = members_of(&record);
+        let found = library.full_records_by_id(&members, false)?;
+        let databases: Vec<&WorkspaceRecord> = members.iter().filter_map(|m| found.iter().find(|r| &r.id == m && r.kind == "database")).collect();
         Ok(serde_json::json!({ "container": record, "databases": databases }))
     }
 
@@ -4156,3 +4221,8 @@ fn added(rows: &[String]) -> serde_json::Value {
 
 /// The workspace record kind of a database container (F11).
 pub const CONTAINER: &str = "container";
+
+/// A container record's member databases, in order.
+fn members_of(record: &WorkspaceRecord) -> Vec<String> {
+    record.properties.get("databases").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default()
+}

@@ -257,3 +257,7 @@
   align-items: center;
   gap: 6px;
 }
+.key-db-setting { display: grid; gap: 4px; color: var(--kx-text-2); font-size: var(--kx-font-size-small); }
+.key-db-setting-check { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; align-items: start; color: var(--kx-text-2); }
+.key-db-setting-check strong { color: var(--kx-text); font-weight: 500; }
+.key-db-setting-check input { margin: 2px 0 0; accent-color: var(--kx-accent); }

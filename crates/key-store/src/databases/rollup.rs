@@ -599,7 +599,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let store = super::super::Store::open(root.path()).unwrap();
         let column = |id: &str, name: &str, kind: &str, config: Json| Column { id:id.into(), name:name.into(), kind:kind.into(), config };
-        let target = Schema { title_column:"title".into(), done_column: None, roles: Default::default(), views:vec![], columns:vec![
+        let target = Schema { title_column:"title".into(), done_column: None, roles: Default::default(), container: None, views:vec![], columns:vec![
             column("title", "Title", "title", json!({})),
             column("score", "Score", "number", json!({})),
             column("safe", "Safe", "formula", json!({"formula":"{Score} * 2"})),
@@ -611,7 +611,7 @@ mod tests {
         for (id, rank, score) in [("a", "A", 2), ("b", "B", 3)] {
             store.save_database_row("target", Some(id), rank, None, json!({"score":score}).as_object().unwrap(), "").unwrap();
         }
-        let mut source = Schema { title_column:"title".into(), done_column: None, roles: Default::default(), views:vec![], columns:vec![
+        let mut source = Schema { title_column:"title".into(), done_column: None, roles: Default::default(), container: None, views:vec![], columns:vec![
             column("title", "Title", "title", json!({})), column("refs", "Refs", "relation", json!({})),
         ] };
         for field in ["safe", "count", "dependent", "transitive"] {
@@ -673,7 +673,7 @@ mod tests {
                 config: json!({}),
             }],
             title_column: "title".into(),
-            done_column: None, roles: Default::default(),
+            done_column: None, roles: Default::default(), container: None,
             views: vec![],
         };
         store.create_database("a", &schema).unwrap();
@@ -715,7 +715,7 @@ mod tests {
                 config: json!({}),
             }],
             title_column: "title".into(),
-            done_column: None, roles: Default::default(),
+            done_column: None, roles: Default::default(), container: None,
             views: vec![],
         };
         store.create_database("db", &schema).unwrap();
@@ -768,7 +768,7 @@ mod tests {
         let store = super::super::Store::open(dir.path()).unwrap();
         let schema = super::super::Schema {
             title_column: "title".into(),
-            done_column: None, roles: Default::default(),
+            done_column: None, roles: Default::default(), container: None,
             views: vec![],
             columns: vec![
                 super::super::Column {
@@ -977,7 +977,7 @@ mod tests {
                 super::super::Column { id: "count".into(), name: "Parents".into(), kind: "rollup".into(), config: json!({"relation":"$parent", "field":null, "fn":"count"}) },
                 super::super::Column { id: "total".into(), name: "Parent score".into(), kind: "rollup".into(), config: json!({"relation":"$parent", "field":"score", "fn":"sum"}) },
             ],
-            title_column: "title".into(), done_column: None, roles: Default::default(), views: vec![],
+            title_column: "title".into(), done_column: None, roles: Default::default(), container: None, views: vec![],
         };
         store.create_database("db", &schema).unwrap();
         let revision = store.database("db").unwrap().unwrap().revision;
@@ -1024,7 +1024,7 @@ mod tests {
         let store = super::super::Store::open(dir.path()).unwrap();
         let mut schema = super::super::Schema {
             columns: vec![super::super::Column { id: "title".into(), name: "Title".into(), kind: "title".into(), config: json!({}) }],
-            title_column: "title".into(), done_column: None, roles: Default::default(), views: vec![],
+            title_column: "title".into(), done_column: None, roles: Default::default(), container: None, views: vec![],
         };
         schema.columns.push(super::super::Column { id: "done".into(), name: "Done".into(), kind: "checkbox".into(), config: json!({}) });
         for (id, field, function) in [("count", Json::Null, "count"), ("progress", json!("done"), "percentChecked")] {

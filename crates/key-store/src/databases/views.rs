@@ -2082,7 +2082,7 @@ mod compact_tests {
                 },
             ],
             title_column: "title".into(),
-            done_column: None, roles: Default::default(),
+            done_column: None, roles: Default::default(), container: None,
             views: vec![],
         };
         store.create_database("db", &schema).unwrap();
@@ -2144,7 +2144,7 @@ mod compact_tests {
                 },
             ],
             title_column: "title".into(),
-            done_column: None, roles: Default::default(),
+            done_column: None, roles: Default::default(), container: None,
             views: vec![],
         };
         store.create_database("db", &schema).unwrap();
@@ -2189,7 +2189,7 @@ mod compact_tests {
                 config: json!({}),
             }],
             title_column: "title".into(),
-            done_column: None, roles: Default::default(),
+            done_column: None, roles: Default::default(), container: None,
             views: vec![],
         };
         store.create_database("db", &schema).unwrap();
@@ -2245,7 +2245,7 @@ mod compact_tests {
                 config: json!({}),
             }],
             title_column: "title".into(),
-            done_column: None, roles: Default::default(),
+            done_column: None, roles: Default::default(), container: None,
             views: vec![],
         };
         store.create_database("db", &schema).unwrap();
@@ -2306,7 +2306,7 @@ mod compact_tests {
                 },
             ],
             title_column: "title".into(),
-            done_column: None, roles: Default::default(),
+            done_column: None, roles: Default::default(), container: None,
             views: vec![],
         };
         let row = SnapshotRow { id: "row".into(), parent_id: None, child_count: 0, child_done: 0, depth: 0, context: false, rank: "A".into(), subject: None,

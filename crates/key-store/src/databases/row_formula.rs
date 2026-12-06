@@ -588,7 +588,7 @@ mod tests {
     fn row_scope_uses_shared_evaluator_dependencies_and_subject_fields() {
         let schema = Schema {
             title_column: "title".into(),
-            done_column: None, roles: Default::default(),
+            done_column: None, roles: Default::default(), container: None,
             views: vec![],
             columns: vec![
                 column("title", "Title", "title", json!({})),
@@ -643,7 +643,7 @@ mod tests {
     fn result_types_follow_column_dependencies_and_type_changes() {
         let mut schema = Schema {
             title_column: "title".into(),
-            done_column: None, roles: Default::default(),
+            done_column: None, roles: Default::default(), container: None,
             views: vec![],
             columns: vec![
                 column("title", "Title", "title", json!({})),
@@ -667,7 +667,7 @@ mod tests {
     #[test]
     fn draft_preview_reuses_formula_dependencies_and_keeps_errors() {
         let schema = Schema {
-            title_column: "title".into(), done_column: None, roles: Default::default(), views:vec![],
+            title_column: "title".into(), done_column: None, roles: Default::default(), container: None, views:vec![],
             columns:vec![
                 column("title", "Title", "title", json!({})),
                 column("score", "Score", "number", json!({})),
@@ -693,7 +693,7 @@ mod tests {
     fn check_reports_types_and_parse_errors() {
         let schema = Schema {
             title_column: "title".into(),
-            done_column: None, roles: Default::default(),
+            done_column: None, roles: Default::default(), container: None,
             views: vec![],
             columns: vec![
                 column("title", "Title", "title", json!({})),
@@ -738,7 +738,7 @@ mod tests {
     fn list_results_are_reported_as_cell_errors() {
         let schema = Schema {
             title_column: "title".into(),
-            done_column: None, roles: Default::default(),
+            done_column: None, roles: Default::default(), container: None,
             views: vec![],
             columns: vec![
                 column("title", "Title", "title", json!({})),
@@ -767,7 +767,7 @@ mod tests {
     fn row_formula_cycles_are_errors() {
         let schema = Schema {
             title_column: "title".into(),
-            done_column: None, roles: Default::default(),
+            done_column: None, roles: Default::default(), container: None,
             views: vec![],
             columns: vec![
                 column("title", "Title", "title", json!({})),
@@ -803,7 +803,7 @@ mod tests {
     fn cache_follows_row_revision_generation_and_day() {
         let schema = Schema {
             title_column: "title".into(),
-            done_column: None, roles: Default::default(),
+            done_column: None, roles: Default::default(), container: None,
             views: vec![],
             columns: vec![
                 column("title", "Title", "title", json!({})),
@@ -868,7 +868,7 @@ mod tests {
         let b = add("Beta", 2021);
         let schema = Schema {
             title_column: "title".into(),
-            done_column: None, roles: Default::default(),
+            done_column: None, roles: Default::default(), container: None,
             views: vec![],
             columns: vec![
                 column("title", "Name", "title", json!({})),
@@ -919,7 +919,7 @@ mod tests {
         let store = Store::open(dir.path()).unwrap();
         let schema = Schema {
             title_column: "title".into(),
-            done_column: None, roles: Default::default(),
+            done_column: None, roles: Default::default(), container: None,
             views: vec![],
             columns: vec![
                 column("title", "Title", "title", json!({})),
@@ -971,7 +971,7 @@ mod tests {
         let store = Store::open(dir.path()).unwrap();
         let schema = Schema {
             title_column: "title".into(),
-            done_column: None, roles: Default::default(),
+            done_column: None, roles: Default::default(), container: None,
             views: vec![],
             columns: vec![
                 column("title", "Title", "title", json!({})),

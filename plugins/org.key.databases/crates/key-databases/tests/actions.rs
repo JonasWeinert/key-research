@@ -154,10 +154,10 @@ fn database_specs_are_explicit_closed_and_routed_to_their_handlers() {
     let database: Vec<_> = specs.iter().filter(|a| route(a["name"].as_str().unwrap()).starts_with("store_database_")).collect();
     // The 20 that were key-actions' (the residency stayed the kernel's), the daily sweep and
     // the auto-add job's run, "add all that match" into one relation cell (database.cell.linkMatching),
-    // and a container's save and get (F11).
-    assert_eq!(database.len(), 20 + 5);
+    // and a container's save and get (F11) and new table (B1).
+    assert_eq!(database.len(), 20 + 6);
     let writes: Vec<&str> = database.iter().filter(|a| a["mutates"] == true).map(|a| a["name"].as_str().unwrap()).collect();
-    assert_eq!(writes, ["database.create", "database.delete", "database.cell.linkMatching", "database.apply", "database.addMatching", "database.removeAutoAdd", "database.sweep", "database.autoAdd.run", "database.container.save"]);
+    assert_eq!(writes, ["database.create", "database.delete", "database.cell.linkMatching", "database.apply", "database.addMatching", "database.removeAutoAdd", "database.sweep", "database.autoAdd.run", "database.container.save", "database.container.addTable"]);
     let destructive: Vec<&str> = specs.iter().filter(|a| a["destructive"] == true).map(|a| a["name"].as_str().unwrap()).collect();
     assert_eq!(destructive, ["database.delete"]);
     for spec in database {
