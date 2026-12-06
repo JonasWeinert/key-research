@@ -113,6 +113,16 @@ the original catalogue understates their file/recovery effects.
 - `GET /v1/session` (token, no `workspaceId`): `{client, workspaces:[{id,name}], app:{version}}`,
   the client's own grant and the workspaces it may use. `DELETE /v1/session` revokes the client.
 
+## Clients
+
+`packages/clients/` has thin clients in Python (`key_api`), R (`keyapi`) and JavaScript
+(`@key/api-client`): finding Key, pairing, the workspace, `run(name, params)`, these events, and a
+typed wrapper for every action by namespace (`client.library.source_search(...)`,
+`key.library.sourceSearch({...})`, `key_library_source_search(key, ...)`). The wrappers are
+generated from [catalogue.json](catalogue.json) by `node apps/key-office/scripts/api-clients.mjs`;
+the merge gate regenerates the catalogue and fails when they are out of date. `openapi.json` is the
+same API as OpenAPI 3.1, generated with this reference. Tutorials: [tutorials/](tutorials/).
+
 ## Events
 
 `GET /v1/events?workspaceId=<id>` with the same bearer token opens SSE. Event types:

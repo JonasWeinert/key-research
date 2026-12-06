@@ -14,7 +14,52 @@ export function referenceFiles(catalogue, tools, aliases = {}) {
     lines.push('', '## Deprecated names', '', `Renamed actions still accept their old name on invoke (\`POST /v1/actions/<old>\`, MCP \`tools/call\` with \`_\` or \`.\`) for one deprecation window: two minor releases and at least six months. Old names are never listed. Use the current name.`, '', '| Old name | Current name |', '|---|---|');
     for (const [old, current] of deprecated) lines.push(`| \`${old}\` | \`${current}\` |`);
   }
-  return { 'reference.md': lines.join('\n') + '\n', 'catalogue.json': JSON.stringify(catalogue, null, 2) + '\n', 'mcp-tools.json': JSON.stringify({ tools }, null, 2) + '\n' };
+  return { 'reference.md': lines.join('\n') + '\n', 'catalogue.json': JSON.stringify(catalogue, null, 2) + '\n', 'mcp-tools.json': JSON.stringify({ tools }, null, 2) + '\n', 'openapi.json': JSON.stringify(openapiDocument(catalogue), null, 2) + '\n' };
+}
+
+/** The local API as OpenAPI 3.1 (JSON Schema 2020-12 dialect, so the catalogue's schemas go in
+ *  unchanged): one `POST /v1/actions/<name>` per action, plus discovery, pairing, session and
+ *  events. Results are wrapped as the server answers them: `{ok:true,result}` or `{ok:false,error}`. */
+export function openapiDocument(catalogue) {
+  const error = { type: 'object', properties: { ok: { const: false }, error: { type: 'object', properties: { action: { type: 'string' }, code: { type: 'string' }, message: { type: 'string' } }, required: ['code', 'message'] } }, required: ['error'] };
+  const workspace = { name: 'workspaceId', in: 'query', required: true, description: 'The workspace the call acts in (also for actions whose own parameters name none).', schema: { type: 'string' } };
+  const paths = {
+    '/v1/info': { get: { operationId: 'info', summary: 'The app and whether pairing is open (no token)', security: [], responses: { 200: { description: 'Info', content: { 'application/json': { schema: { type: 'object', properties: { name: { type: 'string' }, version: { type: 'string' }, api: { type: 'integer' }, pairing: {} } } } } } } } },
+    '/v1/pair': { post: { operationId: 'pair', summary: 'Ask the person at Key for a token (no token); waits for their answer', security: [], requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { name: { type: 'string' }, code: { type: 'string', pattern: '^\\d{3}-\\d{3}$' }, readOnly: { type: 'boolean' }, workspace: { type: 'string' } }, required: ['name', 'code'] } } } }, responses: { 200: { description: 'Paired', content: { 'application/json': { schema: { type: 'object', properties: { token: { type: 'string' }, client: { type: 'object' }, workspaces: { type: 'array' }, workspaceId: { type: ['string', 'null'] } }, required: ['token'] } } } }, 403: { description: 'pairing_denied' }, 409: { description: 'pairing_pending or no_window' }, 429: { description: 'Too many requests' } } } },
+    '/v1/session': {
+      get: { operationId: 'session', summary: "The client's grant and the workspaces it may use", responses: { 200: { description: 'Session', content: { 'application/json': { schema: { type: 'object', properties: { client: { type: 'object' }, workspaces: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' } } } }, app: { type: 'object' } } } } } } } },
+      delete: { operationId: 'logout', summary: 'Revoke this client', responses: { 200: { description: 'Revoked' } } },
+    },
+    '/v1/actions': { get: { operationId: 'actions', summary: 'The actions this client may call, with their schemas', parameters: [workspace], responses: { 200: { description: 'Catalogue', content: { 'application/json': { schema: { type: 'object', properties: { version: { const: 1 }, actions: { type: 'array' } } } } } } } } },
+    '/v1/events': { get: { operationId: 'events', summary: 'Server-sent events: `change` and `action-result`', parameters: [workspace, { name: 'cursor', in: 'query', required: false, schema: { type: 'string' } }, { name: 'Last-Event-ID', in: 'header', required: false, schema: { type: 'string' } }], responses: { 200: { description: 'An event stream', content: { 'text/event-stream': { schema: { type: 'string' } } } }, 409: { description: 'replay_unavailable' } } } },
+  };
+  for (const action of catalogue.actions) {
+    paths[`/v1/actions/${action.name}`] = {
+      post: {
+        operationId: action.name,
+        summary: action.title ?? action.name,
+        description: action.description,
+        tags: [action.name.split('.')[0]],
+        parameters: [workspace],
+        requestBody: { required: true, content: { 'application/json': { schema: action.params ?? { type: 'object' } } } },
+        responses: {
+          200: { description: 'The result', content: { 'application/json': { schema: { type: 'object', properties: { ok: { const: true }, result: action.result ?? {} }, required: ['ok', 'result'] } } } },
+          default: { description: 'invalid_params (400), unknown_action or not_found (404), target_unavailable (409), execution_failed (422); 401/403 for the token or grant', content: { 'application/json': { schema: error } } },
+        },
+        'x-key-mutates': Boolean(action.mutates),
+        'x-key-target': action.target,
+      },
+    };
+  }
+  return {
+    openapi: '3.1.0',
+    jsonSchemaDialect: 'https://json-schema.org/draft/2020-12/schema',
+    info: { title: 'Key local API', version: String(catalogue.version), description: 'Generated from docs/api/catalogue.json by apps/key-office/scripts/api-reference.mjs. Key listens on 127.0.0.1 only; see docs/api/README.md.' },
+    servers: [{ url: 'http://127.0.0.1:{port}', variables: { port: { default: '47616' } } }],
+    security: [{ token: [] }],
+    components: { securitySchemes: { token: { type: 'http', scheme: 'bearer' } } },
+    paths,
+  };
 }
 export async function writeReference(directory, files, check = false) {
   if (!check) await mkdir(directory, { recursive: true });

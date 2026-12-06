@@ -1,0 +1,10 @@
+Package: keyapi
+Title: A Thin Client for Key's Local API
+Version: 0.1.0
+Authors@R: person("Key contributors", role = c("aut", "cre"), email = "noreply@example.invalid")
+Description: Finding Key, pairing, the workspace, running actions and reading
+    server-sent events through Key's local API, with a function for every action.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Depends: R (>= 4.1)
+Imports: httr2 (>= 1.1.0), jsonlite

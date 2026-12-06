@@ -1,7 +1,8 @@
 # The merge gate's headless steps on macOS (scripts/merge-gate.mjs --ci): typecheck, layers,
 # ownership, UI standards, theme colours, build, every Rust workspace's tests, vitest, the
-# capability ledger and the behaviour-changes log. Red tests fail unless tests/quarantine.json
-# lists them. The core-flows smoke drives the real app and runs in its own job.
+# capability ledger, the API clients against a regenerated catalogue and the behaviour-changes
+# log. Red tests fail unless tests/quarantine.json lists them. The core-flows smoke drives the
+# real app and runs in its own job.
 name: gate
 
 on:
