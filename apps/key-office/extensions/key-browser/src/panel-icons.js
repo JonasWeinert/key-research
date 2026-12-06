@@ -60,7 +60,10 @@
     ['blogPost', 'Blog post', 'blog'], ['encyclopediaArticle', 'Encyclopedia entry', 'encyclopedia'], ['videoRecording', 'Video', 'video'],
     ['podcast', 'Podcast episode', 'podcast'], ['artwork', 'Image', 'image'], ['webpage', 'Web page', 'globe'],
   ];
-  K.typeAliases = { article: 'journalArticle', 'article-journal': 'journalArticle', chapter: 'bookSection', 'conference-paper': 'conferencePaper', software: 'computerProgram', video: 'videoRecording', 'web-page': 'webpage', news: 'newspaperArticle', blog: 'blogPost' };
+  /** Key's and CSL's names for a type, as the Zotero type the panel uses (Key's table: item-types.js). */
+  K.typeAliases = {};
+  for (const t of K.keyItemTypes ?? []) for (const name of [t.id, t.csl]) if (name !== t.zotero[0] && !(name in K.typeAliases)) K.typeAliases[name] = t.zotero[0];
+  Object.assign(K.typeAliases, { 'web-page': 'webpage', news: 'newspaperArticle', blog: 'blogPost' });
   K.typeIcon = type => (K.itemTypes.find(t => t[0] === (K.typeAliases[type] ?? type)) ?? [])[2] ?? 'document';
   /** The caret stroke's colour: the accent, unless the surroundings set --kx-glyph-caret (accent-filled and disabled controls). */
   K.panelIconCaret = 'var(--kx-glyph-caret, var(--kx-accent, currentColor))';

@@ -9,7 +9,10 @@ The core lane's queue from `docs/program/roadmap-2026-12.md` §2.7, ticked in ea
   - Left to the UI lanes: removing the colour lists (`reader-model.ts`, `WebPageReader.tsx`, `HighlightInfo.tsx`, `content-colors.ts`, `HighlightsPage.tsx`'s names and localStorage labels → palette `name`/`meaning`) and drawing from `--annotation-color` instead of `.color-*` (`text-overlays.ts`): reader R4, app (HighlightsPage) with R8 (UI).
 - [x] F12 — Rust re-anchoring by quote (`key_store::reanchor` over `pdf.text` page text; `annotation.reanchor`; review's `carry_highlights` carries highlights made on another file, anchored again)
 - [x] R8 (Rust) — `annotation.query {colors, text, tags, kinds, sources, sort, limit, offset}` (tags from the annotation's `tags` or a link to the tag). For app R8 (UI): export through `cite.processor` and the HighlightsPage swap are the UI half
-- [ ] F1 — one item-type and field registry
+- [x] F1 — one item-type and field registry (`key_store::item_types`; `library.itemType.list`)
+  - Read from it: search's `type:` options, CSL, BibTeX/RIS/EndNote reading and writing, Zotero import, the app's `ITEM_TYPES`/`FIELDS` (`crates/key-store/item-types.json`), the extension's type aliases and scholarly types (`src/item-types.js`). Regenerate both with `cargo run --manifest-path crates/key-store/Cargo.toml --example item-types`; a key-store test fails when stale.
+  - Types importers kept but the pickers don't offer (patent, standard, forum post, encyclopedia entry, map, letter, interview, statute, case, hearing, bill, email) are rows with `listed: false` and CSL `document`, as before; L1 gives them their CSL types.
+  - Kept as they were: the extension's Save-card layout (`panel-save.js` `saveLayout`: its own fields such as volume/issue/pages in one row, editors, duration) and its type menu with icons (`panel-icons.js` `itemTypes`); BibTeX writing (it depends on the dialect). Other copies found: `key_store::icons::ACADEMIC`, `web_meta/save.rs` `ACADEMIC_TYPES`, `key-connectors/src/record.rs`.
 - [ ] L1 — new item types
 - [ ] L2 — orderable fields, original title
 - [ ] L7 — split an edited volume into chapters

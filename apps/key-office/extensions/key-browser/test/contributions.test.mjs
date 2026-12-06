@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-for (const file of ['save-model.js', 'panel-protocol.js', 'panel-icons.js', 'panel-kit.js', 'contributions.js', 'capture-jobs.js', 'panel-capture.js', 'panel-save.js', 'panel-cite.js', 'panel-document.js']) require(`../src/${file}`);
+for (const file of ['save-model.js', 'panel-protocol.js', 'item-types.js', 'panel-icons.js', 'panel-kit.js', 'contributions.js', 'capture-jobs.js', 'panel-capture.js', 'panel-save.js', 'panel-cite.js', 'panel-document.js']) require(`../src/${file}`);
 const K = require('../src/panel.js');
 const C = K.contributions;
 const html = readFileSync(new URL('../src/panel.html', import.meta.url), 'utf8');

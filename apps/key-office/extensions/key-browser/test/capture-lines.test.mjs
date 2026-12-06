@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { JSDOM } from 'jsdom';
 const require = createRequire(import.meta.url);
 const K = require('../src/save-model.js');
-for (const file of ['model.js', 'panel-icons.js', 'panel-kit.js', 'capture-jobs.js', 'panel-capture.js', 'panel-save.js']) require(`../src/${file}`);
+for (const file of ['model.js', 'item-types.js', 'panel-icons.js', 'panel-kit.js', 'capture-jobs.js', 'panel-capture.js', 'panel-save.js']) require(`../src/${file}`);
 const tick = () => new Promise(setImmediate);
 const href = id => `key://source/${id}`;
 function lines(saved, capture, send = async () => ({ ok: true })) {

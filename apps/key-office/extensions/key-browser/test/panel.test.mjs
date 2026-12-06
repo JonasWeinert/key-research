@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const K = require('../src/panel.js');
-for (const file of ['save-model.js', 'panel-protocol.js', 'panel-icons.js', 'panel-kit.js', 'capture-jobs.js', 'panel-capture.js', 'panel-save.js', 'panel-cite.js', 'panel-document.js']) require(`../src/${file}`);
+for (const file of ['save-model.js', 'panel-protocol.js', 'item-types.js', 'panel-icons.js', 'panel-kit.js', 'capture-jobs.js', 'panel-capture.js', 'panel-save.js', 'panel-cite.js', 'panel-document.js']) require(`../src/${file}`);
 const html = readFileSync(new URL('../src/panel.html', import.meta.url), 'utf8');
 const base = { paired: true, connected: true, view: 'save', phase: 'ready', settings: { theme: 'light' }, tab: { id: 1, title: 'Highly accurate protein structure prediction with AlphaFold', url: 'https://www.nature.com/articles/example', favIconUrl: 'https://www.nature.com/favicon.ico' }, workspace: { id: 'w', name: 'Research' }, targets: { workspaces: [{ id: 'w', name: 'Research' }, { id: 'v', name: 'Teaching' }] } };
 const tick = () => new Promise(setImmediate);

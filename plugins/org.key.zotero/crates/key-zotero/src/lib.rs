@@ -471,24 +471,7 @@ fn attach(input: &mut SourceInput, file: Option<(PathBuf, String)>) {
 /// Maps a Zotero item type and its fields onto key-store's columns. Fields without a
 /// column are kept as readable user properties so nothing is lost.
 pub fn map_item(zotero_type: &str, fields: Option<&Vec<(String, String)>>) -> SourceInput {
-    let (item_type, kind) = match zotero_type {
-        "journalArticle" => ("article", "reference"),
-        "magazineArticle" => ("magazine-article", "reference"),
-        "newspaperArticle" => ("newspaper-article", "reference"),
-        "bookSection" => ("chapter", "reference"),
-        "conferencePaper" => ("conference-paper", "reference"),
-        "computerProgram" => ("software", "reference"),
-        "webpage" => ("webpage", "web"),
-        "blogPost" => ("blog-post", "web"),
-        "forumPost" => ("forum-post", "web"),
-        "videoRecording" | "film" | "tvBroadcast" => ("video", "video"),
-        "audioRecording" | "podcast" | "radioBroadcast" => ("audio", "audio"),
-        "artwork" => ("image", "image"),
-        "book" | "report" | "thesis" | "dataset" | "preprint" | "document" | "manuscript" | "presentation" | "patent"
-        | "map" | "letter" | "interview" | "standard" | "statute" | "case" | "hearing" | "bill" | "email" => (zotero_type, "reference"),
-        "encyclopediaArticle" | "dictionaryEntry" => ("entry", "reference"),
-        _ => ("document", "reference"),
-    };
+    let (item_type, kind) = key_store::item_types::from_zotero(zotero_type).map_or(("document", "reference"), |t| (t.id, t.kind));
     let mut input = SourceInput { kind: kind.into(), ..Default::default() };
     input.fields.insert("itemType".into(), Json::from(item_type));
     let mut properties = Map::new();

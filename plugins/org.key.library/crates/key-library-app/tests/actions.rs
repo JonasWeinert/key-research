@@ -37,6 +37,7 @@ fn library_actions_prepare_exact_existing_commands_and_arguments() {
     for (name, args, command) in [
         ("library.source.get", json!({"id":"merged-id"}), "store_source"),
         ("library.summary.get", json!({}), "store_summary"),
+        ("library.itemType.list", json!({}), "store_item_types"),
         ("library.source.selection", json!({"ids":["second","first","second"]}), "store_selection_overview"),
         ("library.source.selection", json!({"ids":[]}), "store_selection_overview"),
         ("library.source.trash", json!({"ids":["s"]}), "store_trash"),
@@ -88,7 +89,7 @@ fn library_actions_reject_missing_wrong_extra_and_aggregate_inputs_before_dispat
 #[test]
 fn library_specs_close_the_workspace_envelope_and_mark_what_destroys() {
     let specs = key_library_app::plugin().specs();
-    assert_eq!(specs.len(), 98);
+    assert_eq!(specs.len(), 99);
     for spec in &specs {
         assert_eq!(spec["params"]["additionalProperties"], false, "{}", spec["name"]);
         assert!(spec["params"]["required"].as_array().unwrap().contains(&json!("workspaceId")), "{}", spec["name"]);
@@ -117,6 +118,8 @@ fn the_commands_run_in_the_package_as_they_did_in_the_host() {
     let id = source["id"].as_str().unwrap().to_string();
     assert_eq!(run("store_source", json!({"id": id}))["title"], "A paper");
     assert_eq!(run("store_summary", json!({}))["sources"], 1);
+    let types = run("store_item_types", json!({}));
+    assert_eq!((types["types"][0]["id"].as_str(), types["types"][0]["csl"].as_str()), (Some("article"), Some("article-journal")));
     let edited = run("store_update", json!({"id": id, "patch": {"title": "A better paper"}, "byHand": true}));
     assert_eq!(edited["title"], "A better paper");
     let collection = run("store_collection_create", json!({"name": "Reading"}));

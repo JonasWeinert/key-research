@@ -56,6 +56,7 @@ pub mod full_text;
 pub mod plugin_data;
 pub mod plugin_store;
 pub mod folder_import;
+pub mod item_types;
 pub mod annotations;
 pub mod reanchor;
 pub use rusqlite;

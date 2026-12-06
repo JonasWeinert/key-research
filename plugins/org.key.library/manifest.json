@@ -45,6 +45,10 @@
         "class": "foreground"
       },
       {
+        "command": "store_item_types",
+        "class": "interactive"
+      },
+      {
         "command": "store_facets",
         "class": "interactive",
         "keepsGeneration": true
@@ -777,6 +781,191 @@
             "notes"
           ],
           "type": "object"
+        }
+      },
+      {
+        "name": "library.itemType.list",
+        "title": "Item types",
+        "description": "Read the item types Key knows: id, label, whether the pickers offer it, CSL type, source kind, Zotero, BibTeX, RIS and EndNote names, and the fields the source page shows for each.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "types": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "listed": {
+                    "type": "boolean"
+                  },
+                  "csl": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "academic": {
+                    "type": "boolean"
+                  },
+                  "zotero": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "bibtex": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "ris": {
+                    "type": "object",
+                    "properties": {
+                      "write": {
+                        "type": "string"
+                      },
+                      "read": {
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "read"
+                    ]
+                  },
+                  "endnote": {
+                    "type": "object",
+                    "properties": {
+                      "write": {
+                        "type": "string"
+                      },
+                      "read": {
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "read"
+                    ]
+                  },
+                  "fields": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "enum": [
+                            "url",
+                            "doi",
+                            "number",
+                            "long"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "label"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "label",
+                  "listed",
+                  "csl",
+                  "kind",
+                  "fields"
+                ]
+              }
+            },
+            "defaultFields": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "url",
+                      "doi",
+                      "number",
+                      "long"
+                    ]
+                  }
+                },
+                "required": [
+                  "key",
+                  "label"
+                ]
+              }
+            },
+            "moreFields": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "url",
+                      "doi",
+                      "number",
+                      "long"
+                    ]
+                  }
+                },
+                "required": [
+                  "key",
+                  "label"
+                ]
+              }
+            }
+          },
+          "required": [
+            "types",
+            "defaultFields",
+            "moreFields"
+          ]
         }
       },
       {

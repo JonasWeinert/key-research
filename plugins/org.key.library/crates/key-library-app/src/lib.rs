@@ -28,7 +28,7 @@ key_plugin::register! {
     id: "org.key.library",
     manifest: "../../../manifest.json",
     commands: [
-        "store_sources", "store_summary", "store_facets", "store_selection_overview", "store_source", "store_match_identifiers",
+        "store_sources", "store_summary", "store_item_types", "store_facets", "store_selection_overview", "store_source", "store_match_identifiers",
         "store_create", "store_update", "store_trash", "store_delete", "store_bulk_tag",
         "store_tag_index", "store_tag_apply", "store_tag_apply_many", "store_tag_restore", "store_retag",
         "store_collections", "store_collection_create", "store_collection_update", "store_collection_reorder", "store_collection_delete",
@@ -62,6 +62,7 @@ key_plugin::register! {
     actions: {
         "library.source.get" => "store_source",
         "library.summary.get" => "store_summary",
+        "library.itemType.list" => "store_item_types",
         "library.source.selection" => "store_selection_overview",
         "library.source.trash" => "store_trash",
         "library.source.delete" => "store_delete",
@@ -251,6 +252,7 @@ impl Library {
         let store = &self.store;
         match command {
             "store_sources" => out(store.list_sources(&parse::<ListQuery>(args)?)?),
+            "store_item_types" => Ok(key_store::item_types::registry()),
             "store_summary" => store.summary().and_then(|(sources, notes)| out(json!({ "sources": sources, "notes": notes }))),
             "store_facets" => out(store.facets(&parse::<ListQuery>(args)?)?),
             // The library's "N sources selected" panel: counts, shared values and duplicates.

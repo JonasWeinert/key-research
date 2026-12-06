@@ -390,45 +390,6 @@ fn read_bibdesk_groups(body: &str, groups: &mut HashMap<String, Vec<String>>) {
     }
 }
 
-/// Entry types and the item type each reads as.
-const TYPES: &[(&str, &str)] = &[
-    ("article", "article"),
-    ("book", "book"),
-    ("mvbook", "book"),
-    ("collection", "book"),
-    ("mvcollection", "book"),
-    ("proceedings", "book"),
-    ("mvproceedings", "book"),
-    ("reference", "book"),
-    ("inbook", "chapter"),
-    ("incollection", "chapter"),
-    ("bookinbook", "chapter"),
-    ("suppbook", "chapter"),
-    ("suppcollection", "chapter"),
-    ("inreference", "chapter"),
-    ("inproceedings", "conference-paper"),
-    ("conference", "conference-paper"),
-    ("techreport", "report"),
-    ("report", "report"),
-    ("phdthesis", "thesis"),
-    ("mastersthesis", "thesis"),
-    ("thesis", "thesis"),
-    ("online", "webpage"),
-    ("electronic", "webpage"),
-    ("www", "webpage"),
-    ("webpage", "webpage"),
-    ("unpublished", "manuscript"),
-    ("software", "software"),
-    ("dataset", "dataset"),
-    ("data", "dataset"),
-    ("patent", "patent"),
-    ("misc", "document"),
-    ("manual", "document"),
-    ("booklet", "document"),
-    ("periodical", "document"),
-    ("standard", "standard"),
-];
-
 /// The entry type an item type is written as.
 fn entry_type(item_type: &str, biblatex: bool, genre: Option<&str>) -> &'static str {
     match item_type {
@@ -530,7 +491,7 @@ fn inherit(child: &mut RawEntry, parent: &RawEntry) {
 
 pub fn map_entry(entry: &RawEntry, groups: &HashMap<String, Vec<String>>) -> Record {
     let kind = entry.kind.as_str();
-    let mut item_type = TYPES.iter().find(|(t, _)| *t == kind).map(|(_, i)| *i).unwrap_or("document");
+    let mut item_type = key_store::item_types::from_bibtex(kind).unwrap_or("document");
     if item_type == "article" {
         match entry.get("entrysubtype").map(str::to_lowercase).as_deref() {
             Some("magazine") => item_type = "magazine-article",

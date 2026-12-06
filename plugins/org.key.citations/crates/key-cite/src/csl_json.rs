@@ -3,32 +3,9 @@
 use key_store::{Creator, Source};
 use serde_json::{Map, Value as Json, json};
 
-/// Key item type -> CSL type.
-const TYPES: &[(&str, &str)] = &[
-    ("article", "article-journal"),
-    ("book", "book"),
-    ("chapter", "chapter"),
-    ("conference-paper", "paper-conference"),
-    ("report", "report"),
-    ("thesis", "thesis"),
-    ("preprint", "article"),
-    ("webpage", "webpage"),
-    ("blog-post", "post-weblog"),
-    ("dataset", "dataset"),
-    ("software", "software"),
-    ("video", "motion_picture"),
-    ("audio", "song"),
-    ("image", "graphic"),
-    ("magazine-article", "article-magazine"),
-    ("newspaper-article", "article-newspaper"),
-    ("presentation", "speech"),
-    ("manuscript", "manuscript"),
-    ("document", "document"),
-];
-
 /// The CSL type for a Key item type (`document` when unknown).
 pub fn csl_type(item_type: &str) -> &'static str {
-    TYPES.iter().find(|(key, _)| *key == item_type).map_or("document", |(_, csl)| csl)
+    key_store::item_types::csl(item_type)
 }
 
 /// The Key item type for a CSL type (`document` when Key has none closer).
@@ -45,7 +22,7 @@ pub fn item_type_from_csl(csl: &str) -> &'static str {
         "standard" | "legislation" | "bill" | "legal_case" | "regulation" | "treaty" | "patent" => "document",
         "map" | "figure" => "image",
         "classic" | "collection" | "periodical" => "book",
-        other => TYPES.iter().find(|(_, c)| *c == other).map_or("document", |(key, _)| key),
+        other => key_store::item_types::from_csl(other).unwrap_or("document"),
     }
 }
 

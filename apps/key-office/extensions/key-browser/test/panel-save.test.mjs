@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { JSDOM } from 'jsdom';
 const require = createRequire(import.meta.url);
 const K = require('../src/save-model.js');
-for (const file of ['panel-icons.js', 'panel-kit.js', 'capture-jobs.js', 'panel-capture.js', 'panel-save.js']) require(`../src/${file}`);
+for (const file of ['item-types.js', 'panel-icons.js', 'panel-kit.js', 'capture-jobs.js', 'panel-capture.js', 'panel-save.js']) require(`../src/${file}`);
 const base = () => ({ tab: { id: 1, url: 'https://publisher.test/article' }, workspace: { id: 'w', name: 'Research' }, preview: { candidate: { itemType: 'journalArticle', title: 'Work', authors: ['Jane Doe'], containerTitle: 'Journal', date: '2024', abstract: 'What the article found.' }, pageState: 'page', matches: [], hints: [{ url: 'https://publisher.test/article.pdf', mediaType: 'application/pdf' }] }, targets: { workspaces: [{ id: 'w', name: 'Research' }], collections: [{ id: 'c', name: 'Papers', parentId: null }, { id: 'd', name: 'Methods', parentId: 'c' }], preferences: { recent: [{ workspaceId: 'w', collectionId: 'd' }] } } });
 const tick = () => new Promise(setImmediate);
 function fixture(state = base(), send = async () => ({ id: 's', title: 'Saved work' })) {
@@ -150,4 +150,10 @@ test('a long byline shows six names and a chip that opens the rest', () => {
 test('durations and publication times read naturally', () => {
   assert.equal(K.duration('PT1120S'), '18:40'); assert.equal(K.duration('PT00H01M02S'), '1:02'); assert.equal(K.duration('PT1H2M3S'), '1:02:03'); assert.equal(K.duration(95), '1:35'); assert.equal(K.duration('soon'), '');
   assert.equal(K.publishedTime('2026-11-30T06:00:31.000Z'), '06:00 UTC'); assert.equal(K.publishedTime('2026-11-30'), '');
+});
+test("item types come from Key's table: Key's and CSL's names find the panel's type, and scholarly types are known", () => {
+  assert.equal(K.typeAliases.chapter, 'bookSection');
+  assert.equal(K.typeAliases['paper-conference'], 'conferencePaper');
+  assert.equal(K.typeAliases.news, 'newspaperArticle');
+  assert.deepEqual(['journalArticle', 'article-journal', 'chapter', 'manuscript', 'webpage', 'videoRecording'].map(K.isAcademicType), [true, true, true, true, false, false]);
 });

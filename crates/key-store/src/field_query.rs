@@ -43,27 +43,7 @@ const fn spec(id: &'static str, field: &'static str, label: &'static str, group:
 
 use FieldType::*;
 
-const ITEM_TYPES: &[(&str, &str)] = &[
-    ("article", "Journal article"),
-    ("book", "Book"),
-    ("chapter", "Book chapter"),
-    ("conference-paper", "Conference paper"),
-    ("report", "Report"),
-    ("thesis", "Thesis"),
-    ("preprint", "Preprint"),
-    ("webpage", "Web page"),
-    ("blog-post", "Blog post"),
-    ("dataset", "Dataset"),
-    ("software", "Software"),
-    ("video", "Video"),
-    ("audio", "Audio"),
-    ("image", "Image"),
-    ("magazine-article", "Magazine article"),
-    ("newspaper-article", "Newspaper article"),
-    ("presentation", "Presentation"),
-    ("manuscript", "Manuscript"),
-    ("document", "Document"),
-];
+const ITEM_TYPES: &[(&str, &str)] = &crate::item_types::LISTED;
 const KINDS: &[(&str, &str)] = &[("pdf", "PDF"), ("web", "Web page"), ("video", "Video"), ("audio", "Audio"), ("image", "Image"), ("file", "Other file"), ("reference", "Reference only")];
 const OA: &[(&str, &str)] = &[("gold", "Gold"), ("green", "Green"), ("hybrid", "Hybrid"), ("bronze", "Bronze"), ("diamond", "Diamond"), ("closed", "Closed")];
 const STATUS: &[(&str, &str)] = &[("unread", "Unread"), ("reading", "In progress"), ("read", "Read")];

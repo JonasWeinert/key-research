@@ -324,7 +324,7 @@ impl Store {
     pub fn query_annotations(&self, query: &Query) -> Result<QueryPage> {
         let mut clauses = vec!["s.trashed_at IS NULL".to_string()];
         let mut values: Vec<String> = Vec::new();
-        let mut list = |column: &str, items: &[String], clauses: &mut Vec<String>, values: &mut Vec<String>| {
+        let list = |column: &str, items: &[String], clauses: &mut Vec<String>, values: &mut Vec<String>| {
             if !items.is_empty() {
                 clauses.push(format!("{column} IN ({})", vec!["?"; items.len()].join(",")));
                 values.extend(items.iter().cloned());
