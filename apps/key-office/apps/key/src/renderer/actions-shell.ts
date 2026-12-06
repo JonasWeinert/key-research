@@ -53,6 +53,13 @@ export const shellUi = {
   systemService: async (service: string, text: string) => (await run<"os.services.invoke", { text: string | null }>("os.services.invoke", { service, text })).text,
   tabSwitcher: (op: UiActionParams["ui.tabSwitcher"]["op"], args: { tabId?: string; index?: number } = {}) => run("ui.tabSwitcher", { op, ...defined(args) }),
   openHome: () => run("ui.home.open", {}),
+  // S7: tab groups, and tabs as recipes (bookmarks and sets, org.key.tabs).
+  groupTabs: (tabIds: string[], into: { groupTag?: string | null; name?: string; color?: string } = {}) => run<"ui.tab.group", UiWindow & { groupTag: string | null }>("ui.tab.group", { tabIds, ...defined(into) }),
+  updateTabGroup: (groupTag: string, patch: { name?: string; color?: string; collapsed?: boolean }) => run("ui.tabGroup.update", { groupTag, ...defined(patch) }),
+  removeTabGroup: (groupTag: string, closeTabs = false) => run("ui.tabGroup.remove", { groupTag, closeTabs }),
+  tabRef: (tabId: string) => run<"ui.tab.ref", { ref: Record<string, unknown> | null; title: string }>("ui.tab.ref", { tabId }),
+  savedTabs: async () => (await run<"ui.tabs.saved", { saved: Record<string, unknown> }>("ui.tabs.saved", {})).saved,
+  restoreTabs: (saved: Record<string, unknown>) => run("ui.tabs.restore", { saved }),
   openRecordFile: (workspaceId: string | undefined, recordId: string) => run("ui.record.openFile", { ...(workspaceId ? { workspaceId } : {}), recordId }),
   takeNoteAppends: async (sourceId: string) => (await run<"ui.note.takeAppends", { appends: { text: string; page: number; color?: string }[] }>("ui.note.takeAppends", { sourceId })).appends,
   paneState: (state: Omit<UiActionParams["ui.pane.state"], "windowId">) => run("ui.pane.state", defined(state)),

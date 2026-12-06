@@ -114,6 +114,17 @@
   --kx-red-text: #c0342a;
   --kx-green-text: #187b43;
   --kx-amber-text: #9b5d00;
+  /* S7: tab groups' colours (a chip and its tabs' underline); text on them is --kx-tab-group-ink. */
+  --kx-tab-group-grey: #7c7c82;
+  --kx-tab-group-blue: #2f6fd6;
+  --kx-tab-group-teal: #177878;
+  --kx-tab-group-green: #2a8a4a;
+  --kx-tab-group-yellow: #a77c00;
+  --kx-tab-group-orange: #c4590f;
+  --kx-tab-group-red: #c7362c;
+  --kx-tab-group-pink: #c2387a;
+  --kx-tab-group-purple: #7a4bc7;
+  --kx-tab-group-ink: #ffffff;
   /* Status capsules: tinted with the status hue and labelled in ink; a mode with solid capsules fills them and labels them in solid-ink. */
   --kx-capsule-green: #1f9d55;
   --kx-capsule-amber: #c77700;
@@ -293,6 +304,16 @@
   --kx-red-text: #ff6961;
   --kx-green-text: #3bd17f;
   --kx-amber-text: #ffb340;
+  --kx-tab-group-grey: #a1a1a8;
+  --kx-tab-group-blue: #6fa4ff;
+  --kx-tab-group-teal: #5cc4c0;
+  --kx-tab-group-green: #5fcf86;
+  --kx-tab-group-yellow: #f2c94c;
+  --kx-tab-group-orange: #ff9f5a;
+  --kx-tab-group-red: #ff7b72;
+  --kx-tab-group-pink: #f483b6;
+  --kx-tab-group-purple: #b99af7;
+  --kx-tab-group-ink: #141416;
   --kx-capsule-green: #3bd17f;
   --kx-capsule-amber: #ffb340;
   --kx-capsule-red: #ff6961;
@@ -469,6 +490,16 @@
     --kx-red-text: #ff6961;
     --kx-green-text: #3bd17f;
     --kx-amber-text: #ffb340;
+    --kx-tab-group-grey: #a1a1a8;
+    --kx-tab-group-blue: #6fa4ff;
+    --kx-tab-group-teal: #5cc4c0;
+    --kx-tab-group-green: #5fcf86;
+    --kx-tab-group-yellow: #f2c94c;
+    --kx-tab-group-orange: #ff9f5a;
+    --kx-tab-group-red: #ff7b72;
+    --kx-tab-group-pink: #f483b6;
+    --kx-tab-group-purple: #b99af7;
+    --kx-tab-group-ink: #141416;
     --kx-capsule-green: #3bd17f;
     --kx-capsule-amber: #ffb340;
     --kx-capsule-red: #ff6961;

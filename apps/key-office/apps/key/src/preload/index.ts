@@ -238,6 +238,9 @@ contextBridge.exposeInMainWorld("key", {
         "show-ended",
         // Share (renderer/share): ⌥⌘S, File › Share…, a tab's menu.
         "share",
+        // S7: a tab's menu ran a plugin's entry (renderer/tab-menu.ts); a tab group takes its name.
+        "tab-menu-run",
+        "tab-group-edit",
         // Spelling & AutoCorrect changed (a setting, Key's dictionary, Ignore All).
         "spelling-changed",
       ].includes(event)

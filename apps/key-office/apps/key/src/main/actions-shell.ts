@@ -9,7 +9,8 @@ interface ShellView {
 interface ShellSnapshot {
   workspaceId: string;
   groups: { id: string; tabIds: string[]; activeTabId: string | null; size?: number }[];
-  tabs: { id: string; groupId: string; title: string; pinned?: boolean; views: ShellView[]; panel?: ShellView }[];
+  tabs: { id: string; groupId: string; title: string; pinned?: boolean; groupTag?: string; views: ShellView[]; panel?: ShellView }[];
+  tagGroups?: { id: string; name: string; color: string; collapsed?: boolean }[];
   activeGroupId?: string;
   activeTabId: string | null;
   activeViewId?: string;
@@ -19,12 +20,13 @@ export function uiWindowSnapshot(windowId: number, state: ShellSnapshot, focused
     windowId, workspaceId: state.workspaceId, focused,
     ...(state.activeGroupId === undefined ? {} : { activeGroupId: state.activeGroupId }),
     groups: state.groups.map(group => ({ groupId: group.id, tabIds: [...group.tabIds], activeTabId: group.activeTabId, ...(group.size === undefined ? {} : { size: group.size }) })),
-    tabs: state.tabs.map(tab => ({ tabId: tab.id, groupId: tab.groupId, title: tab.title, pinned: Boolean(tab.pinned), views: [...tab.views, ...(tab.panel ? [tab.panel] : [])].map(view => {
+    tabs: state.tabs.map(tab => ({ tabId: tab.id, groupId: tab.groupId, title: tab.title, pinned: Boolean(tab.pinned), ...(tab.groupTag ? { groupTag: tab.groupTag } : {}), views: [...tab.views, ...(tab.panel ? [tab.panel] : [])].map(view => {
       const content = view.content;
       const itemId = content?.noteId ?? content?.sourceId ?? content?.canvasId ?? content?.fileId ?? content?.entityId ?? content?.record?.id;
       const itemKind = content?.sourceId ? "source" : content?.fileId ? "file" : content?.section;
       return { viewId: view.id, title: view.title, kind: view.kind ?? "home", workspaceId: view.workspaceId ?? null, ...(itemId && itemKind ? { item: { kind: itemKind, id: itemId } } : {}) };
     }) })),
+    ...(state.tagGroups?.length ? { tagGroups: state.tagGroups.map(g => ({ ...g })) } : {}),
     activeTabId: state.activeTabId, activeViewId: state.activeViewId ?? null,
   };
 }

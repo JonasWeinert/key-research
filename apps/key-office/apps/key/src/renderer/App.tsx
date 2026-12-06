@@ -10,6 +10,7 @@ import { bridge, type AppInfo, type AppSettings, type Note } from "./library-api
 import { GlobalDrawerHost, GlobalDialog } from "./GlobalDrawer";
 import type { SearchPreviewState } from "../../../../../../plugins/org.key.search/ui/search-preview";
 import { TabSwitcher } from "./TabSwitcher";
+import { installTabMenu, provideTabMenuContext } from "./tab-menu";
 import { GroupTabStrip, type DropTarget, type TabDrop, type TabSummary, type TabsApi } from "./tab-strip";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { LibrarySource, LibraryHit } from "../../../../../../plugins/org.key.library/ui/LibraryHome";
@@ -106,10 +107,14 @@ interface TabState {
     id: string;
     groupId: string;
     pinned?: boolean;
+    /** S7: the tab group (`tagGroups`) it is in. */
+    groupTag?: string;
     title: string;
     views: ViewState[];
     panel?: ViewState & { ratio: number; tab?: ReaderPanelTab };
   }[];
+  /** S7: the window's tab groups. */
+  tagGroups?: { id: string; name: string; color: string; collapsed?: boolean }[];
   /** The focused group's tab, and the view with focus (that tab's view, or its panel). */
   activeTabId: string;
   activeViewId: string;
@@ -191,6 +196,7 @@ const groupSummaries = (state: TabState) =>
             active: tab.id === group.activeTabId,
             closable: !tab.pinned,
             pinned: Boolean(tab.pinned),
+            ...(tab.groupTag && state.tagGroups?.some((t) => t.id === tab.groupTag) ? { tag: state.tagGroups.find((t) => t.id === tab.groupTag)! } : {}),
           }),
         ),
     ]),
@@ -374,6 +380,19 @@ export default function App() {
   const workspaceRef = useRef(workspaceId);
   workspaceRef.current = workspaceId;
   useEffect(() => installBarActions(rendererActions(), { workspaceId: () => workspaceRef.current, rows: barRows }), []);
+  // S7: plugins' entries in a tab's menu (`tab/context`), with what the tab is.
+  const tabsRef = useRef(tabs);
+  tabsRef.current = tabs;
+  useEffect(() => {
+    const off = provideTabMenuContext((tabId) => {
+      const tab = tabsRef.current.tabs.find((t) => t.id === tabId);
+      if (!tab) return undefined;
+      const view = tab.views[0];
+      return { tabId, viewId: view?.id, title: tab.title, workspaceId: view?.workspaceId ?? workspaceRef.current, pinned: Boolean(tab.pinned), ...(tab.groupTag ? { groupTag: tab.groupTag } : {}) };
+    });
+    const stop = installTabMenu();
+    return () => (off(), stop());
+  }, []);
   useEffect(() => {
     const open = (e: Event) => {
       const bar = (e as CustomEvent).detail;

@@ -1,0 +1,679 @@
+{
+  "manifestVersion": 1,
+  "id": "org.key.tabs",
+  "name": "Tabs",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.key",
+    "name": "Key"
+  },
+  "description": "Bookmarks for any tab and saved sets of tabs.",
+  "license": "LicenseRef-Key",
+  "layer": "app",
+  "keyApi": "^0.1",
+  "runtime": {
+    "kind": "rust",
+    "crate": "key-tabs"
+  },
+  "contributes": {
+    "actions": [
+      {
+        "name": "tabs.bookmark.list",
+        "title": "List tab bookmarks",
+        "description": "The workspace's tab bookmarks in their order. Each has its id, title, the tab it reopens (a TabRef) and when it was made.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "ref": {
+                "type": "object"
+              },
+              "created": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "ref",
+              "created"
+            ]
+          }
+        }
+      },
+      {
+        "name": "tabs.bookmark.add",
+        "title": "Bookmark a tab",
+        "description": "Add a bookmark for a tab at the end of the list: a title (1 to 200 characters) and the tab's TabRef. A workspace keeps at most 500 bookmarks.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "title": {
+              "type": "string"
+            },
+            "ref": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "description": "A TabRef: enough to open the view again"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "title",
+            "ref"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "ref": {
+              "type": "object"
+            },
+            "created": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "title",
+            "ref",
+            "created"
+          ]
+        }
+      },
+      {
+        "name": "tabs.bookmark.rename",
+        "title": "Rename a tab bookmark",
+        "description": "Give a bookmark another title (1 to 200 characters). Answers the bookmark.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id",
+            "title"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "ref": {
+              "type": "object"
+            },
+            "created": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "title",
+            "ref",
+            "created"
+          ]
+        }
+      },
+      {
+        "name": "tabs.bookmark.remove",
+        "title": "Remove a tab bookmark",
+        "description": "Remove a bookmark by id. Answers whether there was one to remove.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "removed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "removed"
+          ]
+        }
+      },
+      {
+        "name": "tabs.bookmark.reorder",
+        "title": "Reorder tab bookmarks",
+        "description": "Put the bookmarks the id list names first, in that order; the others keep their order after them. Answers the bookmarks in the new order.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "maxItems": 500
+            }
+          },
+          "required": [
+            "workspaceId",
+            "ids"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "ref": {
+                "type": "object"
+              },
+              "created": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "ref",
+              "created"
+            ]
+          }
+        }
+      },
+      {
+        "name": "tabs.set.list",
+        "title": "List saved tab sets",
+        "description": "The workspace's saved tab sets, newest change first: each one's id, name, how many tabs it holds and when it was saved and changed, without the tabs themselves.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "tabCount": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "created": {
+                "type": "integer"
+              },
+              "updated": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "tabCount",
+              "created",
+              "updated"
+            ]
+          }
+        }
+      },
+      {
+        "name": "tabs.set.get",
+        "title": "Get a saved tab set",
+        "description": "One saved tab set by id, with its tabs as the shell saved them.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "tabs": {
+              "type": "object"
+            },
+            "created": {
+              "type": "integer"
+            },
+            "updated": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "tabs",
+            "created",
+            "updated"
+          ]
+        }
+      },
+      {
+        "name": "tabs.set.save",
+        "title": "Save a tab set",
+        "description": "Save the open tabs as a named set (a name of 1 to 200 characters). With an id, replace that set's name and tabs and keep when it was first saved. A workspace keeps at most 100 sets.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "name": {
+              "type": "string"
+            },
+            "tabs": {
+              "type": "object",
+              "properties": {
+                "groups": {
+                  "type": "array",
+                  "maxItems": 6
+                },
+                "active": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "tagGroups": {
+                  "type": "array"
+                }
+              },
+              "required": [
+                "groups"
+              ],
+              "description": "The shell's saved tabs: its groups (at most six), the active group and tag groups"
+            },
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId",
+            "name",
+            "tabs"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "tabs": {
+              "type": "object"
+            },
+            "created": {
+              "type": "integer"
+            },
+            "updated": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "tabs",
+            "created",
+            "updated"
+          ]
+        }
+      },
+      {
+        "name": "tabs.set.rename",
+        "title": "Rename a saved tab set",
+        "description": "Give a saved tab set another name (1 to 200 characters). Answers the set.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "tabs": {
+              "type": "object"
+            },
+            "created": {
+              "type": "integer"
+            },
+            "updated": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "tabs",
+            "created",
+            "updated"
+          ]
+        }
+      },
+      {
+        "name": "tabs.set.remove",
+        "title": "Remove a saved tab set",
+        "description": "Remove a saved tab set by id. Answers whether there was one to remove.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "const": "all"
+              },
+              "description": "The explicit workspace id; never the aggregate all scope"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "removed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "removed"
+          ]
+        }
+      }
+    ],
+    "menus": [
+      {
+        "menu": "menubar/window",
+        "action": "tabs.bookmark-tab",
+        "title": "Bookmark Tab",
+        "group": "tabs",
+        "order": 1,
+        "when": "workspace.open"
+      },
+      {
+        "menu": "menubar/window",
+        "action": "tabs.bookmarks",
+        "title": "Tab Bookmarks…",
+        "group": "tabs",
+        "order": 2,
+        "when": "workspace.open"
+      },
+      {
+        "menu": "menubar/window",
+        "action": "tabs.save-set",
+        "title": "Save Tabs as a Set…",
+        "group": "tabs",
+        "order": 3,
+        "when": "workspace.open"
+      },
+      {
+        "menu": "menubar/window",
+        "action": "tabs.sets",
+        "title": "Tab Sets…",
+        "group": "tabs",
+        "order": 4,
+        "when": "workspace.open"
+      }
+    ],
+    "quickActions": [
+      {
+        "id": "bookmarks",
+        "title": "Tab bookmarks",
+        "icon": "bookmark",
+        "command": "tabs.bookmarks"
+      },
+      {
+        "id": "tab-sets",
+        "title": "Tab sets",
+        "icon": "tabs",
+        "command": "tabs.sets"
+      }
+    ]
+  },
+  "data": {
+    "version": 1,
+    "collections": [
+      {
+        "name": "bookmarks",
+        "scope": "plugin",
+        "schema": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "sets",
+        "scope": "plugin",
+        "schema": {
+          "type": "object"
+        }
+      }
+    ]
+  },
+  "scheduling": {
+    "commands": [
+      {
+        "command": "tabs_",
+        "class": "interactive"
+      },
+      {
+        "command": "tabs_bookmark_list",
+        "class": "interactive",
+        "keepsGeneration": true
+      },
+      {
+        "command": "tabs_set_list",
+        "class": "interactive",
+        "keepsGeneration": true
+      },
+      {
+        "command": "tabs_set_get",
+        "class": "interactive",
+        "keepsGeneration": true
+      }
+    ]
+  },
+  "owns": {
+    "actions": [
+      "tabs.*"
+    ],
+    "crates": [
+      "key-tabs"
+    ],
+    "commands": [
+      "tabs.bookmark-tab",
+      "tabs.bookmarks",
+      "tabs.save-set",
+      "tabs.sets"
+    ]
+  }
+}
