@@ -128,13 +128,28 @@ pub fn dispatch(cx: &Citations, command: &str, args: &Json) -> Option<Result<Jso
                 } else {
                     key_cite::links::pieces::build_key(&list, &group, &formatted.parts, &formatted.text)?
                 };
-                pieces.push(json!({"group": group, "pieces": built}));
+                // The writers asked for (`as`: html, markdown, text): the citation written by
+                // key-citation-links, so a writer outside Rust only puts it in place.
+                let mut written = serde_json::Map::new();
+                for w in args.get("as").and_then(Json::as_array).into_iter().flatten().filter_map(Json::as_str) {
+                    let v = match w {
+                        "html" => key_cite::links::pieces::to_html(&built),
+                        "markdown" => key_cite::links::pieces::to_markdown(&built),
+                        "text" => key_cite::links::pieces::to_text(&built),
+                        other => return Err(format!("`as` is html, markdown or text, not `{other}`")),
+                    };
+                    written.insert(w.to_string(), Json::String(v));
+                }
+                pieces.push(json!({"group": group, "pieces": built, "written": written}));
             }
             let mut value = serde_json::to_value(out).map_err(|e| e.to_string())?;
             if let Some(list) = value["citations"].as_array_mut() {
                 for (c, p) in list.iter_mut().zip(pieces) {
                     c["group"] = p["group"].clone();
                     c["pieces"] = p["pieces"].clone();
+                    if p["written"].as_object().is_some_and(|w| !w.is_empty()) {
+                        c["written"] = p["written"].clone();
+                    }
                 }
             }
             value["hrefs"] = json!(hrefs);
@@ -148,6 +163,13 @@ pub fn dispatch(cx: &Citations, command: &str, args: &Json) -> Option<Result<Jso
             let mut resolved = key_cite::links::resolve(&link, &workspace, |id| library.store.source(id).map(|s| s.is_some_and(|s| s.trashed_at.is_none())))?;
             resolved["anchor"] = json!(key_cite::links::citation_anchor(&href));
             json_output(resolved)
+        })(),
+        // A document's citation links read back as citations (one link per work, joined by their
+        // group), for writers outside Key that read documents (the browser extension).
+        "store_cite_group" => (|| {
+            let seen: Vec<key_cite::links::pieces::Seen> = arg(args, "links")?;
+            if seen.len() > 20000 { return Err("Too many links in one request".into()); }
+            json_output(json!({"groups": key_cite::links::pieces::reconcile(&seen)}))
         })(),
         // Public links, built once in Rust for notes, Office, copy and the browser bridge.
         "store_cite_links" => (|| {

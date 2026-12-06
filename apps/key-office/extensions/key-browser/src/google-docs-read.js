@@ -62,7 +62,15 @@
       // One link is exported as several runs when its formatting changes inside it.
       const run = a.closest('span') ?? a;
       if (previous && previous.href === href && previous.run.nextElementSibling === run) { previous.text += a.textContent; previous.run = run; continue; }
-      previous = { index: citations.length, href, items, text: a.textContent, run };
+      // One link per work: the text since the link before in the same paragraph, so Key can
+      // join a citation's links back into it.
+      let between;
+      if (previous && previous.run.parentElement === run.parentElement) {
+        let t = '', n = previous.run.nextSibling;
+        while (n && n !== run && t.length <= 16) { t += n.textContent ?? ''; n = n.nextSibling; }
+        if (n === run && t.length <= 16) between = t.replace(/\u00a0/g, ' ');
+      }
+      previous = { index: citations.length, href, items, text: a.textContent, run, ...(between !== undefined ? { between } : {}) };
       citations.push(previous);
       if (citations.length >= 5000) break;
     }

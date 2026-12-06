@@ -139,4 +139,15 @@ fn a_citation_renders_one_link_per_work() {
     let groups = key_cite::links::pieces::reconcile(&seen);
     assert_eq!(groups.len(), 1);
     assert_eq!(serde_json::json!(groups[0].items), items);
+    // Written by the module for writers outside Key (the browser extension, the clipboard).
+    let out = plugins.dispatch("store_cite_render", &json!({"citations": [{"items": items, "group": "g7"}], "bibliography": false, "as": ["html", "markdown"]})).unwrap().unwrap();
+    let w = &out["citations"][0]["written"];
+    assert_eq!(w["html"].as_str().unwrap(), key_cite::links::pieces::to_html(&pieces));
+    assert_eq!(w["markdown"].as_str().unwrap().matches("](key://source/").count(), 2, "{w}");
+    assert!(plugins.dispatch("store_cite_render", &json!({"citations": [{"items": items}], "as": ["rtf"]})).unwrap().is_err());
+    // Read back by the action writers outside Key call: one citation.
+    let links: Vec<_> = pieces.iter().enumerate().map(|(i, p)| json!({"href": p.href, "text": p.text, "between": if i == 0 { serde_json::Value::Null } else { json!("") }})).collect();
+    let read = plugins.dispatch("store_cite_group", &json!({"links": links})).unwrap().unwrap();
+    assert_eq!(read["groups"].as_array().unwrap().len(), 1, "{read}");
+    assert_eq!((read["groups"][0]["group"].as_str(), read["groups"][0]["links"].clone()), (Some("g7"), json!([0, 1])));
 }

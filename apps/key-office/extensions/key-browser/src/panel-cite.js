@@ -264,9 +264,10 @@
     async function copyCitation() {
       try {
         if (!preview) await format(); if (!preview) return;
-        const a = el('a', '', preview.text); a.href = preview.href;
+        // One link per work, as Key wrote them, when it did; else the citation's one link.
+        const written = K.citationWritten(preview), a = el('a', '', preview.text); a.href = preview.href;
         const clipboard = doc.defaultView.navigator.clipboard, Item = doc.defaultView.ClipboardItem;
-        if (clipboard.write && Item) await clipboard.write([new Item({ 'text/html': new Blob([a.outerHTML], { type: 'text/html' }), 'text/plain': new Blob([preview.text], { type: 'text/plain' }) })]);
+        if (clipboard.write && Item) await clipboard.write([new Item({ 'text/html': new Blob([written ? written.html : a.outerHTML], { type: 'text/html' }), 'text/plain': new Blob([preview.text], { type: 'text/plain' }) })]);
         else await clipboard.writeText(`${preview.text} ${preview.href}`);
         report('Citation copied with its Key link', 'success');
       } catch { error.textContent = 'The browser refused clipboard access. Use Insert after clicking in your document.'; }

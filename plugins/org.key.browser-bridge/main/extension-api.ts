@@ -201,7 +201,7 @@ export function draftInput(raw: unknown): SaveDraft {
 
 /** A scanned document: citation groups naming sources by Key id or by cite key. */
 export interface DocumentItem extends Omit<CitationItem, "id"> { id?: string; key?: string }
-export interface DocumentInput { workspaceId?: string; service: "overleaf" | "google-docs" | "editor"; citations: { id: string; text: string; items: DocumentItem[] }[]; bibliography: string[]; style?: string; locale?: string }
+export interface DocumentInput { workspaceId?: string; service: "overleaf" | "google-docs" | "editor"; citations: { id: string; text: string; items: DocumentItem[]; href?: string; between?: string }[]; bibliography: string[]; style?: string; locale?: string }
 export function documentInput(raw: unknown): DocumentInput {
   const v = raw as Record<string, unknown> | null;
   if (!v || typeof v !== "object") throw Error("Invalid document");
@@ -219,7 +219,11 @@ export function documentInput(raw: unknown): DocumentInput {
       if (i?.suppressAuthor === true) item.suppressAuthor = true;
       return item;
     });
-    return { id: text(c?.id, 200, "citation ID"), text: text(c?.text ?? "", 2000, "citation text"), items };
+    // A linked citation's address and the text since the link before (one link per work: Key
+    // joins a group's links back into one citation).
+    const href = c?.href === undefined ? undefined : text(c.href, 16000, "citation link");
+    const between = typeof c?.between === "string" ? text(c.between, 200, "text between citations") : undefined;
+    return { id: text(c?.id, 200, "citation ID"), text: text(c?.text ?? "", 2000, "citation text"), items, ...(href ? { href } : {}), ...(between !== undefined ? { between } : {}) };
   });
   if (!Array.isArray(v.bibliography ?? []) || ((v.bibliography ?? []) as unknown[]).length > 5000) throw Error("Invalid bibliography");
   const bibliography = ((v.bibliography ?? []) as unknown[]).map(e => text(e, 4000, "bibliography entry"));

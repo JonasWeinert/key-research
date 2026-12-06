@@ -102,7 +102,7 @@
     if (typeof citation?.text !== "string" || !citation.text) throw Error("Key returned an empty citation");
     if (!rich) { const text = K.citationText(citation, args.settings); return { text, html: escapeHtml(text), probe: text }; }
     const href = safeHref(citation);
-    return { text: citation.text, html: `<a href="${escapeHtml(href)}">${escapeHtml(citation.text)}</a>`, probe: citation.text, href };
+    return { text: citation.text, html: K.citationHtml(citation, doc), probe: citation.text, href };
   }
   const span = (state, args) => {
     const from = state.from - (args.removePrefix ?? 0);
@@ -315,22 +315,26 @@
   };
   // Replace one linked citation (its DOM link runs) with new text and link.
   K.replaceRichCitation = async function (found, c, update) {
-    const citation = { text: update.text, href: update.href };
+    const citation = { text: update.text, href: update.href, ...(update.pieces ? { pieces: update.pieces, html: update.html, markdown: update.markdown, ids: c.items?.map(i => i.id).filter(Boolean) } : {}) };
+    // One link per work when Key wrote them (each link checked), else one link.
+    const parts = K.citationWritten(citation) ? update.pieces.map(p => ({ text: p.text, href: p.href ? safeHref({ ...citation, href: p.href }) : "" })) : [{ text: update.text, href: safeHref(citation) }];
     if (found.kind === "prosemirror") {
       const v = found.view, from = v.posAtDOM(c.nodes[0], 0), to = v.posAtDOM(c.nodes.at(-1), c.nodes.at(-1).childNodes.length);
       const mark = v.state.schema.marks.link; if (!mark) throw Error("No link support");
-      v.dispatch(v.state.tr.replaceWith(from, to, v.state.schema.text(update.text, [mark.create({ href: safeHref(citation) })])).setMeta("closeHistory$", true));
+      const nodes = parts.filter(p => p.text).map(p => v.state.schema.text(p.text, p.href ? [mark.create({ href: p.href })] : []));
+      v.dispatch(v.state.tr.replaceWith(from, to, nodes).setMeta("closeHistory$", true));
       return;
     }
     if (found.kind === "ckeditor5") {
       const ed = found.view, dom = c.nodes[0].ownerDocument.createRange(); dom.setStartBefore(c.nodes[0]); dom.setEndAfter(c.nodes.at(-1));
       const range = ed.editing.mapper.toModelRange(ed.editing.view.domConverter.domRangeToView(dom));
-      ed.model.change(writer => { writer.setSelection(range); ed.model.insertContent(writer.createText(update.text, { linkHref: safeHref(citation) })); });
+      ed.model.change(writer => { writer.setSelection(range); const frag = writer.createDocumentFragment(); for (const p of parts.filter(p => p.text)) writer.append(writer.createText(p.text, p.href ? { linkHref: p.href } : {}), frag); ed.model.insertContent(frag); });
       return;
     }
     const el = found.root, measure = el.ownerDocument.createRange();
     measure.selectNodeContents(el); measure.setEndBefore(c.nodes[0]);
-    const from = measure.toString().length, to = from + c.nodes.reduce((n, a) => n + a.textContent.length, 0);
+    const whole = el.ownerDocument.createRange(); whole.setStartBefore(c.nodes[0]); whole.setEndAfter(c.nodes.at(-1));
+    const from = measure.toString().length, to = from + whole.toString().length;
     const adapter = adapters.find(a => a.kind === found.kind) ?? adapters.at(-1);
     await inputInsert({ root: el, kind: found.kind, framework: !!adapter.framework, state: { text: el.textContent, from, to } }, { citation }, adapter.label ?? "This editor");
   };

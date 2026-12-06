@@ -4,6 +4,7 @@
   const links = root.KeyCitationLinks ?? (typeof module !== "undefined" ? require("./citation-links.ts") : null);
   K.cm6View = content => content?.cmTile?.root?.view ?? content?.cmView?.view ?? content?.cmView?.rootView?.view;
   K.citationHref = citation => { if (!links) throw Error("The citation link module is unavailable; reload the page"); return links.citationHref(citation); };
+  K.citationWritten = citation => { if (!links) throw Error("The citation link module is unavailable; reload the page"); return links.citationWritten(citation); };
   K.pageCapabilities = function (tab = {}) {
     let url;
     try { url = new URL(tab.url); } catch { /* privileged / blank page */ }

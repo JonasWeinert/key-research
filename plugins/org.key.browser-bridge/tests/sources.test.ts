@@ -169,7 +169,7 @@ it("hands citation options and style to Rust unchanged and uses the same group f
  const action=vi.fn(async(n:string)=>n==='library.cite.render'?{citations:[{text:'Rust formatted'}],missing:[]}:n==='library.cite.links'?['https://cite.test/r/-']:n==='library.citationKey.get'?{key:'doe2024'}:n==='library.bibliography.copy'?'@article{doe2024}':n==='library.cite.styles'?{styles:[{id:'apa'}],locales:[{code:'en-GB'}],folder:'/private/styles'}:null);
  const service=browserExtensionApi({invoke:invoke as any,action:action as any,workspace,changed(){}});
  expect(await service.cite(['s'],'w',{items,style:'apa',locale:'en-GB'})).toMatchObject({text:'Rust formatted',items});
- expect(action).toHaveBeenCalledWith('library.cite.render',{workspaceId:'w',citations:[{items}],bibliography:true,style:'apa',locale:'en-GB'});expect(action).toHaveBeenCalledWith('library.cite.links',{workspaceId:'w',citations:[{items}]});expect(invoke).not.toHaveBeenCalled();
+ expect(action).toHaveBeenCalledWith('library.cite.render',{workspaceId:'w',citations:[{items}],bibliography:true,links:true,as:['html','markdown'],style:'apa',locale:'en-GB'});expect(action).toHaveBeenCalledWith('library.cite.links',{workspaceId:'w',citations:[{items}]});expect(invoke).not.toHaveBeenCalled();
  expect(await service.styles!('w')).not.toHaveProperty('folder');expect(action).toHaveBeenCalledWith('library.cite.styles',{workspaceId:'w'});
 });
 

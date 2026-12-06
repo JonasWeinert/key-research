@@ -26,9 +26,14 @@
       const keys = [...m[1].matchAll(/@([\w:.#$%&\-+?<>~/]*[\w])/g)].map(k => k[1]);
       if (keys.length) found.push({ from: m.index, to: m.index + m[0].length, keys, text: m[0], format: "pandoc" });
     }
+    let previous = null;
     for (const m of text.matchAll(MARKDOWN)) {
       const href = m[2].replace(/%28/g, "(").replace(/%29/g, ")"), items = K.citationLinkItems(href);
-      if (items) found.push({ from: m.index, to: m.index + m[0].length, items, href, text: m[1], format: "markdown" });
+      if (!items) { previous = null; continue; }
+      // One link per work: the text since the link before, so Key can join a citation's links.
+      const gap = previous === null ? null : text.slice(previous, m.index);
+      found.push({ from: m.index, to: m.index + m[0].length, items, href, text: m[1], format: "markdown", ...(gap !== null && gap.length <= 16 && !gap.includes("\n") ? { between: gap } : {}) });
+      previous = m.index + m[0].length;
     }
     return found.sort((a, b) => a.from - b.from).slice(0, 5000).map((c, index) => ({ ...c, index }));
   };
@@ -40,7 +45,15 @@
       if (!items) { last = null; continue; }
       // Editors split one link into several runs when formatting changes inside it.
       if (last && last.href === a.href && last.node.nextSibling === a) { last.text += a.textContent; last.nodes.push(a); last.node = a; continue; }
-      last = { href: a.href, items, text: a.textContent, node: a, nodes: [a] };
+      // One link per work: the text since the link before in the same block, so Key can join a
+      // citation's links back into it.
+      let between;
+      if (last && last.node.parentNode === a.parentNode) {
+        const gap = a.ownerDocument.createRange(); gap.setStartAfter(last.node); gap.setEndBefore(a);
+        const t = gap.toString();
+        if (t.length <= 16 && !t.includes("\n")) between = t;
+      }
+      last = { href: a.href, items, text: a.textContent, node: a, nodes: [a], ...(between !== undefined ? { between } : {}) };
       out.push(last);
       if (out.length >= 5000) break;
     }
@@ -73,7 +86,7 @@
   K.documentScan = function (doc, args = {}) {
     if (K.overleafProject(doc.location?.href)) return K.overleafScan(doc, args);
     const found = current(doc), scan = scanFound(found);
-    return { service: "editor", kind: found.kind, citations: scan.citations.map(({ id, text, href, items }) => ({ id, text, ...(href ? { href } : {}), items })), bibliography: { present: false, entries: [] } };
+    return { service: "editor", kind: found.kind, citations: scan.citations.map(({ id, text, href, items, between }) => ({ id, text, ...(href ? { href } : {}), ...(typeof between === "string" ? { between } : {}), items })), bibliography: { present: false, entries: [] } };
   };
   // Rewrite scanned citations' text after a style change. Text editors change in one
   // transaction (one undo step); rich editors per citation, through the same paths as insert.
@@ -81,9 +94,13 @@
     const updates = (Array.isArray(args.updates) ? args.updates : []).filter(u => typeof u?.id === "string" && typeof u.text === "string" && u.text);
     if (K.overleafProject(doc.location?.href)) return { updated: 0, notice: "LaTeX citations are formatted when Overleaf compiles; nothing to refresh." };
     const found = current(doc), scan = scanFound(found), byId = new Map(scan.citations.map(c => [c.id, c]));
-    const targets = updates.map(u => ({ u, c: byId.get(u.id) })).filter(t => t.c);
+    // One link per work: a citation spans its links (`links`), from its first to its last.
+    const span = u => { const c = byId.get(u.id); if (!c) return undefined; const all = (Array.isArray(u.links) ? u.links : [u.id]).map(id => byId.get(id)).filter(Boolean); const last = all.at(-1) ?? c; return { ...c, to: last.to ?? c.to, nodes: all.length > 1 ? all.flatMap(x => x.nodes ?? []) : c.nodes }; };
+    const targets = updates.map(u => ({ u, c: span(u) })).filter(t => t.c);
     if (scan.text) {
       const changes = targets.filter(t => t.c.format === "markdown").map(({ u, c }) => {
+        const written = u.pieces ? K.citationWritten({ ...u, href: u.href ?? c.href }) : undefined;
+        if (written) return { from: c.from, to: c.to, insert: written.markdown };
         const href = u.href ? K.citationHref({ href: u.href }) : c.href;
         return { from: c.from, to: c.to, insert: `[${u.text.replace(/[\\\[\]]/g, "\\$&")}](${href.replace(/[()]/g, ch => ch === "(" ? "%28" : "%29")})` };
       }).sort((a, b) => b.from - a.from);
@@ -92,7 +109,7 @@
     }
     let updated = 0;
     for (const { u, c } of targets.sort((a, b) => b.c.index - a.c.index)) {
-      try { await K.replaceRichCitation(found, c, { text: u.text, href: u.href ?? c.href }); updated++; } catch { /* partial success is reported */ }
+      try { await K.replaceRichCitation(found, c, { text: u.text, href: u.href ?? c.href, ...(u.pieces ? { pieces: u.pieces, html: u.html, markdown: u.markdown } : {}) }); updated++; } catch { /* partial success is reported */ }
     }
     return { updated, ...(updated < updates.length ? { notice: `${updates.length - updated} citation${updates.length - updated === 1 ? "" : "s"} could not be updated in this editor.` } : {}) };
   };

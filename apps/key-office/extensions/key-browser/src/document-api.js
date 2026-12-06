@@ -53,7 +53,7 @@
     }
     async function before() { try { return await Promise.race([read(), new Promise((_, reject) => setTimeout(() => reject(Error('slow')), 2500))]); } catch { return null; } }
     const docsDocument = scan => ({
-      service: 'google-docs', citations: scan.citations.map(c => ({ id: K.citationId(c.index, c), text: c.text, href: c.href, items: c.items.map(({ workspaceId: _w, ...item }) => item) })),
+      service: 'google-docs', citations: scan.citations.map(c => ({ id: K.citationId(c.index, c), text: c.text, href: c.href, ...(typeof c.between === 'string' ? { between: c.between } : {}), items: c.items.map(({ workspaceId: _w, ...item }) => item) })),
       bibliography: { present: scan.bibliography.present, entries: (scan.bibliography.entries ?? []).map(e => e.text), ...(scan.bibliography.present ? { heading: scan.bibliography.heading, managed: scan.bibliography.managed } : {}) },
     });
 
@@ -84,7 +84,13 @@
       if (!updates.length) return { updated: 0 };
       if (docs()) {
         const current = docsDocument(await read()), byId = new Map(current.citations.map(c => [c.id, c]));
-        const changes = updates.filter(u => byId.has(u.id)).map(u => ({ from: byId.get(u.id).href, to: u.href ?? byId.get(u.id).href, text: u.text }));
+        // One link per work: each of the citation's links gets its own work's piece; a citation
+        // whose number of links changed is rewritten as one link (the first's) until re-inserted.
+        const changes = updates.filter(u => byId.has(u.id)).flatMap(u => {
+          const links = (Array.isArray(u.links) ? u.links : [u.id]).map(id => byId.get(id)).filter(Boolean), pieces = (u.pieces ?? []).filter(p => p.href);
+          if (pieces.length && pieces.length === links.length && u.pieces.every(p => p.href)) return links.map((c, i) => ({ from: c.href, to: pieces[i].href, text: pieces[i].text }));
+          return [{ from: byId.get(u.id).href, to: u.href ?? byId.get(u.id).href, text: u.text }];
+        });
         const result = await host.docsApi({ refresh: changes });
         if (result.notConfigured) return { updated: 0, notice: 'Google Docs citations can be refreshed in place with Docs API access: add an OAuth client ID in Key’s extension options. Otherwise insert them again.' };
         if (!result.ok) throw Error(result.error || 'Google Docs refused the update');

@@ -26,6 +26,29 @@ describe("browser Document view", () => {
     expect(state.citations[1].href).toBe("https://cite.test/b"); expect(state.citations[2].items[0]).toEqual({ id: "deleted", missing: true });
     expect(state.missing).toEqual(["deleted"]); expect(state.changes).toEqual({ citations: 1, bibliography: 1 });
   });
+  it("joins a citation's links, one per work, back into one citation and renders it with its group", async () => {
+    const a = "https://cite.test/r/-?k=s1&w=w&m=e30&cite=x&g=g1&n=0", b = "https://cite.test/r/-?k=s2&w=w&m=e30&cite=x&g=g1&n=1";
+    const action = vi.fn(async (name: string, args: any) => {
+      if (name === "library.cite.group") {
+        expect(args.links).toEqual([{ href: a, text: "(Doe, 2024; " }, { href: b, text: "WHO)", between: "" }]);
+        return { groups: [{ links: [0, 1], group: "g1", items: [{ id: "s1", locator: "4" }, { id: "s2" }], text: "(Doe, 2024; WHO)", legacy: false, repair: false }] };
+      }
+      if (name === "library.source.list") return { items: sources };
+      if (name === "library.cite.render") {
+        expect(args.citations).toEqual([{ items: [{ id: "s1", locator: "4" }, { id: "s2" }], group: "g1" }]);
+        expect(args.as).toEqual(["html", "markdown"]);
+        return { citations: [{ text: "(Doe, 2024, p. 4; WHO)", pieces: [{ text: "(Doe, 2024, p. 4; ", href: a }, { text: "WHO)", href: b }], group: "g1", written: { html: "<a>…</a>", markdown: "[…](…)" } }], hrefs: ["https://cite.test/one"], bibliography: { entries: [], text: "", html: "" }, missing: [] };
+      }
+      throw Error(name);
+    });
+    const input = documentInput({ service: "editor", bibliography: [], citations: [
+      { id: "c1", text: "(Doe, 2024; ", href: a, items: [{ id: "s1", locator: "4" }, { id: "s2" }] },
+      { id: "c2", text: "WHO)", href: b, between: "", items: [{ id: "s1", locator: "4" }, { id: "s2" }] },
+    ] });
+    const state = await documentState(action as any, workspace, input);
+    expect(state.citations).toHaveLength(1);
+    expect(state.citations[0]).toMatchObject({ id: "c1", links: ["c1", "c2"], changed: true, href: a, html: "<a>…</a>", markdown: "[…](…)" });
+  });
   it("treats Overleaf's .bib as the bibliography and leaves LaTeX citations to LaTeX", async () => {
     const action = vi.fn(async (name: string, args: any) => {
       if (name === "library.citationKey.sources") { expect(args).toEqual({ workspaceId: "w", keys: ["doe2024", "who", "nobody"] }); return ["s1", "s2", null]; }
