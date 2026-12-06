@@ -1564,3 +1564,141 @@ fn the_identification_backfill_reads_only_what_is_left_from_its_index() {
     assert_eq!(store.next_backfill_identification().unwrap(), None);
     assert_eq!(store.backfill_status().unwrap().identify, 0);
 }
+
+/// Checkpoint C1: annotations a pre-v2 build wrote (a library from before migration 27, rows
+/// written raw, bypassing the v2 writer) read as v2 through the app's read paths
+/// (`annotations`, which `annotation.highlight.list` reads, and `query_annotations`, which
+/// `annotation.query` reads), pass v2 validation, read the same twice and stay v2 written back.
+#[test]
+fn old_annotation_payloads_read_correctly_as_v2() {
+    register_vector_extension();
+    let dir = tempfile::tempdir().unwrap();
+    // Every colour a reader wrote before the palette, and the palette id it reads as.
+    let colours: &[(Option<&str>, &str)] =
+        &[(Some("yellow"), "orange"), (Some(" yellow "), "orange"), (None, "orange"), (Some(""), "orange"), (Some("  "), "orange"), (Some("orange"), "orange"), (Some("green"), "green"), (Some("blue"), "blue"), (Some("pink"), "pink"), (Some("purple"), "purple")];
+    let dialect = "**bold** _italic_ `code`";
+    let pdf_range = json!({"start":{"page":2,"index":4},"end":{"page":2,"index":9}});
+    let pdf_pages = json!({"version":1,"pages":[{"page":3,"bounds":[{"left":1.0,"top":2.0,"right":3.0,"bottom":4.0}]}]});
+    let web_anchor = json!({"version":1,"kind":"web","selectors":[{"type":"TextQuoteSelector","exact":"forty sites","prefix":"we sample ","suffix":" in all"},{"type":"TextPositionSelector","start":10,"end":21}]});
+    let mut old: Vec<(String, Json)> = Vec::new();
+    for (i, (colour, _)) in colours.iter().enumerate() {
+        let mut p = json!({"id": format!("c{i}"), "documentId": "s", "range": pdf_range, "text": "quote", "createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-01-01T00:00:00Z"});
+        if let Some(colour) = colour {
+            p["color"] = json!(colour);
+        }
+        old.push((format!("c{i}"), p));
+    }
+    // The PDF reader: a range highlight with a comment in the old dialect, and its anchored form.
+    old.push(("pdf-range".into(), json!({"id":"pdf-range","documentId":"s","range":pdf_range,"text":"quote","color":"yellow","comment":dialect,"createdAt":"t","updatedAt":"t"})));
+    old.push(("pdf-pages".into(), json!({"id":"pdf-pages","documentId":"s","range":pdf_range,"anchor":pdf_pages,"text":"quote","color":"blue","createdAt":"t","updatedAt":"t"})));
+    // The web reader's text-quote anchor (its `web` form).
+    old.push(("web".into(), json!({"id":"web","documentId":"s","text":"forty sites","color":"green","anchor":web_anchor,"comment":dialect,"createdAt":"t","updatedAt":"t"})));
+    // The media reader: a time anchor and a region anchor (numbers for dates).
+    old.push(("time".into(), json!({"id":"time","documentId":"s","anchor":{"kind":"time","start":12.5,"end":20.0},"text":"said","color":"pink","createdAt":1,"updatedAt":1})));
+    old.push(("time-open".into(), json!({"id":"time-open","documentId":"s","anchor":{"kind":"time","start":0.0},"text":"","color":"yellow","createdAt":1,"updatedAt":1})));
+    old.push(("region".into(), json!({"id":"region","documentId":"s","anchor":{"kind":"region","x":0.1,"y":0.2,"width":0.3,"height":0.4},"text":"","color":"purple","createdAt":1,"updatedAt":1})));
+    // Kinds: the web reader's mark kinds, an unknown spelling, and lists that are not lists.
+    old.push(("underline".into(), json!({"id":"underline","documentId":"s","kind":"underline","text":"x","color":"blue","anchor":web_anchor})));
+    old.push(("strike".into(), json!({"id":"strike","documentId":"s","kind":"strike","text":"x","color":"blue","anchor":web_anchor})));
+    old.push(("odd-kind".into(), json!({"id":"odd-kind","documentId":"s","kind":"squiggly","text":"x","range":pdf_range})));
+    old.push(("odd-lists".into(), json!({"id":"odd-lists","documentId":"s","text":"x","range":pdf_range,"tags":"method","mergedFrom":null})));
+    {
+        let conn = Connection::open(dir.path().join("key.db")).unwrap();
+        duplicates::register(&conn).unwrap();
+        find::register_database_subject_titles(&conn).unwrap();
+        for sql in &MIGRATIONS[..26] {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.execute_batch("PRAGMA user_version = 26").unwrap();
+        conn.execute("INSERT INTO sources(id, kind, title, added_at, updated_at) VALUES ('s', 'pdf', 'Old', 0, 0)", []).unwrap();
+        for (n, (id, payload)) in old.iter().enumerate() {
+            conn.execute("INSERT INTO annotations(id, source_id, payload, updated_at) VALUES (?1, 's', ?2, ?3)", params![id, payload.to_string(), n as i64]).unwrap();
+        }
+    }
+    let store = Store::open(dir.path()).unwrap();
+    let read = store.annotations("s").unwrap();
+    assert_eq!(read.len(), old.len());
+    let by_id = |list: &[Json], id: &str| list.iter().find(|a| a["id"] == id).unwrap_or_else(|| panic!("{id} not read")).clone();
+    let columns = |id: &str| store.db().unwrap().query_row("SELECT kind, color FROM annotations WHERE id = ?", [id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))).unwrap();
+
+    // Every one: v2, valid, reads the same twice, keeps what its reader wrote.
+    assert_eq!(store.annotations("s").unwrap(), read, "reading twice is stable");
+    for (id, payload) in &old {
+        let a = by_id(&read, id);
+        assert_eq!(a["v"], 2, "{id}");
+        assert!(a["tags"].is_array() && a["mergedFrom"].is_array(), "{id}: {a}");
+        let typed = annotations::validate(a.clone()).unwrap_or_else(|err| panic!("{id}: {err}"));
+        assert_eq!(typed.to_json(), a, "{id}: validation changes nothing");
+        assert_eq!(annotations::upgrade(a.clone()), a, "{id}: upgrading again changes nothing");
+        for field in ["documentId", "text", "comment", "range", "createdAt", "updatedAt"] {
+            assert_eq!(a.get(field), payload.get(field), "{id}: {field} kept");
+        }
+    }
+
+    // Colours: each old name is its palette id, in the payload and in the column.
+    for (i, (colour, palette)) in colours.iter().enumerate() {
+        let id = format!("c{i}");
+        assert_eq!(by_id(&read, &id)["color"], *palette, "{colour:?}");
+        assert_eq!(columns(&id), ("highlight".to_string(), palette.to_string()), "{colour:?}");
+    }
+
+    // Kinds: none is a highlight, a region anchor is a region, a kind it knows is kept.
+    for (id, kind) in [("pdf-range", "highlight"), ("pdf-pages", "highlight"), ("web", "highlight"), ("time", "highlight"), ("region", "region"), ("underline", "underline"), ("strike", "strike"), ("odd-kind", "highlight")] {
+        assert_eq!(by_id(&read, id)["kind"], kind, "{id}");
+        assert_eq!(columns(id).0, kind, "{id}");
+    }
+
+    // Anchors: the tagged union.
+    let typed = |id: &str| annotations::validate(by_id(&read, id)).unwrap();
+    let range = typed("pdf-range");
+    assert_eq!((range.anchor_kind(), range.page(), range.anchor.is_none()), (Some("pdf-text"), Some(2), true), "a range highlight is anchored by its range");
+    let pages = typed("pdf-pages");
+    assert_eq!((pages.anchor_kind(), pages.page()), (Some("pdf-text"), Some(3)));
+    let mut expected = pdf_pages.clone();
+    expected["kind"] = json!("pdf-text");
+    assert_eq!(pages.anchor.as_ref().unwrap(), &expected, "pages and bounds kept, kind added");
+    let web = typed("web");
+    assert_eq!((web.anchor_kind(), web.anchor.as_ref().unwrap()), (Some("web"), &web_anchor), "the web reader's text-quote anchor is kept as written");
+    assert_eq!(typed("time").anchor.unwrap(), json!({"kind":"time","start":12.5,"end":20.0}));
+    assert_eq!(typed("time-open").anchor.unwrap(), json!({"kind":"time","start":0.0}));
+    assert_eq!(typed("region").anchor_kind(), Some("region"));
+
+    // Comments in the old dialect are note Markdown as they stand.
+    assert_eq!(by_id(&read, "pdf-range")["comment"], dialect);
+    assert_eq!(by_id(&read, "web")["comment"], dialect);
+
+    // Missing or malformed lists read as empty.
+    let lists = by_id(&read, "odd-lists");
+    assert_eq!((lists["tags"].clone(), lists["mergedFrom"].clone()), (json!([]), json!([])));
+
+    // annotation.query reads the same v2 payloads and filters old rows by their palette ids.
+    let page = store.query_annotations(&annotations::Query { limit: Some(2000), ..Default::default() }).unwrap();
+    assert_eq!(page.total, old.len());
+    for found in &page.items {
+        assert_eq!(found.annotation, by_id(&read, found.annotation["id"].as_str().unwrap()));
+    }
+    let ids = |q: annotations::Query| {
+        let mut ids: Vec<String> = store.query_annotations(&q).unwrap().items.into_iter().map(|f| f.annotation["id"].as_str().unwrap().to_string()).collect();
+        ids.sort();
+        ids
+    };
+    assert_eq!(ids(annotations::Query { colors: vec!["pink".into()], ..Default::default() }), ["c8", "time"]);
+    assert_eq!(ids(annotations::Query { kinds: vec!["region".into()], ..Default::default() }), ["region"]);
+    assert_eq!(ids(annotations::Query { text: Some("italic".into()), ..Default::default() }), ["pdf-range", "web"]);
+    // Orange: every no-colour, blank or yellow row, and the one written orange.
+    assert_eq!(ids(annotations::Query { colors: vec!["orange".into()], ..Default::default() }), ["c0", "c1", "c2", "c3", "c4", "c5", "odd-kind", "odd-lists", "pdf-range", "time-open"]);
+
+    // Written back as read, they stay v2 and read the same.
+    store.apply_annotations("s", &read, &[]).unwrap();
+    let raw: Vec<Json> = {
+        let db = store.db().unwrap();
+        let mut s = db.prepare("SELECT payload FROM annotations WHERE source_id = 's'").unwrap();
+        s.query_map([], |r| r.get::<_, String>(0)).unwrap().map(|p| serde_json::from_str(&p.unwrap()).unwrap()).collect()
+    };
+    assert!(raw.iter().all(|p| p["v"] == 2), "stored as v2");
+    let again = store.annotations("s").unwrap();
+    for a in &read {
+        assert_eq!(&by_id(&again, a["id"].as_str().unwrap()), a);
+    }
+}
+
