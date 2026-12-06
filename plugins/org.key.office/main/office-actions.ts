@@ -123,6 +123,9 @@ const KEY_ACTIONS: (ActionSpec & { run(r: OfficeActions, p: Params): Promise<unk
   },
 ];
 
+/** The actions Key composes here rather than the office host runs (by their host names). */
+export const KEY_ACTION_NAMES: readonly string[] = KEY_ACTIONS.map((a) => a.name);
+
 export class OfficeActions {
   private catalog?: Promise<ActionSpec[]>;
 
