@@ -2718,15 +2718,14 @@ async function overleafCite(w: ShellWindow, view: OwnedView) {
 }
 /** Key's citation finder in a window of its own, over another app: Key Cite in Word asks for it
  *  (office.citation.pick), as Zotero's quick format bar comes up over Word. One at a time: a new
- *  request cancels the one still open. Picked or cancelled, Key steps back to the app that asked
- *  when it was not in front before. */
+ *  request cancels the one still open. On macOS it is a non-activating panel: the app that asked
+ *  stays in front, and Key's own windows stay where they were. */
 interface CiteFinderRequest { workspaceId: string; options: Record<string, unknown> }
 let citeFinder: { window: BrowserWindow; request: CiteFinderRequest; settle(items: unknown[] | null): void } | undefined;
 /** The citation finder's own window: it searches every workspace, as the picker does in Key. */
 const isCiteFinder = (sender: number) => !!citeFinder && !citeFinder.window.isDestroyed() && citeFinder.window.webContents.id === sender;
 function openCiteFinder(request: CiteFinderRequest): Promise<unknown[] | null> {
   citeFinder?.settle(null);
-  const wasInFront = BrowserWindow.getFocusedWindow() !== null;
   const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   const width = Math.min(820, area.width - 40),
     height = Math.min(600, area.height - 40);
@@ -2742,7 +2741,9 @@ function openCiteFinder(request: CiteFinderRequest): Promise<unknown[] | null> {
     skipTaskbar: true,
     show: false,
     title: request.options.mode === "edit" ? "Edit citation" : "Insert citation",
-    ...(process.platform === "darwin" ? { vibrancy: "hud" as const, visualEffectState: "active" as const, backgroundColor: "#00000000", roundedCorners: true } : {}),
+    // A panel (NSPanel, non-activating) on macOS: it comes up over Word or the browser and takes
+    // the keyboard without bringing Key's own windows forward with it.
+    ...(process.platform === "darwin" ? { type: "panel" as const, vibrancy: "hud" as const, visualEffectState: "active" as const, backgroundColor: "#00000000", roundedCorners: true } : {}),
     webPreferences: WINDOW_OPTIONS.webPreferences,
   });
   return new Promise((resolve) => {
@@ -2753,12 +2754,10 @@ function openCiteFinder(request: CiteFinderRequest): Promise<unknown[] | null> {
       if (citeFinder?.window === win) citeFinder = undefined;
       resolve(items);
       if (!win.isDestroyed()) win.close();
-      if (!wasInFront && process.platform === "darwin" && !BrowserWindow.getAllWindows().some((w) => w !== win && w.isFocused())) app.hide();
     };
     citeFinder = { window: win, request, settle };
     win.once("ready-to-show", () => {
       win.show();
-      if (process.platform === "darwin") app.focus({ steal: true });
       win.focus();
     });
     win.on("closed", () => settle(null));
