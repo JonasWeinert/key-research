@@ -197,6 +197,21 @@ export function browserExtensionApi(o: {
       const byId = new Map(page.items.map((s) => [s.id, s]));
       return { workspace: w, items: items.map(({ id, ...options }) => ({ source: byId.get(id) ?? { id, title: "" }, options })) };
     },
+    // The citation at the cursor, for the panel to show: each work's source (null when the
+    // library has no work with its key) and its options, in order. Nothing is opened.
+    async cited(input) {
+      const w = o.workspace(input.workspaceId), at = input.at;
+      if (!at) return { workspace: w, works: [] };
+      const keys = at.keys ?? [];
+      const ids = at.items?.length ? at.items.map((i) => i.id) : keys.length ? await o.action<(string | null)[]>("library.citationKey.sources", { workspaceId: w.id, keys }) : [];
+      const wanted = [...new Set(ids.filter((id): id is string => !!id))];
+      const page = wanted.length ? await o.action<{ items: Source[] }>("library.source.list", { workspaceId: w.id, ids: wanted, limit: wanted.length, offset: 0, scope: "all" }) : { items: [] };
+      const byId = new Map(page.items.map((s) => [s.id, s]));
+      return { workspace: w, works: ids.map((id, i) => {
+        const { id: _id, ...options } = at.items?.[i] ?? { id: "" };
+        return { source: (id && byId.get(id)) || null, ...(keys[i] ? { key: keys[i] } : {}), options };
+      }) };
+    },
     /** The library works with these citation keys, in order (null: none has the key). */
     async keySources(keys: string[], workspaceId?: string) {
       const w = o.workspace(workspaceId);

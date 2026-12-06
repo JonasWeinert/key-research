@@ -44,6 +44,13 @@ describe("browser source plumbing", () => {
     await expect(api.pick!({ at: { keys: ["doe", "nobody"] } })).rejects.toThrow(/no work with the key nobody/);
     expect(pickInput({ at: { keys: ["a"], items: [{ id: "s" }] } })).toEqual({ at: { keys: ["a"] } });
   });
+  it("answers the citation at the cursor's works for the panel, a key the library lacks as null", async () => {
+    const action = vi.fn(async (name: string, params: any) => name === "library.citationKey.sources" ? ["a", null] : { items: [{ id: "a", title: "A" }, { id: "b", title: "B" }].filter((s) => params.ids.includes(s.id)) });
+    const api = browserExtensionApi({ invoke: unused, action: action as any, workspace, changed() {} });
+    expect(await api.cited!({ at: { keys: ["doe", "gone"] } })).toEqual({ workspace: workspace(), works: [{ source: { id: "a", title: "A" }, key: "doe", options: {} }, { source: null, key: "gone", options: {} }] });
+    expect(await api.cited!({ at: { items: [{ id: "b", locator: "4" }] } })).toEqual({ workspace: workspace(), works: [{ source: { id: "b", title: "B" }, options: { locator: "4" } }] });
+    expect(await api.cited!({})).toEqual({ workspace: workspace(), works: [] });
+  });
   it("hands links and media to Rust without borrowing the referring page's metadata", async () => {
     const invoke = vi.fn(async () => ({ id: "s" }));
     const api = browserExtensionApi({ invoke: invoke as any, action: unused, workspace, changed() {} });

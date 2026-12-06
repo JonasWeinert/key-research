@@ -115,6 +115,7 @@ const scenarios = {
   'cite-error': { view: 'cite', tab: docs, editor: docsEditor, citeDraft: { query: 'protein', chosen: chosen.slice(0, 1) }, insert: { error: 'The document changed. Click in it again, then retry.' }, steps: [['press', 'Meta+Enter']] },
   'cite-no-editor': { view: 'cite', editor: undefined },
   'cite-overleaf': { view: 'cite', tab: overleaf, editor: overleafEditor, citeDraft: { query: 'jumper', chosen: chosen.slice(0, 1) } },
+  'cite-at-cursor': { view: 'cite', tab: overleaf, editor: { ...overleafEditor, at: { format: 'latex', text: '\\citep[p.~585]{jumper2021,baek2021,smith1999}', command: 'citep', keys: ['jumper2021', 'baek2021', 'smith1999'] } }, cited: true },
   'cite-empty': { view: 'cite', tab: docs, editor: docsEditor, citeDraft: { query: 'quantum gravity' }, library: [] },
   'document-loading': { view: 'document', tab: docs, editor: docsEditor, scan: 'hang' },
   'document-docs': { view: 'document', tab: docs, editor: docsEditor },
@@ -156,6 +157,7 @@ function mock({ scenario, theme, data }) {
       return { ok: true };
     },
     document: () => s.resolved ?? resolvedDocs,
+    cited: () => s.cited ? { works: [{ source: { ...library[0], containerTitle: 'Nature' }, key: 'jumper2021', options: {} }, { source: { ...library[1], containerTitle: 'Science' }, key: 'baek2021', options: {} }, { source: null, key: 'smith1999', options: {} }] } : hang(),
     contributions: () => s.contributions ?? { plugins: [] },
     contribute: m => m.kind === 'panelSection' ? { tree: s.pluginTree } : { result: {} },
   };

@@ -33,7 +33,8 @@
     const editor = state.editor;
     if (editor && editor.kind !== 'unsupported') {
       target.append(icon(editor.overleaf ? 'overleaf' : editor.kind === 'google-docs' ? 'document' : 'cursor'), el('span', '', editor.at ? `Edits the citation at your cursor in ${K.serviceName(editor.overleaf ? 'overleaf' : editor.kind)}` : `Inserts at your cursor in ${K.serviceName(editor.overleaf ? 'overleaf' : editor.kind)}`));
-      if (editor.overleaf) target.append(el('code', 'command-chip', `\\${K.serviceSettings(state).citeCommand}{…}`));
+      // Editing keeps the citation's own command; the chip is the one new citations get.
+      if (editor.overleaf && !editor.at) target.append(el('code', 'command-chip', `\\${K.serviceSettings(state).citeCommand}{…}`));
     } else {
       target.dataset.tone = 'attention';
       target.append(icon('cursor'), el('span', '', editor?.reason ? `${editor.reason}. Key will copy the citation instead.` : 'Click in your document where the citation goes, then insert.'));
@@ -53,7 +54,9 @@
     const chipRow = el('div', 'chosen-row'); chipRow.setAttribute('role', 'list'); chipRow.setAttribute('aria-label', 'Selected sources, in citation order');
     // Where the citation goes, the selection and Find stay at the top.
     const head = el('div', 'view-head'); head.append(target, chipRow, findRow);
-    form.append(head, status, group, outcome, error, footer);
+    // The citation the cursor is in: its works, with Read for those in the library.
+    const atCard = el('section', 'at-card'); atCard.setAttribute('aria-label', 'Citation at your cursor'); atCard.hidden = true;
+    form.append(head, atCard, status, group, outcome, error, footer);
 
     let found = saved.found;
     const persist = () => { ++selectionRevision; changed({ chosen: [...chosen.values()], style, locale, found }); };
@@ -171,7 +174,44 @@
       rest.forEach(add);
       if (!all.length) styleList.append(el('p', 'empty-line', 'No style matches. Install more styles in Key’s settings.'));
     }
-    function updateSelection() { preview = undefined; ++formatRevision; drawActions(); drawChips(); drawGroup(); persist(); scheduleFormat(); }
+    let atWorks;
+    const atCitation = () => (state.editor?.kind !== 'unsupported' ? state.editor?.at : undefined);
+    const sourceHref = id => `key://source/${encodeURIComponent(id)}${workspaceId ? `?w=${encodeURIComponent(workspaceId)}` : ''}`;
+    const locatorText = options => options?.locator ? `${(LABELS.find(([v]) => v === (options.label || 'page'))?.[1] ?? 'Page').toLocaleLowerCase()} ${options.locator}` : '';
+    function drawAt() {
+      const at = atCitation();
+      atCard.hidden = !at || chosen.size > 0;
+      if (atCard.hidden) return;
+      const title = el('div', 'at-head');
+      title.append(el('h2', 'section-title', 'At your cursor'), el('span', `at-text${['latex', 'pandoc'].includes(at.format) ? ' latex' : ''}`, at.text));
+      atCard.replaceChildren(title);
+      const list = el('ol', 'at-works'); list.setAttribute('aria-label', 'Works this citation cites');
+      if (!atWorks) { list.append(el('li', 'at-work', ''), el('li', 'at-work', '')); for (const li of list.children) li.append(el('span', 'skeleton inline')); }
+      for (const work of atWorks ?? []) {
+        const li = el('li', `at-work${work.source ? '' : ' missing'}`);
+        const main = el('div', 'at-main');
+        if (work.source) {
+          const source = work.source, container = source.containerTitle || source.publicationTitle || source.journal || '';
+          main.append(el('span', 'at-title', source.title || 'Untitled source'));
+          const meta = [authorsOf(source), source.year, container, locatorText(work.options), work.options?.prefix ? `“${work.options.prefix}”` : ''].filter(Boolean).join(' · ');
+          if (meta) main.append(el('span', 'at-meta', meta));
+          const read = ui.link('Read', sourceHref(source.id), { kind: 'quiet small', icon: 'open' }); read.title = `Open ${source.title || 'this source'} in Key`;
+          li.append(main, read);
+        } else {
+          main.append(el('span', 'at-title', work.key ? `${work.key} isn’t in your library` : 'Not in your library'));
+          li.append(icon('alert', 12), main);
+        }
+        list.append(li);
+      }
+      atCard.append(list);
+    }
+    async function loadAt() {
+      const at = atCitation(); if (!at) return;
+      try { const result = await send({ keyUi: 'cited', workspaceId, at }); if (disposed) return; atWorks = result?.works ?? []; }
+      catch { atWorks = (at.keys ?? at.items ?? []).map(k => ({ source: null, ...(typeof k === 'string' ? { key: k } : {}) })); }
+      drawAt();
+    }
+    function updateSelection() { preview = undefined; ++formatRevision; drawActions(); drawChips(); drawGroup(); drawAt(); persist(); scheduleFormat(); }
     /** After a confirmed insertion: a clean slate for the next citation. */
     function ready() { chosen.clear(); updateSelection(); find.focus(); }
     /** Key's finder, in Key over the browser. The works picked there join the group (a work
@@ -266,7 +306,7 @@
     }
     form.addEventListener('submit', event => { event.preventDefault(); void submit(); });
     form.dispose = () => { disposed = true; ++formatRevision; clearTimeout(formatTimer); };
-    drawActions(); drawChips(); drawGroup(); void initialize();
+    drawActions(); drawChips(); drawGroup(); drawAt(); void initialize(); void loadAt();
     // Cite was asked for (the floating button, the shortcut, @key/ or a cite command): Key's
     // finder opens once for that request.
     if (picks.has(state.tab?.id) || (state.find && state.find !== found)) { found = state.find; persist(); void pick(); }

@@ -196,3 +196,25 @@ test('Cite in a citation opens it in Key’s finder; the answer replaces it, and
     assert.equal(g.calls.some(m => m.keyUi === 'cite'), false);
   } finally { g.close(); }
 });
+test('the citation at the cursor shows its works, with Read for those in the library', async () => {
+  const at = { format: 'latex', text: '\\citep[p.~4]{doe,gone}', keys: ['doe', 'gone'] };
+  const f = await fixture(m => m.keyUi === 'cited' ? { works: [{ source: { ...sources[0], containerTitle: 'Nature' }, key: 'doe', options: {} }, { source: null, key: 'gone', options: {} }] } : undefined, { editor: { kind: 'cm6', frameId: 0, at } });
+  try {
+    await tick(); await tick();
+    assert.deepEqual(f.calls.find(m => m.keyUi === 'cited'), { keyUi: 'cited', workspaceId: 'w', at });
+    const card = f.form.querySelector('.at-card'); assert.equal(card.hidden, false);
+    assert.equal(card.querySelector('.at-text').textContent, at.text);
+    const rows = [...card.querySelectorAll('.at-work')];
+    assert.equal(rows[0].querySelector('.at-title').textContent, 'Evidence');
+    assert.equal(rows[0].querySelector('.at-meta').textContent, 'Doe · 2024 · Nature');
+    assert.equal(rows[0].querySelector('a.btn').getAttribute('href'), 'key://source/s?w=w');
+    assert.match(rows[1].textContent, /gone isn’t in your library/); assert.equal(rows[1].querySelector('a'), null);
+    await findIn(f);
+  } finally { f.close(); }
+  const g = await fixture(m => m.keyUi === 'cited' ? { works: [{ source: sources[1], options: { locator: '12', label: 'page' } }] } : undefined, { editor: { kind: 'richtext', frameId: 0, at: { format: 'link', text: '(Smith, 2023, p. 12)', items: [{ id: 't', locator: '12' }] } } });
+  try { await tick(); await tick(); assert.equal(g.form.querySelector('.at-meta').textContent, 'Smith · 2023 · page 12'); }
+  finally { g.close(); }
+  const h = await fixture(undefined, {});
+  try { assert.equal(h.form.querySelector('.at-card').hidden, true); assert.equal(h.calls.some(m => m.keyUi === 'cited'), false); }
+  finally { h.close(); }
+});

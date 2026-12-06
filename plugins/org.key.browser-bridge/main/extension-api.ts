@@ -32,6 +32,8 @@ export interface ExtensionApi {
   /** Key's citation finder, opened in Key over the browser (office.citation.pick): the works
    *  picked there, each with its options and its source's details, or `items: null` when closed. */
   pick?(input: PickInput): Promise<unknown>;
+  /** The citation at the cursor's works, for the panel to show (PickInput's `at`). */
+  cited?(input: PickInput): Promise<unknown>;
   /** The library works with these citation keys, in order (null: none). */
   keySources?(keys: string[], workspaceId?: string): Promise<(string | null)[]>;
   bibliography?(existing: string, incoming: string, workspaceId?: string): Promise<{ text: string }>;
