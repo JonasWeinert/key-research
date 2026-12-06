@@ -117,6 +117,10 @@
       {
         "command": "metadata_icons_sweep",
         "class": "background"
+      },
+      {
+        "command": "metadata_split",
+        "class": "interactive"
       }
     ]
   },
@@ -131,10 +135,14 @@
   "owns": {
     "actions": [
       "metadata.*",
-      "library.scholarly.*"
+      "library.scholarly.*",
+      "library.source.split"
     ],
     "crates": [
       "key-metadata"
+    ],
+    "commands": [
+      "item.splitChapters"
     ]
   },
   "contributes": {
@@ -846,6 +854,178 @@
           "required": [
             "nextRunInMs"
           ]
+        }
+      },
+      {
+        "name": "library.source.split",
+        "title": "Split into chapters",
+        "description": "Break a book into chapter references: each chapter becomes a source of its own, paired with the book as a part, with the book's container, publisher, ISBN and editors and the book PDF's pages it covers. Without chapters, they are found in the book PDF's contents, else Crossref's book-chapter works with its ISBN; preview returns them without adding. One undo removes the chapters again.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "from": {
+              "enum": [
+                "auto",
+                "pdf",
+                "crossref"
+              ]
+            },
+            "chapters": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "creators": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "family": {
+                          "type": "string"
+                        },
+                        "given": {
+                          "type": "string"
+                        },
+                        "literal": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "pages": {
+                    "type": "string"
+                  },
+                  "pdfPages": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "doi": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title"
+                ]
+              },
+              "maxItems": 500
+            },
+            "preview": {
+              "type": "boolean"
+            }
+          }
+        },
+        "result": {
+          "type": "object",
+          "required": [
+            "from",
+            "chapters",
+            "ids"
+          ],
+          "properties": {
+            "from": {
+              "enum": [
+                "pdf",
+                "crossref",
+                "given"
+              ]
+            },
+            "chapters": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "creators": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "family": {
+                          "type": "string"
+                        },
+                        "given": {
+                          "type": "string"
+                        },
+                        "literal": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "pages": {
+                    "type": "string"
+                  },
+                  "pdfPages": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "doi": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title"
+                ]
+              }
+            },
+            "ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "skipped": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "affected": {
+              "type": "integer"
+            },
+            "entry": {}
+          }
         }
       }
     ],

@@ -57,6 +57,7 @@ pub mod plugin_data;
 pub mod plugin_store;
 pub mod folder_import;
 pub mod item_types;
+pub mod parts;
 pub mod annotations;
 pub mod reanchor;
 pub use rusqlite;
@@ -2099,7 +2100,7 @@ fn input_patch(input: &SourceInput) -> Map<String, Json> {
     patch
 }
 
-fn insert_source_row(db: &Connection, id: &str, input: &SourceInput, now: i64) -> Result<()> {
+pub(crate) fn insert_source_row(db: &Connection, id: &str, input: &SourceInput, now: i64) -> Result<()> {
     let mut columns = vec!["id", "kind", "creators", "tags", "properties", "origin", "origin_key", "added_at", "updated_at", "index_status"];
     let mut values: Vec<Value> = vec![
         Value::Text(id.into()),

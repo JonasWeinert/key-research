@@ -17,6 +17,16 @@ export interface WorkAbout {
   citedByCount?: number | null;
 }
 
+/** A chapter of a book, to add as a reference of its own (key_store::parts::Chapter). */
+export interface BookChapter {
+  title: string;
+  creators: { family?: string; given?: string; literal?: string; role: string }[];
+  pages?: string;
+  /** The book PDF's pages it covers, 1-based and inclusive. */
+  pdfPages?: [number, number];
+  doi?: string;
+}
+
 export interface MetadataActionContract {
   "metadata.enrich": [Ids, number];
   "metadata.metrics.get": [Id & { force?: boolean | null }, (Source & { refreshing?: boolean }) | null];
@@ -32,6 +42,8 @@ export interface MetadataActionContract {
   "metadata.retraction.markSeen": [Empty, boolean];
   "metadata.retraction.dismiss": [Ids & { dismissed?: boolean | null }, number];
   "metadata.retraction.check": [{ ids?: string[] | null }, { checked: number; flagged: number }];
+  /** A book's chapters (its PDF's contents, else Crossref by ISBN, or as given), added unless `preview`. */
+  "library.source.split": [Id & { from?: "auto" | "pdf" | "crossref"; chapters?: BookChapter[]; preview?: boolean }, { from: "pdf" | "crossref" | "given"; chapters: BookChapter[]; ids: string[]; skipped: string[]; entry?: JournalEntry | null }];
 }
 
 type Params<K extends keyof MetadataActionContract> = { workspaceId: string } & (MetadataActionContract[K][0] extends Empty ? object : MetadataActionContract[K][0]);

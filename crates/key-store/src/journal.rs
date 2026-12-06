@@ -221,6 +221,11 @@ impl Recorder {
         Ok(count)
     }
 
+    /// A source the operation added: undo moves it to the trash.
+    pub(crate) fn created(&mut self, id: &str) {
+        self.created.push(id.to_string());
+    }
+
     /// Links (or unlinks) two sources as `kind`.
     pub(crate) fn pair(&mut self, db: &Connection, a: &str, b: &str, kind: &str, added: bool) -> Result<bool> {
         let (a, b) = if a < b { (a, b) } else { (b, a) };

@@ -155,7 +155,8 @@ pub(super) fn text_seam(native: NativePdfService, request_layout: Arc<dyn Fn() +
             let Reply::Document(document) = indexing(&native, Request::OpenFile { id: id.clone(), path }).map_err(ServiceError::from)? else {
                 return Err(ServiceError::from("Unexpected PDF open reply".to_string()));
             };
-            Ok(json!({ "id": id, "pages": document.pages.len(), "title": document.title, "metadata": document.metadata }))
+            // The contents (PDFium's outline), for splitting a book into chapters.
+            Ok(json!({ "id": id, "pages": document.pages.len(), "title": document.title, "metadata": document.metadata, "toc": document.toc }))
         }
         "page" => {
             let id = args["id"].as_str().ok_or_else(|| ServiceError::from("Name the open PDF".to_string()))?.to_string();

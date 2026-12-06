@@ -5920,7 +5920,8 @@
       "database.formula.preview",
       "database.formula.format",
       "database.formula.prompt",
-      "database.formula.parseAnswer"
+      "database.formula.parseAnswer",
+      "library.itemType.*"
     ],
     "commands": [
       "library",

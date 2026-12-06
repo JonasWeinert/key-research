@@ -646,6 +646,7 @@ pub(crate) fn groups_among(db: &Connection, ids_json: &str) -> Result<Vec<Vec<St
             distinct.insert(pair_key(&a, &b));
         }
     }
+    let parents = crate::parts::part_parents(db)?;
     let order: Vec<&String> = works.keys().collect();
     let index: HashMap<&String, usize> = order.iter().enumerate().map(|(i, id)| (*id, i)).collect();
     let mut find = Find::new(order.len());
@@ -654,7 +655,7 @@ pub(crate) fn groups_among(db: &Connection, ids_json: &str) -> Result<Vec<Vec<St
             crate::cancel::check()?;
         }
         let (Some(&ia), Some(&ib)) = (index.get(a), index.get(b)) else { continue };
-        if distinct.contains(&(a.clone(), b.clone())) {
+        if distinct.contains(&(a.clone(), b.clone())) || crate::parts::related(&parents, a, b) {
             continue;
         }
         if compare_prepared(&works[a], &works[b]).is_some() {
@@ -948,6 +949,8 @@ impl Store {
     pub fn duplicate_groups(&self, with_sources: bool) -> Result<DuplicateReport> {
         let index = self.index()?;
         let decided = decided_pairs(&*self.read()?)?;
+        // A book and its chapters, and chapters of one book, share its ISBN and publisher.
+        let parents = crate::parts::part_parents(&*self.read()?)?;
         let n = index.works.len();
         let (mut any, mut exact) = (Find::new(n), Find::new(n));
         let mut best: HashMap<usize, (f64, String)> = HashMap::new();
@@ -959,7 +962,7 @@ impl Store {
                 }
                 let Some(verdict) = compare_prepared(&index.works[i].1, &index.works[j].1) else { continue };
                 let (a, b) = pair_key(&index.works[i].0, &index.works[j].0);
-                if decided.contains(&(a.clone(), b.clone(), "distinct".into())) {
+                if decided.contains(&(a.clone(), b.clone(), "distinct".into())) || crate::parts::related(&parents, &a, &b) {
                     continue;
                 }
                 match verdict.kind {

@@ -7,6 +7,7 @@
 // showing; switched on, it comes back.
 import { provideSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import { metadataAction } from "./actions";
+import "./split-menu";
 import type { MetadataLookups } from "./api";
 
 const OWNER = "org.key.metadata";
