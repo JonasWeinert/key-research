@@ -57,6 +57,8 @@ key_plugin::register! {
         "source_ingest", "source_origins", "source_conflicts", "source_conflict_counts", "source_conflicts_resolve",
         // Entries, and a source's details and property values by content hash (entries.rs).
         "workspace_entries", "workspace_entry", "workspace_save_entry", "library_metadata_details", "library_set_property",
+        // A document's outline as the person edited it (R12), over the one in its file.
+        "store_outline", "store_set_outline",
     ],
     start: Library::start,
     actions: {
@@ -161,6 +163,8 @@ key_plugin::register! {
         "library.entries.save" => "workspace_save_entry",
         "library.source.details" => "library_metadata_details",
         "library.property.setValue" => "library_set_property",
+        "library.outline.get" => "store_outline",
+        "library.outline.set" => "store_set_outline",
     },
 }
 
@@ -346,6 +350,8 @@ impl Library {
                 .affected),
             // Notes and canvases using a source's highlight (its quote or a link to it).
             "store_highlight_uses" => out(store.highlight_uses(&arg::<String>(args, "sourceId")?, &arg::<String>(args, "highlightId")?)?),
+            "store_outline" => out(store.outline(&arg::<String>(args, "id")?)?),
+            "store_set_outline" => out(store.set_outline(&arg::<String>(args, "id")?, arg::<Option<Vec<key_store::reading::OutlineEntry>>>(args, "entries")?)?),
             other => Err(format!("No such command {other}")),
         }
     }

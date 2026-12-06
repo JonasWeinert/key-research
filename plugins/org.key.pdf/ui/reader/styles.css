@@ -3464,3 +3464,103 @@
   border-color: var(--key-accent);
   background: var(--kx-field-bg);
 }
+
+/* Editing the outline (R12): Edit / Use the PDF's outline, then per heading its level, title, page
+   and remove, with "Add a heading here", Cancel and Done. */
+.pdfjs-outline-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 6px 0;
+}
+.pdfjs-outline-tools button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--kx-radius-md, 8px);
+  color: var(--key-text-secondary);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.pdfjs-outline-tools button:first-child {
+  color: var(--key-accent);
+  font-weight: 550;
+}
+.pdfjs-outline-tools button:hover {
+  color: var(--key-text);
+  background: var(--key-hover);
+}
+.pdfjs-outline-tools button.primary {
+  color: var(--key-accent);
+  font-weight: 550;
+}
+.pdfjs-outline-gap {
+  flex: 1;
+}
+.pdfjs-outline-error {
+  margin: 6px 12px 0;
+  color: var(--kx-red);
+  font-size: var(--kx-font-size-small, 12px);
+}
+.pdfjs-outline-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+}
+.pdfjs-outline-edit li {
+  display: grid;
+  grid-template-columns: 22px 22px minmax(0, 1fr) 44px 24px;
+  align-items: center;
+  gap: 2px;
+  padding-left: calc(var(--outline-depth, 0) * 12px);
+  border-radius: var(--kx-radius-md, 8px);
+}
+.pdfjs-outline-edit li:hover {
+  background: var(--key-hover);
+}
+.pdfjs-outline-edit button {
+  display: grid;
+  place-items: center;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--kx-radius-sm, 6px);
+  color: var(--key-text-secondary);
+  background: transparent;
+  cursor: pointer;
+}
+.pdfjs-outline-edit button:hover:not(:disabled) {
+  color: var(--key-text);
+  background: var(--key-press);
+}
+.pdfjs-outline-edit button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.pdfjs-outline-edit input {
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--kx-radius-sm, 6px);
+  color: var(--key-text);
+  background: transparent;
+  font: inherit;
+  font-size: var(--kx-font-size-small, 12px);
+}
+.pdfjs-outline-edit input:focus {
+  outline: none;
+  border-color: var(--key-accent);
+  background: var(--kx-field-bg);
+}
+.pdfjs-outline-edit .pdfjs-outline-page {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}

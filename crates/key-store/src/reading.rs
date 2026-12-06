@@ -40,13 +40,59 @@ ALTER TABLE source_reading ADD COLUMN view_spread TEXT;
 
 pub(crate) fn ensure_schema(db: &Connection) -> Result<()> {
     db.execute_batch(SCHEMA).map_err(e)?;
-    let has_view: i64 = db
-        .query_row("SELECT count(*) FROM pragma_table_info('source_reading') WHERE name = 'view_zoom'", [], |r| r.get(0))
-        .map_err(e)?;
-    if has_view == 0 {
+    let has = |column: &str| -> Result<bool> {
+        db.query_row("SELECT count(*) FROM pragma_table_info('source_reading') WHERE name = ?1", [column], |r| r.get::<_, i64>(0))
+            .map(|n| n > 0)
+            .map_err(e)
+    };
+    if !has("view_zoom")? {
         db.execute_batch(VIEW_COLUMNS).map_err(e)?;
     }
+    // The person's own outline of a document (R12), over the one in the file.
+    if !has("outline")? {
+        db.execute_batch("ALTER TABLE source_reading ADD COLUMN outline TEXT;").map_err(e)?;
+    }
     Ok(())
+}
+
+/// The most entries an edited outline keeps (the PDF reader reads as many from a file).
+pub const MAX_OUTLINE_ENTRIES: usize = 4096;
+
+/// One heading of a document's outline: its title, page (0-based), depth (0 at the top) and
+/// where on the page it starts (a fraction down it), as the PDF reader draws its outline.
+#[derive(Clone, Debug, Serialize, serde::Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct OutlineEntry {
+    pub title: String,
+    pub page: i64,
+    #[serde(default)]
+    pub depth: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub destination_y: Option<f64>,
+}
+
+/// An edited outline as kept: titles trimmed and non-empty, pages from 0, each depth at most one
+/// below the heading before it, places on the page between its top and bottom.
+pub fn clean_outline(entries: Vec<OutlineEntry>) -> Result<Vec<OutlineEntry>> {
+    if entries.len() > MAX_OUTLINE_ENTRIES {
+        return Err(format!("An outline keeps at most {MAX_OUTLINE_ENTRIES} headings"));
+    }
+    let mut out: Vec<OutlineEntry> = Vec::with_capacity(entries.len());
+    for entry in entries {
+        let title = entry.title.split_whitespace().collect::<Vec<_>>().join(" ");
+        if title.is_empty() {
+            return Err("A heading needs a title".into());
+        }
+        let title: String = title.chars().take(500).collect();
+        let most = out.last().map_or(0, |prev| prev.depth + 1);
+        out.push(OutlineEntry {
+            title,
+            page: entry.page.max(0),
+            depth: entry.depth.clamp(0, most.min(16)),
+            destination_y: entry.destination_y.filter(|y| y.is_finite()).map(|y| y.clamp(0.0, 1.0)),
+        });
+    }
+    Ok(out)
 }
 
 /// A reader's place in a document: page (0-based), how far down it and across the view,
@@ -167,6 +213,25 @@ impl Store {
         )
         .map_err(e)?;
         Ok(())
+    }
+
+    /// The outline the person made for this source, if they edited it (else the file's is used).
+    pub fn outline(&self, id: &str) -> Result<Option<Vec<OutlineEntry>>> {
+        let db = self.reading_db()?;
+        let id = crate::journal::resolve_source(&db, id)?;
+        let stored: Option<Option<String>> = db.query_row("SELECT outline FROM source_reading WHERE source_id = ?1", [&id], |r| r.get(0)).optional().map_err(e)?;
+        Ok(stored.flatten().and_then(|json| serde_json::from_str(&json).ok()))
+    }
+
+    /// Keeps an edited outline for this source (`None` goes back to the file's); answers it as kept.
+    pub fn set_outline(&self, id: &str, entries: Option<Vec<OutlineEntry>>) -> Result<Option<Vec<OutlineEntry>>> {
+        let entries = entries.map(clean_outline).transpose()?;
+        let json = entries.as_ref().map(serde_json::to_string).transpose().map_err(e)?;
+        let db = self.reading_db()?;
+        let id = crate::journal::resolve_source(&db, id)?;
+        db.execute("INSERT OR IGNORE INTO source_reading(source_id) VALUES (?1)", [&id]).map_err(e)?;
+        db.execute("UPDATE source_reading SET outline = ?2 WHERE source_id = ?1", params![id, json]).map_err(e)?;
+        Ok(entries)
     }
 
     /// The user's choice of status for these sources, journaled; automatic changes never
@@ -342,6 +407,23 @@ mod tests {
         store.redo().unwrap();
         assert_eq!(store.related_sources(&a).unwrap().manual.len(), 1);
         assert!(store.link_related(&a, &a, true).is_err());
+    }
+
+    #[test]
+    fn an_edited_outline_is_kept_per_source_cleaned_and_reset() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let id = source(&store, 12);
+        assert_eq!(store.outline(&id).unwrap(), None);
+        let entry = |title: &str, page: i64, depth: i64, y: Option<f64>| OutlineEntry { title: title.into(), page, depth, destination_y: y };
+        let kept = store.set_outline(&id, Some(vec![entry("  Introduction ", 0, 2, Some(0.1)), entry("Sampling\n sites", -4, 5, Some(f64::NAN)), entry("Results", 6, 0, Some(3.0))])).unwrap();
+        // Titles tidied, pages from 0, no heading deeper than one below the one before it.
+        let expected = vec![entry("Introduction", 0, 0, Some(0.1)), entry("Sampling sites", 0, 1, None), entry("Results", 6, 0, Some(1.0))];
+        assert_eq!(kept, Some(expected.clone()));
+        assert_eq!(store.outline(&id).unwrap(), Some(expected));
+        assert!(store.set_outline(&id, Some(vec![entry("  ", 1, 0, None)])).is_err());
+        assert_eq!(store.set_outline(&id, None).unwrap(), None);
+        assert_eq!(store.outline(&id).unwrap(), None);
     }
 
     #[test]

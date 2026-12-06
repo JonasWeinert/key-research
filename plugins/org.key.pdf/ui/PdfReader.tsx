@@ -25,6 +25,7 @@ import {
 import "./reader-styles";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { PdfRail } from "./PdfRail";
+import type { OutlineEntry } from "./reader/pdfjs/OutlinePanel";
 import type { AnalysisReport } from "../../org.key.search/ui/api";
 import { AnalysisStatus, ReferenceAside, highlightUsage, useReaderLibraryWorks, working } from "./deps";
 import { writeQuoteClipboard } from "../../../apps/key-office/apps/key/src/renderer/quote-clipboard";
@@ -366,6 +367,19 @@ export default function PdfReader() {
     setPage(state.pageIndex + 1);
     bridge().readerState({ ...state, ...(pageCount.current ? { pageCount: pageCount.current } : {}) } as PdfJsViewState);
   }, []);
+  // A library PDF's outline can be edited; the edit is kept in the library with its reading state.
+  const outlineWorkspace = typedWorkspace(document?.initial.workspaceId);
+  const outlineSource = document && !(document.initial.web && "url" in document.initial.web) ? document.initial.source.hash : undefined;
+  const outlineStore = useMemo(
+    () =>
+      outlineWorkspace && outlineSource
+        ? {
+            load: () => libraryAction("library.outline.get", { workspaceId: outlineWorkspace, id: outlineSource }),
+            save: (entries: OutlineEntry[] | null) => libraryAction("library.outline.set", { workspaceId: outlineWorkspace, id: outlineSource, entries }),
+          }
+        : null,
+    [outlineWorkspace, outlineSource],
+  );
   // A library PDF's details and references share the panel beside it (the shell's); a PDF
   // from the web has only references, in the reader's own panel.
   const docks = !!bridge().readerNotes && !!document && !(document.initial.web && "url" in document.initial.web);
@@ -760,6 +774,7 @@ export default function PdfReader() {
           renderRail={renderRail}
           initialFit={readerSettings.fit}
           workspaceId={document.initial.workspaceId}
+          outlineStore={outlineStore}
           hoverCards={readerSettings.citationHover}
           linkMarks={readerSettings.linkHighlights}
           onRequestControlMode={(mode) => {

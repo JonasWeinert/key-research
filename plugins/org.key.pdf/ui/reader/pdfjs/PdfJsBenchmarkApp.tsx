@@ -37,7 +37,7 @@ import { EmptyState, IconButton, PanelShell } from '../ui/primitives';
 import { Glyph } from '../ui/Glyph';
 import { useReaderOverlay } from './reader-dismiss';
 import { PaletteEditor } from '../ui/PaletteEditor';
-import { OutlinePanel } from './OutlinePanel';
+import { OutlinePanel, type OutlineEntry } from './OutlinePanel';
 import { colorRgb, paletteEntry, paletteLabel, shortcutEntry, usePalette } from '../../../../org.key.annotations/ui/palette';
 import { markKindOf, storedMarkKind, useMarkKind, type MarkKind } from '../../../../org.key.annotations/ui/mark-kind';
 import {
@@ -1942,6 +1942,9 @@ interface PdfJsBenchmarkAppProps {
   /** Where this document's highlights live when the host knows better than the reader (a
    *  library copy opened inside another view): load and save them there. */
   annotationStore?: { load(): Promise<ReaderAnnotation[]>; save(annotations: ReaderAnnotation[], deleted: string[]): Promise<void> } | null;
+  /** Where the person's own outline for this document lives (an edited one replaces the file's);
+   *  none, and the outline cannot be edited. */
+  outlineStore?: { load(): Promise<OutlineEntry[] | null>; save(entries: OutlineEntry[] | null): Promise<OutlineEntry[] | null> } | null;
   /** While set, the next finished selection goes straight here, with no menu (a field's "pick"). */
   pickSelection?: ((passage: ReaderPassage) => void) | null;
   /** Opens a cited work in the library when the host has it there (the citation card's action). */
@@ -2101,6 +2104,7 @@ function PdfJsBenchmarkApp({
   markActions,
   mirrorMarks,
   annotationStore,
+  outlineStore,
   pickSelection,
   referenceInLibrary,
   libraryWorks,
@@ -2155,6 +2159,10 @@ function PdfJsBenchmarkApp({
   const selectedPassageRef = useRef<() => ReaderPassage | null>(() => null);
   const annotationStoreRef = useRef(annotationStore);
   annotationStoreRef.current = annotationStore;
+  const outlineStoreRef = useRef(outlineStore);
+  outlineStoreRef.current = outlineStore;
+  // The person's edited outline for this document (null: the file's own).
+  const [editedOutline, setEditedOutline] = useState<OutlineEntry[] | null>(null);
   const [commentDraft, setCommentDraft] = useState<CommentDraft | null>(null);
   const [commentEditorExpanded, setCommentEditorExpanded] = useState(false);
   const [commentAnchorRect, setCommentAnchorRect] = useState<DOMRect | null>(null);
@@ -2450,6 +2458,10 @@ function PdfJsBenchmarkApp({
           }
         },
       );
+      setEditedOutline(null);
+      void outlineStoreRef.current?.load().then(entries => {
+        if (generation === loadGenerationRef.current) setEditedOutline(entries);
+      }, () => {});
       const restored = annotationStoreRef.current ? await annotationStoreRef.current.load().catch(() => loadCanonicalAnnotations(companion.id)) : await loadCanonicalAnnotations(companion.id);
       if (generation !== loadGenerationRef.current) return;
       const { marks: restoredMarks, bookmarks: restoredBookmarks } = splitAnnotations(restored);
@@ -3418,7 +3430,7 @@ function PdfJsBenchmarkApp({
     [annotations],
   );
 
-  const toc = analysis?.document.toc;
+  const toc = editedOutline ?? analysis?.document.toc;
   const activeSearchPage = searchMatches[activeSearchIndex]?.page;
   const rail = useMemo<PdfReaderRail | null>(() => {
     if (!ready || !renderRail) return null;
@@ -3641,13 +3653,14 @@ function PdfJsBenchmarkApp({
         accentRgb: colorRgb(comment.color),
       })),
       activeCommentId: activeAnnotation?.comment ? activeAnnotation.id : null,
-      outlineCount: analysis?.document.toc.length ?? 0,
+      outlineCount: toc?.length ?? 0,
       referenceCount: libraryReferences?.length || analysis?.references.length || 0,
       bookmarks: bookmarks.map(b => ({ id: b.id, page: b.anchor.page, ...(b.title ? { title: b.title } : {}) })),
     });
   }, [
     activePanel,
     bookmarks,
+    toc,
     activeAnnotation,
     activeSearchIndex,
     analysis,
@@ -3802,7 +3815,7 @@ function PdfJsBenchmarkApp({
           icon="outline"
           label="Document outline"
           selected={activePanel === 'outline'}
-          disabled={!ready || !analysis?.document.toc.length}
+          disabled={!ready || (!toc?.length && !outlineStore)}
           onClick={() => setActivePanel(panel => panel === 'outline' ? null : 'outline')}
         />
         <IconButton
@@ -4163,7 +4176,7 @@ function PdfJsBenchmarkApp({
                     <input
                       key={bookmark.title ?? ''}
                       aria-label={`Name of the bookmark on page ${bookmark.anchor.page + 1}`}
-                      placeholder={bookmarkPlace(bookmark, analysis?.document.toc)}
+                      placeholder={bookmarkPlace(bookmark, toc)}
                       defaultValue={bookmark.title ?? ''}
                       onBlur={event => renameBookmark(bookmark.id, event.target.value)}
                       onKeyDown={event => event.key === 'Enter' && event.currentTarget.blur()}
@@ -4182,7 +4195,17 @@ function PdfJsBenchmarkApp({
       )}
       {activePanel === 'outline' && (
         <OutlinePanel
-          toc={analysis?.document.toc ?? []}
+          toc={toc ?? []}
+          edited={!!editedOutline}
+          onSave={
+            outlineStore
+              ? async entries => setEditedOutline(await outlineStore.save(entries))
+              : undefined
+          }
+          here={() => {
+            const state = controllerRef.current?.currentViewState();
+            return state ? { page: state.pageIndex, destinationY: state.pageOffsetFraction } : null;
+          }}
           onGo={entry =>
             controllerRef.current?.scrollToBounds(entry.page, {
               left: 0,
