@@ -35,12 +35,12 @@ import { MarkdownEditor, MarkdownContent } from '../ui/MarkdownEditor';
 import { AnnotationText, HighlightInfo, type HighlightUsage } from './HighlightInfo';
 import { EmptyState, IconButton, PanelShell } from '../ui/primitives';
 import { useReaderOverlay } from './reader-dismiss';
+import { PaletteEditor } from '../ui/PaletteEditor';
+import { colorRgb, paletteLabel, shortcutEntry, usePalette } from '../../../../org.key.annotations/ui/palette';
 import {
   annotationId,
   boundsForRange,
   closeNativeCompanion,
-  HIGHLIGHT_COLORS,
-  HIGHLIGHT_COLOR_RGB,
   hasNativeCompanionText,
   isTauri,
   loadCanonicalAnnotations,
@@ -1706,7 +1706,7 @@ interface CommentDraft {
   comment: string;
 }
 
-type ReaderPanel = 'search' | 'outline' | 'references' | 'comments';
+type ReaderPanel = 'search' | 'outline' | 'references' | 'comments' | 'palette';
 interface HoveredLink {
   link: NativeLink & { synthetic?: boolean };
   rect: DOMRect;
@@ -1958,6 +1958,8 @@ interface PdfJsBenchmarkAppProps {
   initialFit?: 'width' | 'page';
   /** Mark links and citations in the text (unmarked, they stay clickable). */
   linkMarks?: boolean;
+  /** The workspace whose highlight palette the swatches show (Key's colours without one). */
+  workspaceId?: string;
 }
 
 /** A heading of the document outline; `top` is the fraction down its page where it starts. */
@@ -2099,7 +2101,9 @@ function PdfJsBenchmarkApp({
   hoverCards = true,
   linkMarks = true,
   initialFit = 'width',
+  workspaceId,
 }: PdfJsBenchmarkAppProps = {}, ref) {
+  const palette = usePalette(workspaceId);
   const scrollRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -2246,6 +2250,7 @@ function PdfJsBenchmarkApp({
   const cancelCitationHoverExit = useCallback(() => citationHoverBridgeRef.current?.cancel(), []);
   // Settings › Reading changes reach an open reader at once.
   useEffect(() => overlayRef.current?.setLinkMarks(linkMarks), [linkMarks]);
+  useEffect(() => overlayRef.current?.repaintColors(), [palette.version]);
   useEffect(() => {
     if (hoverCards) return;
     setHoveredCitation(null);
@@ -3095,6 +3100,13 @@ function PdfJsBenchmarkApp({
         return;
       }
       if (editing) return;
+      // A palette entry's own shortcut highlights the selection (or recolours the open highlight).
+      const shortcut = (selection || activeAnnotation) && shortcutEntry(event);
+      if (shortcut) {
+        event.preventDefault();
+        addHighlight(shortcut.id);
+        return;
+      }
       const controller = controllerRef.current;
       if (!controller) return;
       const pageStep = Math.max(120, (scrollRef.current?.clientHeight ?? 600) * 0.86);
@@ -3119,7 +3131,9 @@ function PdfJsBenchmarkApp({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     activateSearch,
+    activeAnnotation,
     activeSearchIndex,
+    addHighlight,
     copyContextText,
     expandedCitationNumber,
     externalCitationExpanded,
@@ -3327,7 +3341,7 @@ function PdfJsBenchmarkApp({
       marks.set(`h${page}`, marks.get(`h${page}`) ?? {
         page,
         kind: 'highlight',
-        rgb: HIGHLIGHT_COLOR_RGB[annotation.color],
+        rgb: colorRgb(annotation.color),
       });
     }
     for (const match of searchMatches) {
@@ -3536,7 +3550,7 @@ function PdfJsBenchmarkApp({
         text: comment.text,
         comment: comment.comment ?? '',
         color: comment.color,
-        accentRgb: HIGHLIGHT_COLOR_RGB[comment.color],
+        accentRgb: colorRgb(comment.color),
       })),
       activeCommentId: activeAnnotation?.comment ? activeAnnotation.id : null,
       outlineCount: analysis?.document.toc.length ?? 0,
@@ -3745,7 +3759,8 @@ function PdfJsBenchmarkApp({
           text={activeAnnotation.text}
           comment={activeAnnotation.comment}
           color={activeAnnotation.color}
-          colors={Object.fromEntries(HIGHLIGHT_COLORS.map(color => [color, HIGHLIGHT_COLOR_RGB[color]]))}
+          colors={Object.fromEntries(palette.entries.map(entry => [entry.id, colorRgb(entry.id)]))}
+          colorLabels={Object.fromEntries(palette.entries.map(entry => [entry.id, paletteLabel(entry)]))}
           createdAt={activeAnnotation.createdAt}
           updatedAt={activeAnnotation.updatedAt}
           place={`p. ${activeAnnotation.range.start.page + 1}`}
@@ -3780,13 +3795,14 @@ function PdfJsBenchmarkApp({
         passage={selectedPassage}
         actions={selection ? selectionActions : undefined}
         mode={selection && selectionActions ? selectionMode : undefined}
-        colors={HIGHLIGHT_COLORS.map(color => ({
-          id: color,
-          label: `${color} highlight`,
-          rgb: HIGHLIGHT_COLOR_RGB[color],
-          pressed: activeAnnotation?.color === color,
-          run: () => void addHighlight(color),
+        colors={palette.entries.map(entry => ({
+          id: entry.id,
+          label: `Highlight ${paletteLabel(entry)}`,
+          rgb: colorRgb(entry.id),
+          pressed: activeAnnotation?.color === entry.id,
+          run: () => void addHighlight(entry.id),
         }))}
+        onEditColors={workspaceId ? () => setActivePanel('palette') : undefined}
         tools={[
           { id: 'copy', label: 'Copy selected text', title: 'Copy', icon: 'copy', run: () => void copyContextText() },
           ...(onCite ? [{ id: 'cite', label: 'Cite', title: 'Copy as a quote with its source', icon: 'cite' as const, run: citeContext }] : []),
@@ -4003,14 +4019,14 @@ function PdfJsBenchmarkApp({
                 >
                   <span
                     className={`pdfjs-comment-swatch color-${comment.color}`}
-                    style={{ background: `rgb(${HIGHLIGHT_COLOR_RGB[comment.color]})` }}
+                    style={{ background: `rgb(${colorRgb(comment.color)})` }}
                   />
                   <span>
                     <small>Page {comment.range.start.page + 1}</small>
                     <AnnotationText
                       text={comment.text}
                       comment={comment.comment}
-                      rgb={HIGHLIGHT_COLOR_RGB[comment.color]}
+                      rgb={colorRgb(comment.color)}
                       renderComment={markdown => <MarkdownContent markdown={markdown} />}
                     />
                   </span>
@@ -4024,6 +4040,11 @@ function PdfJsBenchmarkApp({
               detail="Select text in the PDF and choose Add note to start a comment."
             />
           )}
+        </PanelShell>
+      )}
+      {activePanel === 'palette' && (
+        <PanelShell title="Highlight colours" detail="This workspace's colours" icon="highlight" onClose={() => setActivePanel(null)} className="pdfjs-reader-panel">
+          <PaletteEditor workspaceId={workspaceId} compact />
         </PanelShell>
       )}
       {activePanel === 'outline' && (

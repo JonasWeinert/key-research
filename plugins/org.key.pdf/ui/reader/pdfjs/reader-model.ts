@@ -10,24 +10,14 @@ import type {
   SemanticDocument,
 } from '../engines/types';
 import type { Annotation, PdfTextAnchor } from '../../../../org.key.annotations/ui/annotation';
+import { DEFAULT_COLOR, DEFAULT_PALETTE, paletteId } from '../../../../org.key.annotations/ui/palette';
 
-export type HighlightColor = 'orange' | 'green' | 'blue' | 'pink' | 'purple';
+/** A palette entry's id (org.key.annotations' palette, R4): Key's five or the person's own. */
+export type HighlightColor = string;
 
-export const DEFAULT_HIGHLIGHT_COLOR: HighlightColor = 'orange';
-export const HIGHLIGHT_COLORS: readonly HighlightColor[] = [
-  'orange',
-  'green',
-  'blue',
-  'pink',
-  'purple',
-];
-export const HIGHLIGHT_COLOR_RGB: Record<HighlightColor, string> = {
-  orange: '255 185 60',
-  green: '94 210 129',
-  blue: '80 158 255',
-  pink: '244 104 172',
-  purple: '164 110 244',
-};
+export const DEFAULT_HIGHLIGHT_COLOR: HighlightColor = DEFAULT_COLOR;
+/** Key's own entries; the readers' swatches come from the workspace's palette (`usePalette`). */
+export const HIGHLIGHT_COLORS: readonly HighlightColor[] = DEFAULT_PALETTE.map(entry => entry.id);
 
 export interface TextPosition {
   page: number;
@@ -111,12 +101,7 @@ export function loadReaderAnnotations(documentId: string): ReaderAnnotation[] {
       ) {
         return [];
       }
-      const color =
-        annotation.color === 'yellow'
-          ? DEFAULT_HIGHLIGHT_COLOR
-          : HIGHLIGHT_COLORS.includes(annotation.color)
-            ? annotation.color
-            : DEFAULT_HIGHLIGHT_COLOR;
+      const color = paletteId(typeof annotation.color === 'string' ? annotation.color : undefined);
       return [{ ...annotation, color } as ReaderAnnotation];
     });
   } catch {

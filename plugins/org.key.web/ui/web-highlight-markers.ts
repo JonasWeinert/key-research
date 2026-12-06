@@ -26,13 +26,13 @@ export function drawHighlightMarkers(doc: Document, markClass: string, rgb: Reco
     const view = doc.defaultView;
     const x = view?.scrollX ?? 0;
     const y = view?.scrollY ?? 0;
-    const boxes = new Map<string, { left: number; top: number; bottom: number; color: string }>();
+    const boxes = new Map<string, { left: number; top: number; bottom: number; color: string; rgb: string }>();
     for (const mark of doc.querySelectorAll<HTMLElement>(`mark.${markClass}[data-annotation]`)) {
       const id = mark.dataset.annotation!;
       for (const rect of mark.getClientRects()) {
         if (!rect.width && !rect.height) continue;
         const box = boxes.get(id);
-        if (!box) boxes.set(id, { left: rect.left, top: rect.top, bottom: rect.bottom, color: mark.dataset.color ?? "orange" });
+        if (!box) boxes.set(id, { left: rect.left, top: rect.top, bottom: rect.bottom, color: mark.dataset.color ?? "orange", rgb: mark.style.getPropertyValue("--key-hl") });
         else Object.assign(box, { left: Math.min(box.left, rect.left), top: Math.min(box.top, rect.top), bottom: Math.max(box.bottom, rect.bottom) });
       }
     }
@@ -41,6 +41,8 @@ export function drawHighlightMarkers(doc: Document, markClass: string, rgb: Reco
       bar.className = BAR;
       bar.dataset.annotation = id;
       bar.dataset.color = box.color;
+      // A palette colour of the person's own is on its mark; Key's five have rules.
+      if (box.rgb) bar.style.setProperty("--key-hl", box.rgb);
       bar.title = "Highlight";
       bar.style.left = `${Math.max(2, box.left + x - 12)}px`;
       bar.style.top = `${box.top + y}px`;

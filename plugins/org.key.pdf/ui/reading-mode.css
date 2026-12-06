@@ -272,6 +272,9 @@
   padding: 0;
   border: 0;
   border-radius: 50%;
+  /* A palette colour of the person's own (Key's five have their rules below). */
+  --kx-reading-swatch: rgb(var(--swatch) / 0.42);
+  background: var(--kx-reading-swatch);
   box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--key-ui-text) 25%, transparent);
 }
 .kx-reading-swatch[data-color="orange"] {

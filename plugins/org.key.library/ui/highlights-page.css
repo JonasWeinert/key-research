@@ -124,6 +124,35 @@
 .kx-highlights-color small {
   color: var(--kx-text-3);
 }
+.kx-highlights-recolor {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-small);
+}
+.kx-highlights-recolor > span {
+  margin-right: 4px;
+}
+.kx-highlights-recolor-swatch {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--kx-radius-pill);
+  background: var(--kx-hl-chip);
+  box-shadow: inset 0 0 0 0.5px var(--kx-line-strong);
+  cursor: pointer;
+}
+.kx-highlights-recolor-swatch:hover:not(:disabled) {
+  outline: 2px solid var(--kx-line-strong);
+  outline-offset: 1px;
+}
+.kx-highlights-recolor-swatch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
 .kx-highlights-empty {
   max-width: 860px;
   margin: 40px auto;

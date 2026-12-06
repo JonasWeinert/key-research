@@ -12,7 +12,7 @@ Queue from `docs/program/roadmap-2026-12.md` §2.7, in order.
 - [x] S3 Look up selected text (⌘⇧E, Edit menu "Look Up Selection"; ⌘⇧L was taken by the notes library)
 - [x] F4b Text-selection contribution, reader half (PDF, reading mode, web reader, note bubble; no `SelectionTools` move: the PDF reader gained a few lines only. The DOCX overlays and database cells draw `useTextSelectionMenu` when their owners next touch them)
 - [x] R13 Dictionary lookup from a selection (macOS; its Annotate menu place comes with app S9)
-- [ ] R4 Your own highlight colours
+- [x] R4 Your own highlight colours (palette swatches in the PDF reader, reading mode, web reader and highlight card; editor in Settings › General › Highlight colours and the swatch menu's "Colours…"; shortcuts in the PDF reader; recolour bar in Highlights. Old per-Mac colour names move into palette meanings once)
 - [ ] R5 Strikethrough and underline
 - [ ] R6 Personal bookmarks
 - [ ] R7 Resize a highlight

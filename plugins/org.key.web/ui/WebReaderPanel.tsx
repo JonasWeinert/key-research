@@ -7,7 +7,8 @@ import { ReferenceList } from "@key-reader/pdfjs/ReferenceList";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { bridge, type Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { AnalysisStatus } from "./deps";
-import { PAGE_RGB, type WebAnnotation } from "./WebPageReader";
+import type { WebAnnotation } from "./WebPageReader";
+import { colorRgb } from "../../org.key.annotations/ui/palette";
 import { AnnotationText } from "./deps";
 import { focusWebPage, toggleWebPanel, webPageEvent, webPanelStatusItems, WEB_REANALYZE_EVENT, WEB_REFERENCE_EVENT } from "./web-page-open";
 import { useStatusItems } from "../../../apps/key-office/apps/key/src/renderer/status-bar";
@@ -115,7 +116,7 @@ function WebHighlights({ invoke, workspaceId, sourceId, onCount }: { invoke: Inv
           {list.map((a) => (
             <li key={a.id} data-color={a.color}>
               <button type="button" onClick={() => focusWebPage(sourceId, { annotationId: a.id })} title="Show on the page">
-                <AnnotationText text={a.text} comment={a.comment} color={`rgb(${PAGE_RGB[a.color]})`} />
+                <AnnotationText text={a.text} comment={a.comment} color={`rgb(${colorRgb(a.color)})`} />
                 <footer>{formatDate(a.updatedAt || a.createdAt)}</footer>
               </button>
             </li>

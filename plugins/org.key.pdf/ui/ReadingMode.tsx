@@ -11,7 +11,11 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import type { PdfReaderHandle } from "@key-reader/pdfjs/PdfJsBenchmarkApp";
-import { HIGHLIGHT_COLORS, HIGHLIGHT_COLOR_RGB, type HighlightColor } from "@key-reader/pdfjs/reader-model";
+import type { HighlightColor } from "@key-reader/pdfjs/reader-model";
+import { colorRgb, paletteEntries, paletteId, paletteLabel, usePalette } from "../../org.key.annotations/ui/palette";
+
+/** The CSS highlight a palette colour paints with in reading mode. */
+export const readingHighlightName = (color: string) => `kx-reading-${color.toLowerCase().replace(/[^a-z0-9-]/g, "-")}`;
 import { useDismiss } from "@key-reader/ui/dismiss";
 import { useAnchoredOverlay, type Anchor } from "@key/design-system/anchored";
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
@@ -299,6 +303,8 @@ export interface ReadingModeState {
 }
 
 interface Props {
+  /** The workspace whose highlight palette the swatches show (Key's colours without one). */
+  workspaceId?: string;
   /** A PDF: its hash and page view. */
   hash?: string;
   reader?: RefObject<PdfReaderHandle | null>;
@@ -579,9 +585,10 @@ function rich(text: string, spans: Span[] | undefined, web: WebReadingBackend | 
 }
 
 const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
-  { hash, reader, web, start, typography, invoke, analyse, onExit, onState, onNotice, onUnreadable, onCite, onAddToNote, selectionActions, selectionMode, marks: hostMarks, markActions, pickSelection },
+  { workspaceId, hash, reader, web, start, typography, invoke, analyse, onExit, onState, onNotice, onUnreadable, onCite, onAddToNote, selectionActions, selectionMode, marks: hostMarks, markActions, pickSelection },
   ref,
 ) {
+  const palette = usePalette(workspaceId);
   const [reply, setReply] = useState<ReadingReply>();
   const [error, setError] = useState("");
   const [showPoor, setShowPoor] = useState(false);
@@ -712,14 +719,21 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
     for (const mark of marks) {
       const range = rangeOf(mark);
       if (!range) continue;
-      const color = HIGHLIGHT_COLORS.includes(mark.color as HighlightColor) ? mark.color : "orange";
+      const color = paletteId(mark.color);
       byColor.set(color, [...(byColor.get(color) ?? []), range]);
     }
-    for (const color of HIGHLIGHT_COLORS) registry.set(`kx-reading-${color}`, new HighlightCtor(...(byColor.get(color) ?? [])));
+    // Each colour is a named highlight; its paint is a rule written for the palette's colours.
+    const names = [...byColor.keys()].map((color) => [color, readingHighlightName(color)] as const);
+    for (const [color, name] of names) registry.set(name, new HighlightCtor(...(byColor.get(color) ?? [])));
+    const style = document.createElement("style");
+    style.dataset.kxReadingPalette = "";
+    style.textContent = names.map(([color, name]) => `::highlight(${name}) { background-color: rgb(${colorRgb(color)} / 0.4); }`).join("\n");
+    document.head.append(style);
     return () => {
-      for (const color of HIGHLIGHT_COLORS) registry.delete(`kx-reading-${color}`);
+      for (const [, name] of names) registry.delete(name);
+      style.remove();
     };
-  }, [marks, usable, rangeOf]);
+  }, [marks, usable, rangeOf, palette.version]);
 
   // Find in reading mode: every match in the text, the active one brought into view.
   const [query, setQuery] = useState("");
@@ -1342,7 +1356,7 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
         passage={() => passageOf()}
         actions={selectionActions}
         mode={selectionActions ? selectionMode : undefined}
-        colors={HIGHLIGHT_COLORS.map((color) => ({ id: color, label: `Highlight ${color}`, rgb: HIGHLIGHT_COLOR_RGB[color], run: () => void highlight(color) }))}
+        colors={palette.entries.map((entry) => ({ id: entry.id, label: `Highlight ${paletteLabel(entry)}`, rgb: colorRgb(entry.id), run: () => void highlight(entry.id) }))}
         tools={[
           ...(web && selection ? [{ id: "copy", label: "Copy", icon: "copy" as const, run: () => void web.copy(selection).then(() => setSelection(null)) }] : []),
           {
@@ -1467,8 +1481,18 @@ function CommentPopover({
     >
       {editing && (
         <div className="kx-reading-comment-colors" role="group" aria-label="Colour">
-          {HIGHLIGHT_COLORS.map((c) => (
-            <button key={c} type="button" className="kx-reading-swatch" data-color={c} aria-pressed={c === color} aria-label={`Make it ${c}`} title={c} onClick={() => onColor?.(c)} />
+          {paletteEntries().map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              className="kx-reading-swatch"
+              data-color={entry.id}
+              style={{ "--swatch": colorRgb(entry.id) } as CSSProperties}
+              aria-pressed={entry.id === color}
+              aria-label={`Make it ${paletteLabel(entry)}`}
+              title={paletteLabel(entry)}
+              onClick={() => onColor?.(entry.id)}
+            />
           ))}
         </div>
       )}

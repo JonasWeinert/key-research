@@ -165,6 +165,8 @@ interface Props {
   /** A heading over everything (a mark's "Not met: Population"). */
   title?: string;
   colors?: SelectionColor[];
+  /** Opens the palette editor: "Colours…" after the swatches. */
+  onEditColors?(): void;
   tools?: SelectionTool[];
   label?: string;
   /** Extra class names (the reader's old ones, which its smokes and styles know). */
@@ -437,6 +439,11 @@ export function SelectionMenu(props: Props) {
             onClick={() => c.run()}
           />
         ))}
+        {colors.length > 0 && props.onEditColors && (
+          <button type="button" className="ksm-tool" data-tool="edit-colors" data-text aria-label="Edit highlight colours" title="Edit highlight colours" onClick={() => props.onEditColors?.()}>
+            <span>Colours…</span>
+          </button>
+        )}
         {colors.length > 0 && tools.length > 0 && <span className="ksm-divider" aria-hidden="true" />}
         {tools.map(t => (
           <button key={t.id} type="button" className="ksm-tool" data-tool={t.id} data-text={t.text || undefined} data-danger={t.danger || undefined} aria-label={t.label} title={t.title ?? t.label} onClick={() => t.run()}>

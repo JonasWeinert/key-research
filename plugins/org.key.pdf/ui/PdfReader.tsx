@@ -744,6 +744,7 @@ export default function PdfReader() {
           onChromeStateChange={setChrome}
           renderRail={renderRail}
           initialFit={readerSettings.fit}
+          workspaceId={document.initial.workspaceId}
           hoverCards={readerSettings.citationHover}
           linkMarks={readerSettings.linkHighlights}
           onRequestControlMode={(mode) => {
@@ -793,6 +794,7 @@ export default function PdfReader() {
         {reading && document && (
           <ReadingMode
             ref={readingRef}
+            workspaceId={document.initial.workspaceId}
             hash={document.initial.source.hash}
             reader={reader}
             start={reading}

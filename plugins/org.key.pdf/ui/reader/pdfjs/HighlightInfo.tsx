@@ -3,6 +3,7 @@
 // Shared by the PDF reader and the shell's saved web page reader.
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Icon } from '../ui/Icon';
+import { colorRgb, paletteEntry } from '../../../../org.key.annotations/ui/palette';
 import './highlight-info.css';
 
 export interface HighlightUsage {
@@ -39,8 +40,10 @@ export interface HighlightInfoProps {
   text: string;
   comment?: string;
   color: string;
-  /** Colour name to "r g b", for the swatches. */
+  /** Palette id to "r g b", for the swatches. */
   colors: Record<string, string>;
+  /** Palette id to the swatch's name (and meaning); the palette's own when left out. */
+  colorLabels?: Record<string, string>;
   createdAt?: string;
   updatedAt?: string;
   /** "p. 4"; left out for pages without pages. */
@@ -56,7 +59,7 @@ export interface HighlightInfoProps {
   style?: CSSProperties;
 }
 
-export function HighlightInfo({ text, comment, color, colors, createdAt, updatedAt, place, usage, onColor, onComment, onCopy, onCite, onDelete, renderComment, className, style }: HighlightInfoProps) {
+export function HighlightInfo({ text, comment, color, colors, colorLabels, createdAt, updatedAt, place, usage, onColor, onComment, onCopy, onCite, onDelete, renderComment, className, style }: HighlightInfoProps) {
   const [uses, setUses] = useState<HighlightUsage[] | null | undefined>(usage ? undefined : null);
   useEffect(() => {
     if (!usage) return setUses(null);
@@ -72,25 +75,27 @@ export function HighlightInfo({ text, comment, color, colors, createdAt, updated
   }, [usage]);
   const created = formatDate(createdAt);
   const edited = formatDate(updatedAt);
+  const name = (id: string) => colorLabels?.[id] ?? paletteEntry(id)?.name ?? COLOR_NAME[id] ?? id;
+  const rgb = colors[color] ?? colorRgb(color);
   return (
     <div
       className={`key-highlight-info${className ? ` ${className}` : ''}`}
       role="dialog"
       aria-label="Highlight"
-      style={{ ...style, '--annotation-color': colors[color] } as CSSProperties}
+      style={{ ...style, '--annotation-color': rgb } as CSSProperties}
       onPointerDown={event => event.stopPropagation()}
     >
       <div className="key-highlight-info-bar" role="toolbar" aria-label="Annotation actions">
-        {Object.entries(colors).map(([name, rgb]) => (
+        {Object.entries(colors).map(([id, swatch]) => (
           <button
-            key={name}
+            key={id}
             type="button"
             className="key-highlight-info-swatch"
-            style={{ '--swatch': rgb } as CSSProperties}
-            aria-label={`${name} highlight`}
-            aria-pressed={color === name}
-            title={COLOR_NAME[name] ?? name}
-            onClick={() => onColor(name)}
+            style={{ '--swatch': swatch } as CSSProperties}
+            aria-label={`Highlight ${name(id)}`}
+            aria-pressed={color === id}
+            title={name(id)}
+            onClick={() => onColor(id)}
           />
         ))}
         <span className="key-highlight-info-gap" />
@@ -110,9 +115,9 @@ export function HighlightInfo({ text, comment, color, colors, createdAt, updated
         </button>
       </div>
       <div className="key-highlight-info-body">
-        <AnnotationText text={text} comment={comment} rgb={colors[color]} renderComment={renderComment} />
+        <AnnotationText text={text} comment={comment} rgb={rgb} renderComment={renderComment} />
         <p className="key-highlight-info-meta">
-          {[COLOR_NAME[color] ?? color, place, created && `Created ${created}`, edited && edited !== created ? `Edited ${edited}` : ''].filter(Boolean).join(' · ')}
+          {[name(color), place, created && `Created ${created}`, edited && edited !== created ? `Edited ${edited}` : ''].filter(Boolean).join(' · ')}
         </p>
       </div>
       {uses !== null && (

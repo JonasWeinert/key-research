@@ -29,6 +29,7 @@ import { writeQuoteClipboard } from "./deps";
 import { quoteAttribution } from "./deps";
 import { AnnotationText } from "./deps";
 import { drawHighlightMarkers, inFrameView } from "./web-highlight-markers";
+import { colorRgb, paletteLabel, usePalette } from "../../org.key.annotations/ui/palette";
 import { highlightUsage } from "./deps";
 import { openNoteAt } from "./deps";
 import { HighlightInfo } from "@key-reader/pdfjs/HighlightInfo";
@@ -41,10 +42,11 @@ import { couldNot } from "../../../apps/key-office/apps/key/src/shared/plain-err
 export const READING_KEYS = "Mod+Shift+r";
 export const FIND_KEYS = "Mod+f";
 
-export const HIGHLIGHT_COLORS = ["orange", "green", "blue", "pink", "purple"] as const;
-type Color = (typeof HIGHLIGHT_COLORS)[number];
-/** Highlight colours on the page: document content, the same in both themes (as the PDF reader's). */
-export const PAGE_RGB: Record<Color, string> = { orange: "255 185 60", green: "94 210 129", blue: "80 158 255", pink: "244 104 172", purple: "164 110 244" };
+/** A palette entry's id (the swatches come from the workspace's palette, `usePalette`). */
+type Color = string;
+/** Key's colours on the page: document content, the same in both themes (as the PDF reader's).
+ *  A colour of the person's own is set on its mark. */
+export const PAGE_RGB: Record<string, string> = { orange: "255 185 60", green: "94 210 129", blue: "80 158 255", pink: "244 104 172", purple: "164 110 244" };
 
 /** The web reader's annotation: org.key.annotations' `Annotation`, on quoted text. */
 export type WebAnnotation = Annotation<WebAnchor, Color> & {
@@ -185,6 +187,7 @@ function WebPageReaderBody({
   selectionActions,
   pdf,
 }: WebPageReaderProps & { pdf: PdfReading | undefined }) {
+  const palette = usePalette(workspaceId);
   const [source, setSource] = useState<Source | null>(null);
   const [page, setPage] = useState<{ html: string; info: { url?: string; capturedAt?: string } } | null>(null);
   const [error, setError] = useState("");
@@ -303,6 +306,7 @@ function WebPageReaderBody({
         mark.className = MARK;
         mark.dataset.annotation = a.id;
         mark.dataset.color = a.color;
+        mark.style.setProperty("--key-hl", colorRgb(a.color));
         if (a.comment) mark.dataset.comment = "";
         return mark;
       });
@@ -312,7 +316,7 @@ function WebPageReaderBody({
       setDraft(null);
       setContext({ kind: "annotation", id, rect: toBody(rect) });
     });
-  }, [doc, annotations, toBody]);
+  }, [doc, annotations, toBody, palette.version]);
   useEffect(() => {
     if (!doc) return;
     doc.querySelectorAll(`mark.${MARK}[data-active]`).forEach((m) => m.removeAttribute("data-active"));
@@ -912,6 +916,7 @@ function WebPageReaderBody({
         {reading && pdf && (
           <pdf.ReadingMode
             ref={readingRef}
+            workspaceId={workspaceId}
             web={backend}
             selectionActions={selectionActions}
             start={{ page: 0, fraction: 0 }}
@@ -985,7 +990,7 @@ function WebPageReaderBody({
             text={active.text}
             comment={active.comment}
             color={active.color}
-            colors={PAGE_RGB}
+            colors={Object.fromEntries(palette.entries.map((entry) => [entry.id, colorRgb(entry.id)]))}
             createdAt={active.createdAt}
             updatedAt={active.updatedAt}
             usage={usage}
@@ -1008,7 +1013,7 @@ function WebPageReaderBody({
           label={context?.kind === "selection" ? "Text selection actions" : "Highlight actions"}
           passage={() => (context?.kind === "selection" ? { text: context.text, page: -1, rects: [] } : null)}
           actions={context?.kind === "selection" ? selectionActions : undefined}
-          colors={HIGHLIGHT_COLORS.map((color) => ({ id: color, label: `${color} highlight`, rgb: PAGE_RGB[color], run: () => highlight(color) }))}
+          colors={palette.entries.map((entry) => ({ id: entry.id, label: `Highlight ${paletteLabel(entry)}`, rgb: colorRgb(entry.id), run: () => highlight(entry.id) }))}
           tools={[
             { id: "copy", label: "Copy", icon: "copy", run: () => void copy() },
             { id: "cite", label: "Cite", title: "Copy as a quote with its source", icon: "cite", run: () => void cite() },

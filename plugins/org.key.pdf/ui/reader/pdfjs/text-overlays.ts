@@ -1,3 +1,4 @@
+import { colorRgb } from '../../../../org.key.annotations/ui/palette';
 import type {
   NativeBounds,
   NativeLink,
@@ -331,6 +332,11 @@ export class PdfJsTextOverlayManager {
     this.renderAll();
   }
 
+  /** The palette changed: highlights draw in their entries' new colours. */
+  repaintColors() {
+    this.renderAll();
+  }
+
   flashAnnotation(id: string, duration = 1800) {
     clearTimeout(this.flashTimer);
     this.flashId = id;
@@ -484,11 +490,13 @@ export class PdfJsTextOverlayManager {
     bounds: NativeBounds[],
     className: string,
     id?: string,
+    rgb?: string,
   ) {
     for (const bound of bounds) {
       const element = document.createElement('div');
       element.className = className;
       if (id) element.dataset.id = id;
+      if (rgb) element.style.setProperty('--annotation-color', rgb);
       rectStyle(element, bound);
       layer.append(element);
     }
@@ -502,6 +510,7 @@ export class PdfJsTextOverlayManager {
     const marker = document.createElement('div');
     marker.className = `pdfjs-highlight-marker color-${annotation.color}${annotation.comment ? ' has-comment' : ''}`;
     marker.dataset.id = annotation.id;
+    marker.style.setProperty('--annotation-color', colorRgb(annotation.color));
     marker.title = annotation.comment ? 'Highlight with a comment' : 'Highlight';
     marker.style.left = `max(2px, calc(${left * 100}% - 11px))`;
     marker.style.top = `${top * 100}%`;
@@ -538,7 +547,7 @@ export class PdfJsTextOverlayManager {
         annotation.comment ? ' has-comment' : ''
       }${annotation.id === this.flashId ? ' flash' : ''}`;
       const bounds = annotation.anchor?.pages.find(p => p.page === page)?.bounds ?? (text ? boundsForRange(text, annotation.range) : []);
-      this.paintBounds(layer, bounds, className, annotation.id);
+      this.paintBounds(layer, bounds, className, annotation.id, colorRgb(annotation.color));
       if (bounds.length) (markers ?? layer).append(this.marginMarker(page, annotation, bounds));
     }
     for (const mark of this.hostMarks) {
