@@ -142,6 +142,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/027_annotation_columns.sql"),
     include_str!("migrations/028_original_title.sql"),
     include_str!("migrations/029_history.sql"),
+    include_str!("migrations/030_annotation_color_trim.sql"),
 ];
 /// A migration's SQL without its `ALTER TABLE t ADD COLUMN c` lines whose column is already
 /// there (SQLite has no `IF NOT EXISTS` for columns): a library whose version was set back

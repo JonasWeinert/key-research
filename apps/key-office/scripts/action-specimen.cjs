@@ -31,8 +31,14 @@ async function main() {
         // The canvas world is a zero-size transformed layer; its nodes are what show.
         await view.waitFor({ state: surface === 'canvas' ? 'attached' : 'visible' });
         if (surface === 'canvas') await page.locator('.kx-canvas-node').first().waitFor();
-        // Check real loaded content as well as the enclosing element.
-        await page.waitForFunction(({ selector, text }) => document.querySelector(selector)?.textContent.replace(/\s+/g, ' ').includes(text), fixture);
+        // Check real loaded content as well as the enclosing element: its text, and the names of
+        // its controls for icon-only views (the activity bar's buttons are named, not labelled).
+        await page.waitForFunction(({ selector, text }) => {
+          const view = document.querySelector(selector);
+          if (!view) return false;
+          const names = [...view.querySelectorAll('[aria-label]')].map(control => control.getAttribute('aria-label'));
+          return [view.textContent, ...names].join(' ').replace(/\s+/g, ' ').includes(text);
+        }, fixture);
         if (surface === 'source-inspector') {
           await page.locator('.kx-inspector-facts').getByText('Journal of Learning', { exact: true }).waitFor();
           await page.getByLabel('Title', { exact: true }).waitFor();

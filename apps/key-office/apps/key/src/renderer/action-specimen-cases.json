@@ -28,7 +28,7 @@
   "settings-search-ai-off": { "selector": ".kx-settings", "text": "Search model", "steps": [{ "settle": 300 }] },
   "note-page": { "selector": ".kx-note-shell", "text": "Compare the methods", "steps": [{ "settle": 300 }] },
   "note-off": { "selector": "[data-plugin-off]", "text": "Turn on Notes" },
-  "markdown-notes-off": { "selector": ".kx-note-plain-source", "text": "" },
+  "markdown-notes-off": { "selector": ".kx-note-plain-wrap", "text": "Notes is turned off in Settings › Plugins, so this shows its Markdown." },
   "settings-citations": { "selector": ".kx-settings", "text": "Installed styles", "steps": [{ "settle": 300 }] },
   "workspace-settings-cite-off": { "selector": ".kx-settings", "text": "Auto-export", "steps": [{ "settle": 300 }] },
   "document-off": { "selector": "[data-plugin-off]", "text": "Turn on Office" }
