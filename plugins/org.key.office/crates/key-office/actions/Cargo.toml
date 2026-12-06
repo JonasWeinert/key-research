@@ -11,6 +11,8 @@ workspace = true
 [dependencies]
 key-office-kit = { workspace = true }
 serde_json = { workspace = true }
+# Plain-text citation patterns (scan.rs); MIT or Apache-2.0, already in the lock.
+regex = "1.13"
 
 [dev-dependencies]
 key-office-docx = { workspace = true }

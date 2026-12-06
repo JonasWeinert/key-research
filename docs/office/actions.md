@@ -116,7 +116,7 @@ A bookmark takes inline text.
 | `slides.delete` | pptx | yes | doc, slide |
 | `slides.notes` | pptx | yes | doc, slide, text? |
 | `citations.list` | docx/pptx |  | doc |
-| `citations.insert` | docx/pptx | yes | doc, items, text, anchor?, position?, slide?, shape?, notes?, note? |
+| `citations.insert` | docx/pptx | yes | doc, items, text, anchor?, position?, slide?, shape?, notes?, note?, replace? |
 | `citations.update` | docx/pptx | yes | doc, updates, bibliography? |
 | `citations.convert` | docx/pptx | yes | doc, conversions |
 | `citations.remove` | docx/pptx | yes | doc, id |
@@ -124,12 +124,14 @@ A bookmark takes inline text.
 | `citations.getData` | docx/pptx |  | doc |
 | `citations.setData` | docx/pptx | yes | doc, data |
 | `citations.bibliography` | docx/pptx | yes | doc, entries, hangingIndent?, anchor?, position?, slide?, title? |
+| `citations.scanText` | docx |  | doc, library? |
 | `engine.commands` | docx/pptx |  | doc?, kind?, filter? |
 | `engine.command` | docx/pptx | yes | doc, id, params? |
 | `engine.query` | docx/pptx |  | doc, name, params? |
 | `actions.batch` | docx/pptx | yes | steps, doc?, keepGoing? |
 | `citations.refresh` (Key) | docx/pptx | yes | doc, workspaceId, style?, locale?, bibliography? |
-| `citations.cite` (Key) | docx/pptx | yes | doc, workspaceId, items, anchor?, position?, slide?, shape?, notes?, style?, locale?, bibliography? |
+| `citations.cite` (Key) | docx/pptx | yes | doc, workspaceId, items, anchor?, position?, slide?, shape?, notes?, replace?, style?, locale?, bibliography? |
+| `citations.scan` (Key) | docx |  | doc, workspaceId |
 
 `key-office-host actions` prints every schema in full; the descriptions there are the reference.
 Notes on some:

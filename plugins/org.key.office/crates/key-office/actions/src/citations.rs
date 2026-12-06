@@ -63,7 +63,7 @@ pub fn specs() -> Vec<Spec> {
         Spec {
             name: "citations.insert",
             title: "Insert citation",
-            description: "Inserts a Key citation of library works with the text Key formatted for it (key-cite), at a place (DOCX: an anchor and position, default where the caret is; PPTX: a slide's shape or notes, at the end of its text), optionally in a footnote or endnote (DOCX). Answers the new citation's id.",
+            description: "Inserts a Key citation of library works with the text Key formatted for it (key-cite), at a place (DOCX: an anchor and position, default where the caret is; PPTX: a slide's shape or notes, at the end of its text), optionally in a footnote or endnote (DOCX), or in place of plain text (DOCX `replace`, from citations.scan). Answers the new citation's id.",
             kinds: BOTH,
             mutates: true,
             params: || {
@@ -79,6 +79,7 @@ pub fn specs() -> Vec<Spec> {
                         "shape": json!({"type": ["integer", "string"], "description": "PPTX: the shape (id, name, title, body, subtitle)"}),
                         "notes": boolean("PPTX: in the slide's notes"),
                         "note": integer("DOCX: 1 footnote, 2 endnote, 0 in the text (default)"),
+                        "replace": replace_schema(),
                     }),
                     &["doc", "items", "text"],
                 )
@@ -230,8 +231,29 @@ fn use_key_format(c: &Ctx, p: &Value) -> Result<Value, String> {
 }
 
 /// Puts the caret where a citation or bibliography goes.
+/// `replace`: plain text the citation takes the place of (citations.scan's `text` and
+/// `occurrence`).
+pub fn replace_schema() -> Value {
+    object(json!({"text": string("The text, exactly as in the document"), "occurrence": integer("Which match of it in the body, 0-based (default 0)")}), &["text"])
+}
+
+/// Selects the `occurrence`th match of `text` in a Word document's body.
+fn select_text(c: &Ctx, doc: u64, r: &Value) -> Result<(), String> {
+    let text = str_of(r, "text").filter(|t| !t.is_empty()).ok_or("`replace.text` is required")?;
+    let n = r.get("occurrence").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let found = c.query(doc, "text.search", json!({"text": text, "matchCase": true, "limit": n + 1}))?;
+    let m = found["matches"].get(n).ok_or_else(|| format!("\"{text}\" is not in the document (any more)"))?;
+    if m["text"].as_str() != Some(text) {
+        return Err(format!("\"{text}\" spans paragraphs or fields; convert it by hand"));
+    }
+    c.cmd(doc, "select.range", json!({"anchor": m["start"], "focus": m["end"]})).map(|_| ())
+}
+
 fn place(c: &Ctx, doc: u64, p: &Value) -> Result<(), String> {
     if c.kind(doc)? == "docx" {
+        if let Some(r) = p.get("replace").filter(|r| !r.is_null()) {
+            return select_text(c, doc, r);
+        }
         if let Some(anchor) = str_of(p, "anchor") {
             c.cmd(doc, "anchor.select", json!({"anchor": anchor, "part": str_of(p, "position").unwrap_or("end")}))?;
         }

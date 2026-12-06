@@ -449,3 +449,27 @@ fn the_protocol_lists_and_runs_actions_and_the_editor_gets_their_patches() {
     assert_eq!(bad["ok"], json!(false));
     assert!(bad["error"].as_str().unwrap().contains("works on pptx documents"));
 }
+
+/// V5: plain-text citations are found, matched against library works, and one at a time
+/// replaced by a live Key citation in place, leaving the others as typed.
+#[test]
+fn plain_text_citations_are_found_and_converted_in_place() {
+    let h = H::new();
+    let doc = h.run("document.new", json!({"kind": "docx"}))["doc"].as_u64().unwrap();
+    h.run("text.insert", json!({"doc": doc, "anchor": "document", "text": "Sleep helps (Doe, 2020). Naps too (Doe, 2020)."}));
+    let library = json!([{"id": "w1", "title": "Sleep", "author": [{"family": "Doe"}], "issued": {"date-parts": [[2020]]}}]);
+    let scanned = h.run("citations.scanText", json!({"doc": doc, "library": library}));
+    let found = scanned["found"].as_array().unwrap().clone();
+    assert_eq!(found.len(), 2, "{scanned}");
+    assert_eq!((found[1]["occurrence"].as_u64(), found[1]["status"].as_str()), (Some(1), Some("matched")));
+    assert_eq!(found[1]["cites"][0]["matches"], json!(["w1"]));
+    h.run("citations.insert", json!({"doc": doc, "items": [{"id": "w1"}], "text": "(Doe 2020)", "replace": {"text": "(Doe, 2020)", "occurrence": 1}}));
+    let listed = h.run("citations.list", json!({"doc": doc}))["citations"].as_array().unwrap().clone();
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0]["text"], "(Doe 2020)");
+    let text = h.run("document.text", json!({"doc": doc}))["sections"][0]["paragraphs"][0].as_str().unwrap().to_string();
+    assert!(text.starts_with("Sleep helps (Doe, 2020). Naps too ") && !text.contains("too (Doe, 2020)"), "{text}");
+    let again = h.run("citations.scanText", json!({"doc": doc}));
+    assert_eq!(again["found"].as_array().unwrap().len(), 1);
+    assert!(h.fails("citations.insert", json!({"doc": doc, "items": [{"id": "w1"}], "text": "x", "replace": {"text": "(Roe, 1999)"}})).contains("not in the document"));
+}

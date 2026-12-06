@@ -23,6 +23,7 @@ mod document;
 mod engine;
 mod ext;
 pub mod schema;
+mod scan;
 mod slides;
 mod text;
 
@@ -95,6 +96,7 @@ pub fn specs() -> Vec<Spec> {
     v.extend(text::specs());
     v.extend(slides::specs());
     v.extend(citations::specs());
+    v.extend(scan::specs());
     v.extend(engine::specs());
     v
 }
