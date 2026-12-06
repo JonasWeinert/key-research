@@ -7,7 +7,7 @@ Queue from `docs/program/roadmap-2026-12.md` §2.7, in order.
 - [x] R2 Default zoom: fit page height (command `pdf.fit-page`; its View › Page Layout place comes with app S9)
 - [x] F5b Saved view state per document
 - [x] R3 Remember zoom and position after a restart
-- [ ] R11 Two-page view
+- [x] R11 Two-page view (commands `pdf.single-page`, `pdf.two-pages`; their View › Page Layout places come with app S9)
 - [ ] F4a Text-selection contribution, shell half
 - [ ] S3 Look up selected text
 - [ ] F4b Text-selection contribution, reader half
