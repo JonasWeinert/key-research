@@ -486,7 +486,38 @@ function pdfJsTextPage(
   return { page: pageIndex, text, characters };
 }
 
+// Text recognised in a scanned PDF's pages (org.key.ocr, `pdf.ocr.text`), by document: a page
+// PDFium and PDF.js find no text on reads as these characters, so it selects, finds and anchors
+// highlights like any other. The page is drawn as it is.
+const recognizedTextPages = new Map<string, Map<number, NativeTextPage>>();
+
+/** The recognised pages of a document (replacing those it had). */
+export function setRecognizedText(documentId: string, pages: ReadonlyArray<NativeTextPage>) {
+  if (!pages.length) recognizedTextPages.delete(documentId);
+  else recognizedTextPages.set(documentId, new Map(pages.map(page => [page.page, page])));
+}
+
+export function recognizedText(documentId: string): ReadonlyMap<number, NativeTextPage> | undefined {
+  return recognizedTextPages.get(documentId);
+}
+
+const hasText = (page: NativeTextPage) => /\S/.test(page.text);
+
+/** A page's text: its own, or what was recognised in it when it has none. */
 export async function fetchTextPage(
+  documentId: string,
+  pageIndex: number,
+  host: PageHost,
+): Promise<NativeTextPage> {
+  const recognized = recognizedTextPages.get(documentId)?.get(pageIndex);
+  const own = await fetchOwnTextPage(documentId, pageIndex, host).catch(error => {
+    if (recognized) return undefined;
+    throw error;
+  });
+  return own && (hasText(own) || !recognized) ? own : recognized!;
+}
+
+async function fetchOwnTextPage(
   documentId: string,
   pageIndex: number,
   host: PageHost,
@@ -673,6 +704,20 @@ export function isSupersededFind(error: unknown) {
 }
 
 export async function searchReaderDocument(
+  documentId: string,
+  query: string,
+  pages: Map<number, NativeTextPage>,
+): Promise<ReaderSearchMatch[]> {
+  const own = await searchOwnText(documentId, query, pages);
+  const recognized = recognizedTextPages.get(documentId);
+  if (!recognized?.size) return own;
+  // The recognised pages' matches, where the page has no text of its own to match.
+  const matched = new Set(own.map(match => match.page));
+  const extra = localMatches(new Map([...recognized].filter(([page]) => !matched.has(page))), query);
+  return [...own, ...extra].sort((a, b) => a.page - b.page || a.start - b.start);
+}
+
+async function searchOwnText(
   documentId: string,
   query: string,
   pages: Map<number, NativeTextPage>,

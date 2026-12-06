@@ -170,6 +170,9 @@ pub enum EngineRequest {
     OpenFile { id: String, path: std::path::PathBuf },
     OpenBytes { id: String },
     Text { id: String, page: usize },
+    /// A whole page as pixels (BGRA, premultiplied, `width` × `height`), off screen: what text
+    /// recognition (org.key.ocr) reads a scanned page from. The reader draws with PDF.js.
+    Render { id: String, page: usize, width: u32, height: u32 },
     Search { id: String, query: String },
     /// Search pages of text the caller already has (a reader's cached pages).
     SearchPages { pages: Vec<TextPageDto>, query: String },

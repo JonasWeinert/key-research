@@ -299,6 +299,21 @@ export class PdfJsTextOverlayManager {
     }
   }
 
+  /** Reads these pages' text again (text was recognised in them): those in or near the view
+   *  get their text layers back at once, the rest when they are next shown. */
+  async reloadPages(pages: Iterable<number>) {
+    const near: number[] = [];
+    for (const page of new Set(pages)) {
+      const host = this.hosts[page];
+      if (!host || this.pending.has(page)) continue;
+      this.textPages.delete(page);
+      host.element.querySelector('.pdfjs-text-layer')?.remove();
+      const rect = host.element.getBoundingClientRect();
+      if (host.element.isConnected && rect.bottom >= -window.innerHeight && rect.top <= 2 * window.innerHeight) near.push(page);
+    }
+    await this.ensurePages(near);
+  }
+
   async ensurePages(pages: Iterable<number>) {
     for (const page of new Set(pages)) { if (this.destroyed) return; await this.ensurePage(page); }
   }

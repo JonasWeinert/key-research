@@ -2086,6 +2086,8 @@ export interface PdfReaderHandle {
   /** Reading mode: a highlight's colour or comment changed; false when it is not here. */
   updateAnnotation(id: string, patch: { color?: HighlightColor; comment?: string; kind?: MarkKind }): boolean;
   removeAnnotation(id: string): boolean;
+  /** Text was recognised in these pages (org.key.ocr): their text layers are read again. */
+  reloadText(pages: number[]): void;
 }
 
 const PdfJsBenchmarkApp = forwardRef<PdfReaderHandle, PdfJsBenchmarkAppProps>(
@@ -3590,6 +3592,7 @@ function PdfJsBenchmarkApp({
   useImperativeHandle(
     ref,
     () => ({
+      reloadText: pages => void overlayRef.current?.reloadPages(pages),
       zoomIn: () => setReaderZoom(zoom * 1.2),
       zoomOut: () => setReaderZoom(zoom / 1.2),
       actualSize: () => {

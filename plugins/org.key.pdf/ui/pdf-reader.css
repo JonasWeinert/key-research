@@ -171,6 +171,56 @@
   font-size: var(--kx-font-size-small);
   translate: -50% 0;
 }
+/* Recognize Text (org.key.ocr): where a PDF has no text, above the toasts. */
+.key-pdf-ocr {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  z-index: 19;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 32px);
+  padding: 6px 6px 6px 12px;
+  border-radius: var(--kx-radius-md);
+  background: var(--key-pdf-material);
+  -webkit-backdrop-filter: blur(18px) saturate(1.8);
+  backdrop-filter: blur(18px) saturate(1.8);
+  box-shadow: var(--key-pdf-material-shadow);
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-small);
+  white-space: nowrap;
+  translate: -50% 0;
+}
+.key-pdf-ocr svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+.key-pdf-ocr-button {
+  height: var(--kx-control-h-sm);
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--kx-radius-sm);
+  background: transparent;
+  color: var(--kx-text);
+  font: inherit;
+}
+.key-pdf-ocr-button:hover {
+  background: var(--kx-fill);
+}
+.key-pdf-ocr-button.accent {
+  color: var(--kx-accent-text);
+  font-weight: var(--kx-weight-medium);
+}
+.key-pdf-ocr-button:focus-visible {
+  outline: var(--kx-focus-width) solid var(--kx-accent);
+  outline-offset: var(--kx-focus-offset);
+}
+.key-pdf-ocr + .key-pdf-notice,
+.key-pdf-ocr ~ .key-pdf-toast {
+  bottom: 56px;
+}
 .key-pdf-toast {
   display: inline-flex;
   align-items: center;

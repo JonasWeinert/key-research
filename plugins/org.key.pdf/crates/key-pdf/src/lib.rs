@@ -76,6 +76,27 @@ impl Pdf {
             EngineRequest::OpenFile { id, path } => service.request_in(lane, |reply| Request::OpenFile { id, path, reply })?,
             EngineRequest::OpenBytes { id } => service.request_in(lane, |reply| Request::OpenBytes { id, bytes: bytes(), reply })?,
             EngineRequest::Text { id, page } => service.request_in(lane, |reply| Request::Text { id, page, reply })?,
+            EngineRequest::Render { id, page, width, height } => {
+                // Its own ids (bit 61): the reader's renders count up from 1, finds carry bit 62.
+                static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1 << 61);
+                let request_id = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let cancellation = service.render_cancellation(request_id);
+                let reply = service.request_in(lane, |reply| Request::Render {
+                    request_id,
+                    id,
+                    page,
+                    width,
+                    height,
+                    x: 0,
+                    y: 0,
+                    rect_width: width,
+                    rect_height: height,
+                    cancellation,
+                    reply,
+                });
+                service.finish_render(request_id);
+                reply?
+            }
             EngineRequest::Search { id, query } => service.search(lane, id, query)?,
             EngineRequest::SearchPages { pages, query } => return engine::search_pages(&pages, &query).map(EngineReply::Search),
             EngineRequest::Hibernate { id } => service.request_in(lane, |reply| Request::Hibernate { id, reply })?,

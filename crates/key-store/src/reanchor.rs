@@ -72,6 +72,21 @@ pub fn read_pdf(call: &dyn Fn(&str, &Json) -> std::result::Result<Json, String>,
     }
 }
 
+/// A PDF's pages with the text recognised in its scanned ones (key_store::ocr): a page where
+/// PDFium found no text takes the recognised page's characters, so annotations anchor to the
+/// same sequence the reader shows and search chunks. Pages with text of their own keep it.
+pub fn with_ocr(mut pages: Vec<PageChars>, recognised: &[crate::ocr::OcrPage]) -> Vec<PageChars> {
+    for ocr in recognised {
+        match pages.iter_mut().find(|p| p.page == ocr.text.page) {
+            Some(page) if !crate::ocr::has_text(page) => *page = ocr.text.clone(),
+            Some(_) => {}
+            None => pages.push(ocr.text.clone()),
+        }
+    }
+    pages.sort_by_key(|p| p.page);
+    pages
+}
+
 /// What to look for.
 #[derive(Clone, Debug, Default)]
 pub struct Quote {
@@ -288,6 +303,21 @@ mod tests {
             .enumerate()
             .map(|(p, t)| PageChars { page: p, chars: t.chars().enumerate().map(|(i, c)| (c.to_string(), Some([i as f32, 10.0, i as f32 + 1.0, 20.0]))).collect() })
             .collect()
+    }
+
+    #[test]
+    fn a_highlight_anchors_to_the_text_recognised_in_a_scanned_page() {
+        // PDFium finds nothing on the scanned page 1; OCR read it (Japanese and Russian).
+        let pdfium = vec![PageChars { page: 0, chars: pages(&["Printed text."])[0].chars.clone() }, PageChars { page: 1, chars: vec![(" ".into(), None)] }];
+        let ocr = crate::ocr::OcrPage { engine: "vision".into(), languages: vec![], text: PageChars { page: 1, chars: pages(&["", "睡眠は記憶を固める。 Сон укрепляет память."])[1].chars.clone() } };
+        let merged = with_ocr(pdfium, &[ocr]);
+        assert_eq!((merged.len(), merged[0].chars.len()), (2, 13), "the page with text keeps its own");
+        let payload = json!({ "id": "h", "text": "Сон укрепляет", "anchor": { "kind": "pdf-text", "quote": "Сон укрепляет", "pages": [{ "page": 1 }] } });
+        let moved = reanchor(&payload, &merged).expect("anchors in the recognised text");
+        assert_eq!(moved["range"], json!({ "start": { "page": 1, "index": 11 }, "end": { "page": 1, "index": 23 } }));
+        assert_eq!(moved["anchor"]["pages"][0]["page"], 1);
+        assert_eq!(moved["anchor"]["pages"][0]["bounds"][0]["left"], 11.0);
+        assert!(reanchor(&json!({ "text": "記憶を固める" }), &merged).is_some());
     }
 
     #[test]

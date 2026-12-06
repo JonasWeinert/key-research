@@ -1,0 +1,29 @@
+[package]
+name = "key-ocr"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "org.key.ocr: text recognition for scanned PDFs (macOS Vision, Tesseract through process.run), as the ocr.engine seam's provider"
+publish = false
+
+# A plugin package's crate (docs/architecture/plugin-packages.md); hosts link it through
+# their generated registration list.
+[workspace]
+
+[dependencies]
+key-plugin = { path = "../../../../crates/key-plugin" }
+key-store = { path = "../../../../crates/key-store" }
+# Tesseract is an on-demand engine (key-models engines), run through the kernel's process.run.
+key-models = { path = "../../../../crates/key-models" }
+key-process = { path = "../../../../crates/key-process" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# macOS Vision through the Objective-C runtime (objc2, MIT); no Swift or build step.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSArray", "NSURL", "NSError", "NSDictionary", "NSEnumerator", "NSObject"] }
+
+[dev-dependencies]
+key-kernel = { path = "../../../../crates/key-kernel" }
+tempfile = "3"
