@@ -1218,7 +1218,13 @@ fn opened(e: &DocEntry, patch: &Patch) -> Value {
 
 /// Commands the host runs itself through `cmd.run` (`HOST_COMMANDS`); `None` for engine ones.
 fn host_command(e: &mut DocEntry, id: &str, params: &Value) -> Result<Option<Value>, String> {
+    // Rich comments (R21): `markdown` on New Comment, Reply and Edit Comment; the list with each
+    // comment's Markdown.
+    if let Some(v) = crate::comments::run(&mut e.s, id, params)? {
+        return Ok(Some(v));
+    }
     Ok(Some(match id {
+        "review.comments" => crate::query::comments(&mut e.s),
         "anchor.select" => crate::anchors::select(&mut e.s, params)?,
         "view.shownZoom" => {
             let pct = params.get("value").and_then(Value::as_f64).ok_or("`value` (percent) is required")? as f32;
@@ -1466,7 +1472,8 @@ fn new_session(template: Option<&str>) -> Result<Session, String> {
     Ok(s)
 }
 
-/// `commands.list`: the engine's registry, and the host's own `view.shownZoom`.
+/// `commands.list`: the engine's registry (the comment commands' params with `markdown`), and the
+/// host's own `view.shownZoom`.
 fn commands_list() -> Value {
     let reg = wordcraft_engine::cmd::registry();
     let mut list: Vec<CommandInfo> = reg
@@ -1477,7 +1484,7 @@ fn commands_list() -> Value {
             label: s.label.into(),
             location: s.location.into(),
             shortcut: s.shortcut.into(),
-            params: s.params.into(),
+            params: crate::comments::params_doc(s.id).unwrap_or(s.params).into(),
             mutates: s.mutates,
         })
         .collect();

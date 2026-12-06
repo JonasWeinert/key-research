@@ -1268,3 +1268,54 @@ fn a_deck_answers_the_shared_proofing_commands_and_the_engines_add_to_dictionary
     h.call("proof.dictionary", json!({"doc": doc, "remove": ["snorfblat"]}));
     assert!(!key_office_kit::proof::check_paragraph("a snorfblat", &[(0..11, key_office_kit::proof::ProofLang::En)]).is_empty());
 }
+
+/// R21: a PowerPoint comment written from Markdown keeps plain text in the file (citations as
+/// their formatted text, hyperlinks with their address) and answers the rich comment as a
+/// record keyed by the comment; the list gives the record's Markdown back while the file's text
+/// is still what was written, and the file's text once it isn't.
+#[test]
+fn rich_comments_keep_plain_text_in_the_file_and_markdown_in_a_record() {
+    let mut h = H::new();
+    let doc = h.open();
+    let md = "See **this** and [(Doe, 2020)](key://source/abc?cite=%5B%5D) at [the guide](https://example.org)";
+    let added = h.call("cmd.run", json!({"doc": doc, "id": "comment.add", "params": {"markdown": md}}))["value"].clone();
+    let rich = added["rich"].clone();
+    assert_eq!(rich["collection"], "comments");
+    assert_eq!(rich["data"]["markdown"], md);
+    let text = "See this and (Doe, 2020) at the guide (https://example.org)";
+    assert_eq!(rich["data"]["text"], text);
+    let key = rich["id"].as_str().unwrap().to_string();
+    let replied = h.call("cmd.run", json!({"doc": doc, "id": "comment.reply", "params": {"index": 0, "markdown": "Yes, *agreed*"}}))["value"].clone();
+    let reply_key = replied["rich"]["id"].as_str().unwrap().to_string();
+    assert!(reply_key.starts_with(&format!("{key}>")), "{reply_key}");
+    assert_eq!(replied["rich"]["data"]["text"], "Yes, agreed");
+
+    // The file holds the plain text.
+    let out = temp("rich-comments").join("comments.pptx");
+    h.call("doc.save", json!({"doc": doc, "path": out.to_string_lossy()}));
+    let mut h2 = H::new();
+    let d2 = h2.call("doc.open", json!({"path": out.to_string_lossy()}))["doc"].as_u64().unwrap();
+    let records = json!({ key.clone(): rich["data"], reply_key.clone(): replied["rich"]["data"] });
+    let list = h2.call("query", json!({"doc": d2, "name": "comment.list", "params": {"rich": records}}));
+    let c = &list[0];
+    assert_eq!(c["text"], text);
+    assert_eq!((c["key"].as_str(), c["markdown"].as_str()), (Some(key.as_str()), Some(md)), "{c}");
+    assert_eq!(c["replies"][0]["key"], json!(reply_key));
+    assert_eq!(c["replies"][0]["markdown"], "Yes, *agreed*");
+    assert!(c.get("staleRecord").is_none());
+
+    // Changed outside Key: the file wins, read as Markdown, and the record is reported stale.
+    let mut changed = records.clone();
+    changed[&key]["text"] = json!("something else");
+    let list = h2.call("cmd.run", json!({"doc": d2, "id": "comment.list", "params": {"rich": changed}}))["value"].clone();
+    assert_eq!(list[0]["markdown"], json!("See this and (Doe, 2020) at the guide (https://example.org)"));
+    assert_eq!(list[0]["staleRecord"], true);
+    // Without records, plain text comes back escaped, so it reads as the same text.
+    h2.call("cmd.run", json!({"doc": d2, "id": "comment.add", "params": {"text": "a *b* c"}}));
+    let list = h2.call("query", json!({"doc": d2, "name": "comment.list"}));
+    assert_eq!(list[1]["markdown"], "a \\*b\\* c");
+    // `commands.list` documents the new parameter.
+    let cmds = h2.call("commands.list", json!({}));
+    let p = cmds.as_array().unwrap().iter().find(|x| x["id"] == "comment.add").unwrap()["params"].as_str().unwrap().to_string();
+    assert!(p.contains("markdown"), "{p}");
+}

@@ -44,6 +44,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
 pub mod cite;
+pub mod comments;
 pub mod crop;
 pub mod doc;
 pub mod extract;

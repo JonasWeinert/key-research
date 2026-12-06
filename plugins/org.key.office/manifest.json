@@ -15,6 +15,33 @@
     "kind": "rust",
     "crate": "key-office"
   },
+  "data": {
+    "version": 1,
+    "collections": [
+      {
+        "name": "comments",
+        "scope": "item",
+        "schema": {
+          "type": "object",
+          "description": "A PowerPoint comment's rich form (R21), keyed by the comment (key-office pptx/src/comments.rs): its note Markdown, and the plain text written into the file with it. While the file's comment still has that text, the Markdown is the comment; otherwise the file wins.",
+          "required": [
+            "markdown",
+            "text"
+          ],
+          "properties": {
+            "markdown": {
+              "type": "string",
+              "description": "The comment as note Markdown (serializeNote)."
+            },
+            "text": {
+              "type": "string",
+              "description": "The plain text the file got: citations formatted, hyperlinks followed by their address."
+            }
+          }
+        }
+      }
+    ]
+  },
   "owns": {
     "actions": [
       "office.document.*",

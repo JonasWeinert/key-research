@@ -106,6 +106,7 @@ pub fn run(e: &mut DocEntry, name: &str, params: &Value) -> Result<Value, String
         })),
         "doc.settings" => Ok(serde_json::to_value(&s.doc.settings).unwrap_or(Value::Null)),
         "doc.digest" => Ok(digest(&s.doc)),
+        "review.comments" => Ok(comments(s)),
         "anchor.resolve" => crate::anchors::describe_anchor(s, params),
         "text.search" => crate::anchors::search(s, params),
         "view" => Ok(serde_json::to_value(&s.view).unwrap_or(Value::Null)),
@@ -236,9 +237,10 @@ pub fn outline(s: &mut Session) -> Value {
     Value::Array(out)
 }
 
+/// The comments in reading order, each with its note Markdown (`markdown`, R21) beside its text.
 pub fn comments(s: &mut Session) -> Value {
     match engine_query(s, "review.comments", &json!({})) {
-        Ok(v) => v,
+        Ok(v) => crate::comments::with_markdown(&s.doc, v),
         Err(_) => serde_json::to_value(&s.doc.comments).unwrap_or(Value::Null),
     }
 }
