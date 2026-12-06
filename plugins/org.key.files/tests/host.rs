@@ -80,7 +80,16 @@ mod tests {
     fn file_host_dispatch_round_trip() {
         const CHILD: &str = "KEY_FILE_DISPATCH_CHILD";
         if std::env::var_os(CHILD).is_none() {
-            let output = std::process::Command::new(std::env::current_exe().unwrap())
+            // The child starts from a clean environment: in a full parallel run other tests set
+            // variables in this process (KEY_PDF_ENGINE_IN_PROCESS, …), which a child would inherit.
+            let mut child = std::process::Command::new(std::env::current_exe().unwrap());
+            child.env_clear();
+            for name in ["PATH", "HOME", "TMPDIR", "USER", "LANG"] {
+                if let Some(value) = std::env::var_os(name) {
+                    child.env(name, value);
+                }
+            }
+            let output = child
                 .args(["--exact", "backend::plugins::org_key_files_host_tests::tests::file_host_dispatch_round_trip", "--nocapture", "--test-threads=1"])
                 .env(CHILD, "1")
                 .env("KEY_OPENALEX_ENABLED", "0")
@@ -125,7 +134,8 @@ mod tests {
         let session = call("file_terminal_open", json!({"folderId":folder.id}), &[])["session"].as_u64().unwrap();
         assert!(!host.can_suspend());
         call("file_terminal_input", json!({"session":session,"text":"printf 'HOST_PTY_OK\\n'; exit 0\n"}), &[]);
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        // A guard against a hung shell, not a speed bound: a loaded machine starts one slowly.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
         let mut output = Vec::new();
         loop {
             let poll = call("file_terminal_poll", json!({"session":session}), &[]);

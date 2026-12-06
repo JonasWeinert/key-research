@@ -36,6 +36,9 @@ export const STEPS = [
   ['theme-colors', ...npm('check:theme-colors')],
   ['build', ...npm('build')],
   ['rust', node, ['scripts/run-tests.mjs', 'cargo', '--all'], repo],
+  // Timed tests (`#[ignore = "perf: …"]`), alone and one at a time: parallel load makes their
+  // bounds flaky in the main run, not slower code.
+  ['perf', 'cargo', ['test', '--manifest-path', 'crates/key-store/Cargo.toml', '--lib', '--', '--ignored', '--test-threads=1'], repo],
   ['vitest', node, ['scripts/run-tests.mjs', 'vitest'], repo],
   ['ledger', node, ['apps/key-office/scripts/capability-ledger.mjs', '--check'], repo],
   // The API clients (packages/clients) against a catalogue regenerated from the code.
