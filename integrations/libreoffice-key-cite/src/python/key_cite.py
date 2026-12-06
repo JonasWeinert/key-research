@@ -156,89 +156,81 @@ def _insert(doc, cited):
     view.gotoRange(cursor.getEnd(), False)
 
 
-def _pick(key, fmt):
-    """The citation dialog: a search field, the results, a page and the document's citation
-    format. Answers (work, page, format) or None."""
+def _choose_format(current):
+    """The document's citation format: Key's links or Zotero's reference marks. Answers the chosen
+    format or None."""
     model = _create("com.sun.star.awt.UnoControlDialogModel")
-    model.Title, model.Width, model.Height = "Insert Citation", 260, 226
-    _add(model, "FixedText", "searchLabel", 8, 8, 244, 10, Label="Search your library")
-    _add(model, "Edit", "search", 8, 20, 190, 14)
-    _add(model, "Button", "find", 202, 20, 50, 14, Label="Search", DefaultButton=True)
-    _add(model, "ListBox", "results", 8, 40, 244, 100)
-    _add(model, "FixedText", "pageLabel", 8, 148, 40, 10, Label="Page")
-    _add(model, "Edit", "page", 44, 146, 60, 14)
-    _add(model, "FixedText", "formatLabel", 8, 168, 70, 10, Label="Citation format")
-    _add(model, "ListBox", "format", 80, 166, 80, 14, Dropdown=True, StringItemList=tuple(core.FORMAT_NAMES[f] for f in core.FORMATS))
-    _add(model, "FixedText", "formatNote", 8, 184, 244, 10, Label=core.ENDNOTE_NOTE)
-    _add(model, "Button", "insert", 146, 204, 60, 14, Label="Insert", PushButtonType=1)
-    _add(model, "Button", "cancel", 210, 204, 42, 14, Label="Cancel", PushButtonType=2)
+    model.Title, model.Width, model.Height = "Citation Format", 220, 92
+    _add(model, "FixedText", "label", 8, 8, 204, 10, Label="Citations in this document")
+    _add(model, "ListBox", "format", 8, 20, 120, 14, Dropdown=True, StringItemList=tuple(core.FORMAT_NAMES[f] for f in core.FORMATS))
+    _add(model, "FixedText", "note", 8, 40, 204, 20, MultiLine=True, Label="Key: one link per cited work, which Key reads and updates. Zotero: Zotero's reference marks. " + core.ENDNOTE_NOTE)
+    _add(model, "Button", "ok", 106, 70, 60, 14, Label="OK", PushButtonType=1, DefaultButton=True)
+    _add(model, "Button", "cancel", 170, 70, 42, 14, Label="Cancel", PushButtonType=2)
     dialog = _create("com.sun.star.awt.UnoControlDialog")
     dialog.setModel(model)
-    found = []
-
-    import unohelper
-    from com.sun.star.awt import XActionListener
-
-    class Find(unohelper.Base, XActionListener):
-        def actionPerformed(self, _event):
-            text = dialog.getControl("search").getText().strip()
-            results = dialog.getControl("results")
-            results.removeItems(0, results.getItemCount())
-            found.clear()
-            if not text:
-                return
-            try:
-                found.extend(core.search(key, text))
-            except core.KeyCiteError as e:
-                _message(str(e), ERRORBOX)
-                return
-            for i, item in enumerate(found):
-                results.addItem(item["label"], i)
-            if found:
-                results.selectItemPos(0, True)
-
-        def disposing(self, _event):
-            pass
-
-    dialog.getControl("find").addActionListener(Find())
     dialog.createPeer(_create("com.sun.star.awt.Toolkit"), None)
-    dialog.getControl("format").selectItemPos(core.FORMATS.index(fmt), True)
+    dialog.getControl("format").selectItemPos(core.FORMATS.index(current), True)
     chosen = None
     if dialog.execute() == 1:
-        pos = dialog.getControl("results").getSelectedItemPos()
         at = dialog.getControl("format").getSelectedItemPos()
-        if 0 <= pos < len(found):
-            chosen = (found[pos], dialog.getControl("page").getText().strip(), core.FORMATS[at] if 0 <= at < len(core.FORMATS) else fmt)
+        chosen = core.FORMATS[at] if 0 <= at < len(core.FORMATS) else None
     dialog.dispose()
     return chosen
 
 
-def insert_citation(*_args):
-    """Key › Insert Citation…: the picked work at the selection, in the document's format."""
+def _writer():
     doc = _desktop().getCurrentComponent()
     if not doc or not doc.supportsService("com.sun.star.text.TextDocument"):
         _message("Open a Writer document to cite in it.", ERRORBOX)
+        return None
+    return doc
+
+
+def _refused(e):
+    if e.status == 401:
+        core.forget_token(core.token_file())
+        _message("Key no longer knows this add-in. Connect again: Key › Connect to Key…", ERRORBOX)
+    else:
+        _message(str(e), ERRORBOX)
+
+
+def insert_citation(*_args):
+    """Key › Insert Citation…: Key's citation finder opens in Key, over LibreOffice; the works
+    picked there are cited at the selection, in the document's format."""
+    doc = _writer()
+    if not doc:
         return
     try:
         key = _client()
         if key is None:
             _message("Connect Key Cite to Key first: Key › Connect to Key…", ERRORBOX)
             return
-        chosen = _pick(key, _document_format(doc, key))
-        if not chosen:
+        fmt = _document_format(doc, key)
+        picks = core.pick(key)
+        if not picks:
             return
-        work, page, fmt = chosen
-        if fmt != _stored_format(doc):
-            _store_format(doc, fmt)
-        cited = core.cite(key, [{"id": work["id"], "locator": page}], fmt=fmt)
+        cited = core.cite(key, picks, fmt=fmt)
     except core.KeyCiteError as e:
-        if e.status == 401:
-            core.forget_token(core.token_file())
-            _message("Key no longer knows this add-in. Connect again: Key › Connect to Key…", ERRORBOX)
-        else:
-            _message(str(e), ERRORBOX)
+        _refused(e)
         return
     _insert(doc, cited)
+
+
+def citation_format(*_args):
+    """Key › Citation Format…: the document's format, kept in the document. Citations already in
+    it keep theirs until they are written again."""
+    doc = _writer()
+    if not doc:
+        return
+    try:
+        key = _client()
+        current = _document_format(doc, key) if key else core.document_format(_stored_format(doc), {})
+    except core.KeyCiteError as e:
+        _refused(e)
+        return
+    chosen = _choose_format(current)
+    if chosen and chosen != _stored_format(doc):
+        _store_format(doc, chosen)
 
 
 def _choose(items):
@@ -330,4 +322,4 @@ def insert_from_key(*_args):
     core.save_placed(placed_path, core.load_placed(placed_path) + [item["id"]])
 
 
-g_exportedScripts = (insert_citation, insert_from_key, connect, disconnect)
+g_exportedScripts = (insert_citation, citation_format, insert_from_key, connect, disconnect)

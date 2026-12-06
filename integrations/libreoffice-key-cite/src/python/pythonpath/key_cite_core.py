@@ -118,9 +118,9 @@ class Client:
     def __init__(self, origin, token, workspace_id, post=http_json):
         self.origin, self.token, self.workspace_id, self.post = origin, token, workspace_id, post
 
-    def run(self, action, params):
+    def run(self, action, params, timeout=60):
         url = "%s/v1/actions/%s?workspaceId=%s" % (self.origin, urllib.request.quote(action, safe=""), urllib.request.quote(self.workspace_id, safe=""))
-        reply = self.post(url, params, self.token, 60)
+        reply = self.post(url, params, self.token, timeout)
         return reply.get("result") if isinstance(reply, dict) and "result" in reply else reply
 
 
@@ -144,13 +144,40 @@ FORMAT_NAMES = {"key": "Key", "zotero": "Zotero"}
 ENDNOTE_NOTE = "EndNote reads its citations from Word documents only."
 
 
+# What a picked work carries into its citation (Key's CiteItem, as office.citation.field takes it).
+ITEM_KEYS = ("locator", "label", "prefix", "suffix", "suppressAuthor", "authorOnly", "narrative")
+# The person picks in Key's finder: Key Cite waits as long as the finder stays open.
+PICK_TIMEOUT = 1800
+
+
+def pick(key, cited=()):
+    """Key's citation finder, opened in Key over LibreOffice (office.citation.pick), as Key Cite
+    for Word opens it: several works, each with its page and its prefix and suffix. Answers the
+    picked works ([{id, locator?, …}]), or [] when the person closed it."""
+    params = {"workspaceId": key.workspace_id, "mode": "insert"}
+    if cited:
+        params["cited"] = [{"id": i} for i in cited]
+    reply = key.run("office.citation.pick", params, PICK_TIMEOUT) or {}
+    return [i for i in (reply.get("items") or []) if isinstance(i, dict) and i.get("id")]
+
+
+def _item(pick):
+    item = {"id": pick["id"]}
+    for k in ITEM_KEYS:
+        value = pick.get(k)
+        if value in (None, "", False) or (k == "label" and value == "page"):
+            continue
+        item[k] = value if isinstance(value, bool) else str(value)
+    return item
+
+
 def cite(key, picks, note_index=0, fmt="key"):
     """One citation of picks ([{id, locator?}]) in the document's format: its text as Key formats
     it and, for Key's format, its pieces (one link per work: {text, href?}), for Zotero's the
     reference-mark name LibreOffice's Zotero plugin reads."""
     if fmt not in FORMATS:
         raise KeyCiteError("bad_format", ENDNOTE_NOTE if fmt == "endnote" else "No citation format %s." % fmt)
-    items = [{"id": p["id"], "locator": str(p["locator"])} if p.get("locator") else {"id": p["id"]} for p in picks if p and p.get("id")]
+    items = [_item(p) for p in picks if p and p.get("id")]
     if not items:
         raise KeyCiteError("nothing_picked", "Pick a work to cite.")
     csl = key.run("library.cite.items", {"workspaceId": key.workspace_id, "ids": [i["id"] for i in items]})

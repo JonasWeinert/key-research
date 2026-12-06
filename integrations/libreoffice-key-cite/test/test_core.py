@@ -75,6 +75,23 @@ class CoreTest(unittest.TestCase):
             core.cite(key, [{"id": "s1"}], fmt="endnote")
         self.assertEqual(str(endnote.exception), core.ENDNOTE_NOTE)
 
+    def test_picks_in_keys_finder_and_keeps_each_works_details(self):
+        picked = [{"id": "s1", "locator": "12", "label": "page", "prefix": "see"}, {"id": "s2", "suppressAuthor": True}, {"label": "x"}]
+        stub = Stub({
+            "/v1/actions/office.citation.pick": lambda b: {"ok": True, "result": {"items": picked}},
+            "/v1/actions/library.cite.items": lambda b: {"ok": True, "result": []},
+            "/v1/actions/library.cite.render": lambda b: {"ok": True, "result": {"citations": [{"text": "(see Doe, 2020, p. 12; 2021)"}]}},
+            "/v1/actions/office.citation.field": lambda b: {"ok": True, "result": {"format": "zotero", "mark": "M"}},
+        })
+        key = core.Client("http://127.0.0.1:47616", "key_t", "w1", post=stub)
+        picks = core.pick(key, ["s9"])
+        self.assertEqual(stub.calls[0]["body"], {"workspaceId": "w1", "mode": "insert", "cited": [{"id": "s9"}]})
+        self.assertEqual([p["id"] for p in picks], ["s1", "s2"])
+        core.cite(key, picks, fmt="zotero")
+        self.assertEqual(stub.calls[-1]["body"]["items"], [{"id": "s1", "locator": "12", "prefix": "see"}, {"id": "s2", "suppressAuthor": True}])
+        closed = Stub({"/v1/actions/office.citation.pick": lambda b: {"ok": True, "result": {"items": None}}})
+        self.assertEqual(core.pick(core.Client("http://127.0.0.1:47616", "key_t", "w1", post=closed)), [])
+
     def test_cites_in_keys_format_and_reads_the_documents_format(self):
         pieces = [{"text": "(Doe, ", "href": "key://source/s1?g=g1&n=0", "works": [0]}, {"text": "Roe)", "href": "key://source/s2?g=g1&n=1", "works": [1]}]
         stub = Stub({
