@@ -42,7 +42,9 @@ export class ApiHttpHandler {
         try { return json(response, 200, await this.deps.pairing.pair(body, cancel.signal)); } finally { response.off("close", gone); }
       }
       const addin = /^\/addins\/([a-z0-9-]{1,64})\/([A-Za-z0-9][A-Za-z0-9._-]{0,127})$/.exec(url.pathname);
-      if (addin && url.search === "" && this.deps.addins && !addin[2].includes("..")) {
+      // Office adds its own query to a task pane's address (`?_host_Info=Word$Mac$…`): ignored,
+      // as these are the same static files whatever is asked.
+      if (addin && this.deps.addins && !addin[2].includes("..")) {
         if (request.method !== "GET") return this.method(response, "GET");
         const file = await this.deps.addins.file(addin[1], addin[2]);
         if (!file) return rejectRequest(404, "not_found", "No such add-in file");

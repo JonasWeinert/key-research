@@ -133,8 +133,10 @@ describe("pairing a command-line client", () => {
       return res;
     };
     expect((await get("/addins/word-key-cite/taskpane.html")).statusCode).toBe(200);
+    // Word opens the pane with its own query added.
+    expect((await get("/addins/word-key-cite/taskpane.html?_host_Info=Word$Mac$16.01$en-US$$$$0")).statusCode).toBe(200);
     expect((await get("/addins/word-key-cite/taskpane.html", "POST")).statusCode).toBe(405);
-    for (const bad of ["/addins/word-key-cite/../secret.json", "/addins/word-key-cite/..%2Fsecret.json", "/addins/word-key-cite/nope.js", "/addins/word-key-cite/taskpane.html?x=1"]) {
+    for (const bad of ["/addins/word-key-cite/../secret.json", "/addins/word-key-cite/..%2Fsecret.json", "/addins/word-key-cite/nope.js"]) {
       expect((await get(bad)).statusCode, bad).not.toBe(200);
     }
   });
