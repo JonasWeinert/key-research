@@ -1,0 +1,28 @@
+/* R21: a comment field outside the notes plugin (comment-field.tsx). */
+.kx-comment-field {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+.kx-comment-plain {
+  margin: 0;
+  color: var(--kx-text);
+  font: inherit;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+textarea.kx-comment-plain {
+  padding: 6px 8px;
+  border: 1px solid var(--kx-line);
+  border-radius: var(--kx-radius-md);
+  background: var(--kx-field-bg);
+  field-sizing: content;
+  min-height: 2lh;
+  resize: vertical;
+}
+textarea.kx-comment-plain:focus-visible {
+  outline: 2px solid var(--kx-accent);
+  outline-offset: 1px;
+}

@@ -38,6 +38,9 @@
 .kx-media-annotations li .kx-media-toolbar { min-height: 0; margin-top: 8px; padding: 0; border-bottom: 0; }
 .kx-media-annotations .kx-media-anchor:hover:not(:disabled) { background: var(--kx-fill-2); color: var(--kx-text); }
 .kx-media-annotations blockquote { margin: 8px 0; white-space: pre-wrap; }
+.kx-media-comment { display: grid; gap: 4px; }
+.kx-media-comment > .kx-comment-field:not(textarea) { min-height: 64px; padding: 4px 8px; background: var(--kx-bg); border: 1px solid var(--kx-line-strong); border-radius: var(--kx-radius-sm); }
+.kx-media-comment > .kx-comment-field:focus-within { border-color: var(--kx-accent); }
 .kx-media-annotations textarea { display: block; resize: vertical; min-height: 64px; width: 100%; box-sizing: border-box; font: inherit; color: var(--kx-text); background: var(--kx-bg); border: 1px solid var(--kx-line-strong); border-radius: var(--kx-radius-sm); padding: 8px; }
 .kx-media-caption-import { display: block; margin: 12px; }
 

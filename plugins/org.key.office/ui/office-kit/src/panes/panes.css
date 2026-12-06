@@ -186,6 +186,23 @@
 }
 .kdxp-text:focus { outline: none; box-shadow: 0 0 0 3px var(--kx-accent-soft), inset 0 0 0 1px var(--kx-accent); }
 .kdxp-text:read-only { background: transparent; box-shadow: none; padding-left: 0; padding-right: 0; }
+/* R21: the host's rich comment field (the notes' comment editor) in a comment card or reply. */
+.kdxp-rich {
+  flex: 1;
+  min-width: 0;
+  min-height: 26px;
+  max-height: 240px;
+  overflow: auto;
+  padding: 2px 8px;
+  border-radius: var(--kx-radius-md);
+  background: var(--kx-bg-sunken);
+  color: var(--kx-text);
+  font: var(--kx-font-size-small)/1.45 var(--kx-font);
+  box-shadow: inset 0 0 0 0.5px var(--kx-line-strong);
+}
+.kdxp-rich:focus-within { box-shadow: 0 0 0 3px var(--kx-accent-soft), inset 0 0 0 1px var(--kx-accent); }
+.kdxp-rich:has([contenteditable="false"]) { background: transparent; box-shadow: none; padding-left: 0; padding-right: 0; }
+.kpx-comment-rich { min-height: 96px; }
 .kdxp-placeholder { margin: 16px 12px; color: var(--kx-text-3); line-height: 1.5; white-space: pre-line; }
 .kdxp-notice { margin: 4px 0 8px; padding: 8px 8px; border-radius: var(--kx-radius-md); background: var(--kx-fill); color: var(--kx-text-2); line-height: 1.45; }
 .kdxp-notice[data-tone="good"] { background: color-mix(in srgb, var(--kx-green) 12%, transparent); color: var(--kx-green); }

@@ -8,6 +8,7 @@ import { openShare } from "../../../apps/key-office/apps/key/src/renderer/share/
 import type { StyleList } from "../../org.key.citations/ui/api";
 import { citationsCopy, citationsFinder, CITATIONS_OFF, requireCitations } from "../../../apps/key-office/apps/key/src/renderer/contributions/citations";
 import { describeItem, openItemAt, toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
+import { commentFieldFor } from "../../../apps/key-office/apps/key/src/renderer/comment-field";
 import { readCite } from "../../../apps/key-office/apps/key/src/renderer/cite-clipboard";
 import { openCitedSource } from "../../../apps/key-office/apps/key/src/renderer/note-sources";
 import { bridge, shortCreators, type Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
@@ -283,6 +284,8 @@ export function hostIntegration(context: IntegrationContext): HostIntegration {
   const filters = (list: { name: string; extensions: string[] }[]) => ({ extensions: list.flatMap((f) => f.extensions), filterName: list[0]?.name });
   return {
     citations,
+    // R21: comments are the notes' comment editor (plain text in the file, see office-kit panes/threads.tsx).
+    comments: commentFieldFor(workspaceId, invoke),
     ...(context.statusBar ? { statusBar: context.statusBar } : {}),
     // The Citations pane is the readers' reference list and sidebar (references.tsx).
     ...(context.cards ? { panes: { [CITATIONS_PANE]: citationsPaneFor(invoke, workspaceId, context.cards) } } : {}),

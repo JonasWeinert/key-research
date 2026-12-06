@@ -125,11 +125,11 @@ function CommentsPane({ editor }: { editor: EditorController }) {
 // The comment and Reply blocks are the kit's (`@key/office-kit/panes/threads`), shared with
 // PowerPoint's Comments pane.
 function Message({ editor, c, editable, onDone, onError, focus, onFocused }: { editor: EditorController; c: Comment; editable: boolean; onDone: () => void; onError: (e: string | null) => void; focus?: boolean; onFocused?: () => void }) {
-  return <CommentMessage c={c} editable={editable} drafts={drafts} commit={(id, text) => engine(editor, "review.editComment", { id, text })} onDone={onDone} onError={onError} focus={focus} onFocused={onFocused} />;
+  return <CommentMessage c={c} editable={editable} drafts={drafts} commit={(id, text) => engine(editor, "review.editComment", { id, text })} onDone={onDone} onError={onError} focus={focus} onFocused={onFocused} comments={editor.host.comments} />;
 }
 
 function ReplyBox({ editor, root, autoFocus, onDone, onError }: { editor: EditorController; root: number; autoFocus: boolean; onDone: () => void; onError: (e: string | null) => void }) {
-  return <KitReplyBox root={root} drafts={drafts} post={(text) => engine(editor, "review.reply", { id: root, text })} autoFocus={autoFocus} onDone={onDone} onError={onError} />;
+  return <KitReplyBox root={root} drafts={drafts} post={(text) => engine(editor, "review.reply", { id: root, text })} autoFocus={autoFocus} onDone={onDone} onError={onError} comments={editor.host.comments} />;
 }
 
 pane({ id: "comments", title: "Comments", side: "right", width: 290, toggle: "view.commentsPane", component: CommentsPane });
