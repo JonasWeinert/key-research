@@ -13,6 +13,18 @@ pub struct Journal {
     pub limit: Option<usize>,
     #[serde(default)]
     pub actor: Option<String>,
+    #[serde(default)]
+    pub source_id: Option<String>,
+}
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Revert {
+    pub workspace_id: WorkspaceId,
+    pub seq: i64,
+    #[serde(default)]
+    pub fields: Option<Vec<String>>,
+    #[serde(default)]
+    pub force: Option<bool>,
 }
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -37,6 +49,9 @@ pub fn provenance(p: Provenance) -> PreparedCall {
 }
 pub fn undo_entry(p: UndoEntry) -> PreparedCall {
     PreparedCall::new(p.workspace_id, "store_undo_entry", json!({"seq":p.seq}))
+}
+pub fn revert(p: Revert) -> PreparedCall {
+    PreparedCall::new(p.workspace_id, "store_history_revert", json!({"seq":p.seq,"fields":p.fields,"force":p.force.unwrap_or(false)}))
 }
 pub fn undo_actor(p: UndoActor) -> PreparedCall {
     PreparedCall::new(p.workspace_id, "store_undo_actor", json!({"actor":p.actor}))
@@ -67,6 +82,9 @@ pub fn journal(p: Journal) -> PreparedCall {
     }
     if let Some(actor) = p.actor {
         args["actor"] = json!(actor);
+    }
+    if let Some(source_id) = p.source_id {
+        args["sourceId"] = json!(source_id);
     }
     PreparedCall::new(p.workspace_id, "store_journal", args)
 }
@@ -116,9 +134,9 @@ pub(crate) fn definitions() -> Vec<Definition> {
             spec: spec(
                 "history.list",
                 "Library edit history",
-                "Read the existing workspace journal; limit defaults to 20 (at most 200; with actor, 1000: an agent thread's entries are kept 30 days or the latest 1000). With actor (\"agent:<threadId>\"), only the entries that agent thread made. Each entry says its actor (null: the person).",
+                "Read the existing workspace journal; limit defaults to 20 (at most 200; with actor, 1000: an agent thread's entries are kept 30 days or the latest 1000). With actor (\"agent:<threadId>\"), only the entries that agent thread made; with sourceId, only the entries that changed that source. Each entry says its actor (null: the person), its stable id, clock (hlc), device and whether it is pinned.",
                 false,
-                json!({"limit":{"type":["integer","null"],"minimum":0},"actor":{"type":["string","null"]}}),
+                json!({"limit":{"type":["integer","null"],"minimum":0},"actor":{"type":["string","null"]},"sourceId":{"type":["string","null"]}}),
                 &[],
                 json!({"type":"object"}),
             ),
@@ -137,6 +155,19 @@ pub(crate) fn definitions() -> Vec<Definition> {
             ),
             command: "store_undo_entry",
             prepare: |p| typed(p, undo_entry),
+        },
+        Definition {
+            spec: spec(
+                "history.revert",
+                "Revert a library edit",
+                "Write the reverse of one journal entry (by seq) as a new entry: a live entry's earlier values come back, an undone entry is re-applied. With fields, only those fields. Values changed since the entry come back as conflicts and nothing is written, unless force is true.",
+                true,
+                json!({"seq":{"type":"integer"},"fields":{"type":["array","null"],"items":{"type":"string"}},"force":{"type":["boolean","null"]}}),
+                &["seq"],
+                json!({"type":"object","properties":{"entry":{"type":["object","null"]},"conflicts":{"type":"array"},"state":{"type":"object"}},"required":["entry","conflicts","state"]}),
+            ),
+            command: "store_history_revert",
+            prepare: |p| typed(p, revert),
         },
         Definition {
             spec: spec(

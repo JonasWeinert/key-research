@@ -35,7 +35,7 @@ fn package_class(class: key_scheduler::Class) -> Class {
 
 /// The user's own edits and the reads behind a click or keystroke.
 const INTERACTIVE: &[&str] = &[
-    "store_ui_get", "store_ui_set", "store_undo", "store_redo", "store_undo_entry", "store_undo_actor", "store_suggest", "store_parse_query", "store_filter_fields", "store_links", "store_link_targets",
+    "store_ui_get", "store_ui_set", "store_undo", "store_redo", "store_undo_entry", "store_undo_actor", "store_history_revert", "store_suggest", "store_parse_query", "store_filter_fields", "store_links", "store_link_targets",
     // A note's pasted image is saved by the host.
     "store_note_image_save", "store_journal", "store_agent_provenance", "store_page_chunk",
     "library_annotations", "library_apply_annotations", "library_save_annotations", "library_import_annotations", "library_source_info", "library_source_range",
@@ -101,7 +101,7 @@ pub fn class_of(command: &str) -> Class {
 /// `library-changed` event (events.rs).
 const SOURCE_EDITS: &[&str] = &[
     // Packages' own (store_update, store_trash, store_fill_review, …) say so in their manifests.
-    "store_undo", "store_redo", "store_undo_entry", "store_undo_actor", "library_update_metadata", "library_set_labels",
+    "store_undo", "store_redo", "store_undo_entry", "store_undo_actor", "store_history_revert", "library_update_metadata", "library_set_labels",
 ];
 
 pub fn changes_sources(command: &str) -> bool {

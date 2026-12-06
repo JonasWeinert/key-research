@@ -1764,13 +1764,17 @@ impl Host {
             });
         }
         // One entry out of order, or every entry an agent thread made (key-store journal.rs).
-        if command == "store_undo_entry" || command == "store_undo_actor" {
+        if command == "store_undo_entry" || command == "store_undo_actor" || command == "store_history_revert" {
             return tokio::task::block_in_place(|| {
                 let result = (|| {
                     let store = &self.library.store;
                     let out = if command == "store_undo_entry" {
                         let entry = store.undo_entry(arg::<i64>(args, "seq")?)?;
                         serde_json::json!({ "entry": entry, "state": store.journal_state(1)? })
+                    } else if command == "store_history_revert" {
+                        let fields: Option<Vec<String>> = arg(args, "fields")?;
+                        let reverted = store.revert_entry(arg::<i64>(args, "seq")?, fields.as_deref(), arg::<Option<bool>>(args, "force")?.unwrap_or(false))?;
+                        serde_json::json!({ "entry": reverted.entry, "conflicts": reverted.conflicts, "state": store.journal_state(1)? })
                     } else {
                         let actor: String = arg(args, "actor")?;
                         if !key_store::journal::valid_actor(&actor) {

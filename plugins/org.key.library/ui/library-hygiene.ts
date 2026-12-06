@@ -19,6 +19,12 @@ export interface JournalEntry {
   undone?: boolean;
   /** Who made it: null for the person, "agent:<threadId>" for an agent thread. */
   actor?: string | null;
+  /** Stable id, hybrid logical clock and device (history v2). */
+  id?: string | null;
+  hlc?: string | null;
+  device?: string | null;
+  /** A checkpoint or a pinned entry: never compacted. */
+  pinned?: boolean;
 }
 export interface Operation {
   affected: number;
