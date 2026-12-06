@@ -15,7 +15,7 @@ import { useOverlayFrames } from "../../../apps/key-office/apps/key/src/renderer
 import { AgentPanel } from "./AgentViews";
 import { agentContext } from "./agent-context";
 import { effectivePlacement, notifyWhen, placementChoice, retentionDays, usePrefs, type Placement } from "./agent-prefs";
-import { agentMounted, keySearch, onMountChanged, openThreadTab, useAgentApi, useContextChips } from "./AgentSurfaces";
+import { agentMounted, keySearch, onMountChanged, openAgentWindow, useAgentApi, useContextChips } from "./AgentSurfaces";
 import type { ThreadSummary } from "./model";
 import { acpCommand } from "./Setup";
 import { agentApi, defaultAccess, defaultModel, defaultProvider, useAgent, type AgentApi, type AgentState } from "./useAgent";
@@ -57,7 +57,7 @@ const lastThread = (workspaceId: string) => { try { return localStorage.getItem(
 export function showAgent(workspaceId = windowPanelContext()?.workspaceId, place: Placement = effectivePlacement(windowPanelContext()?.content?.section)) {
   if (place === "inspector") return void showInspectorTab(INSPECTOR_PANEL);
   if (place === "bottom") return setPanelOpenState(BOTTOM_PANEL, true);
-  if (place === "tab") return void (workspaceId && openThreadTab(workspaceId, lastThread(workspaceId)).catch(() => undefined));
+  if (place === "tab") return void (workspaceId && openAgentWindow(workspaceId, lastThread(workspaceId)).catch(() => undefined));
   if (place === "ask") {
     // ⌘J focuses the field; the answers strip opens on the last thread when there is one.
     const field = askField();
@@ -167,7 +167,7 @@ function AskStrip({ api, context, question }: { api: AgentApi; context: NonNulla
     return () => window.removeEventListener("keydown", key);
   }, [running]);
   const keep = () => { setOverlay(null); showAgent(context.workspaceId, window.innerWidth >= 1180 ? "inspector" : "tab"); };
-  const openTab = () => { setOverlay(null); void openThreadTab(context.workspaceId, agent.selected, agent.title).catch(() => undefined); };
+  const openTab = () => { setOverlay(null); void openAgentWindow(context.workspaceId, agent.selected).catch(() => undefined); };
   return (
     <section className="kx-agent-askstrip key-ui-root" aria-label="Ask Key’s agent">
       <div className="kx-agent-float-bar">
@@ -207,7 +207,7 @@ function OverlaySurface({ api, collapsed, context }: { api: AgentApi; collapsed:
     return () => window.removeEventListener("keydown", key);
   }, [running]);
   const keep = () => { setOverlay(null); showAgent(context.workspaceId, window.innerWidth >= 1180 ? "inspector" : "tab"); };
-  const openTab = () => { setOverlay(null); void openThreadTab(context.workspaceId, agent.selected, agent.title).catch(() => undefined); };
+  const openTab = () => { setOverlay(null); void openAgentWindow(context.workspaceId, agent.selected).catch(() => undefined); };
 
   if (collapsed)
     return (

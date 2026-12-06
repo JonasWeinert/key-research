@@ -76,6 +76,15 @@ function accessBrowserOnce(workspaceId: string) {
 }
 
 /** What Find PDF is doing, for the line shown while it runs. */
+/** Where a search for one PDF is (main's `find-pdf-stage`). */
+export type FindPdfStage = "openAccess" | "publisher" | "download" | "reading";
+/** The stages a search goes through, in order; the publisher is asked only with a browser connected. */
+export const findPdfStages = (browser?: string): { id: FindPdfStage; icon: "unlock" | "institution" | "download" | "doc"; label: string }[] => [
+  { id: "openAccess", icon: "unlock", label: "Checking open-access copies" },
+  ...(browser ? [{ id: "publisher" as const, icon: "institution" as const, label: `Asking the publisher through ${browser}` }] : []),
+  { id: "download", icon: "download", label: "Downloading the file" },
+  { id: "reading", icon: "doc", label: "Reading the text" },
+];
 export const findingPdfLabel = (browser?: string) => (browser ? `Looking for the PDF: open access first, then through ${browser} with your library’s access…` : "Looking for a free, legal (open-access) PDF…");
 
 /** What is said of the publisher's page a search ended on: "Open page" takes it to the

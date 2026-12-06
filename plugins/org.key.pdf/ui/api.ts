@@ -31,6 +31,7 @@ export interface PdfFinder {
   wantsPdf: typeof find.wantsPdf;
   findPdfMessage: typeof find.findPdfMessage;
   findingPdfLabel: typeof find.findingPdfLabel;
+  findPdfStages: typeof find.findPdfStages;
   needsExtension: typeof find.needsExtension;
   EXTENSION_HINT: typeof find.EXTENSION_HINT;
   extensionAction: typeof find.extensionAction;

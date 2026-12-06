@@ -10,11 +10,11 @@ import { bridge } from "../../../apps/key-office/apps/key/src/renderer/library-a
 export type Placement = "inspector" | "ask" | "floating" | "tab" | "bottom";
 export type PlacementChoice = "auto" | Placement;
 export const PLACEMENT_LABEL: Record<PlacementChoice, { title: string; detail: string }> = {
-  auto: { title: "Automatic", detail: "In the inspector when the window is wide enough, as a tab otherwise, and docked at the bottom of a reader or editor." },
+  auto: { title: "Automatic", detail: "In the inspector when the window is wide enough, in the agent window otherwise, and in a reader’s side panel when you are reading." },
   inspector: { title: "Inspector tab", detail: "The inspector’s Info | Agent tab: one right edge, the selection it shows is what the agent sees." },
   ask: { title: "Ask bar", detail: "A field over the window; answers drop below it. Good for quick questions." },
   floating: { title: "Floating", detail: "A card over the content’s corner that collapses to a small capsule." },
-  tab: { title: "Tab", detail: "A thread opens as a tab, beside your documents with the split view." },
+  tab: { title: "Agent window", detail: "The agent window: your threads, the conversation and its work pane (sources, drafts, evidence), beside Key’s window." },
   bottom: { title: "Bottom panel", detail: "Docked across the bottom of the content, under a reader or editor." },
 };
 

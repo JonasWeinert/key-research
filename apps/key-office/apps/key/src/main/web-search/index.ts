@@ -113,9 +113,15 @@ export class WebSearch {
     const page = WebSearch.pageOf(asked);
     const { through: given, ...rest } = others;
     const through = page ? "one" : given;
+    // Where the search is, for the source's page (its Find PDF card draws the stages).
+    const stage = (at: "openAccess" | "publisher" | "download" | "reading") => typeof rest.id === "string" && this.deps.emit("find-pdf-stage", { workspaceId, sourceId: rest.id, stage: at });
+    if (!page) stage("openAccess");
     let result = page ? { status: "browser", url: page } : await this.deps.invoke("web_find_pdf", batch(rest, through), workspaceId);
+    const viaBrowser = typeof rest.id === "string" && !!this.deps.attachPdf && result?.status === "browser" && typeof result.url === "string" && !!this.deps.accessRoute?.();
+    if (viaBrowser) stage("publisher");
     const fetched = typeof rest.id === "string" && this.deps.attachPdf ? await this.throughBrowser(result, workspaceId, through, title) : undefined;
     if (fetched?.status === "fetched") {
+      stage("download");
       await this.deps.attachPdf!(workspaceId, rest.id!, fetched.path, typeof title === "string" ? title : "");
       const alsoSaved = await this.deps.savesPdfs?.(fetched.browser).catch(() => false);
       result = { ...result, status: "attached", via: "browser", browser: fetched.browser, ...(alsoSaved ? { alsoInDownloads: true } : {}) };
@@ -126,7 +132,10 @@ export class WebSearch {
       result = { ...result, ...(saved ? { savedPage: true } : {}), browserRoute: this.notFetched(saved ? fetched : { ...fetched, page: undefined }) };
       if (saved) this.deps.emit("library-changed");
     }
-    if (result?.status === "attached") this.deps.emit("library-changed");
+    if (result?.status === "attached") {
+      stage("reading");
+      this.deps.emit("library-changed");
+    }
     return page ? this.outside(result, fetched, page) : result;
   }
 

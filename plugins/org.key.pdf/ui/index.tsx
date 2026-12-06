@@ -46,6 +46,7 @@ provideSeam<PdfFinder>(OWNER, PDF_FIND, {
   wantsPdf: find.wantsPdf,
   findPdfMessage: find.findPdfMessage,
   findingPdfLabel: find.findingPdfLabel,
+  findPdfStages: find.findPdfStages,
   needsExtension: find.needsExtension,
   EXTENSION_HINT: find.EXTENSION_HINT,
   extensionAction: find.extensionAction,

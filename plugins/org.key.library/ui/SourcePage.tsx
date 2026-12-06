@@ -13,7 +13,7 @@ import { AnnotationText } from "../../../apps/key-office/apps/key/src/renderer/a
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useCitationsCopy } from "../../../apps/key-office/apps/key/src/renderer/contributions/citations";
 import type { CitationKeysSeam } from "../../org.key.citations/ui/citation-keys";
-import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { Icon, type IconName } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { ContainerIcon, SourceIcon, iconUrl, venueIcon } from "../../../apps/key-office/apps/key/src/renderer/source-icon";
 import { ProgressRing } from "../../../apps/key-office/apps/key/src/renderer/progress-ring";
 import { useSourceProgress } from "../../../apps/key-office/apps/key/src/renderer/contributions/search";
@@ -47,7 +47,7 @@ import { AutoText, Creators, DEFAULT_FIELDS, FIELDS, FieldRow, MORE_FIELDS, TagE
 import MetadataUpdateSheet from "./MetadataUpdateSheet";
 import { ConflictsLine, RetractionNotice, VersionsLine } from "./source-notices";
 import { Explain, FirstUseTip } from "../../../apps/key-office/apps/key/src/renderer/explain";
-import { ProgressBar, StarMark, Waiting } from "../../../apps/key-office/apps/key/src/renderer/motion";
+import { ProgressBar, ProgressStages, StarMark } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 interface Highlight {
   id: string;
@@ -384,6 +384,8 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   // Find PDF (find-pdf.ts): the host's open-access chain, else the publisher's page in the
   // in-app browser, where a PDF opened is attached to this source.
   const [finding, setFinding] = useState<"" | "busy" | string>("");
+  // Where the search is (main's find-pdf-stage); a new search starts at the first stage.
+  const [findStage, setFindStage] = useState("openAccess");
   // Find PDF ended on the publisher's page with no browser connected: the extension is offered.
   const [offerExtension, setOfferExtension] = useState(false);
   // The publisher's page the search ended on: opened when the person asks, not by itself.
@@ -414,9 +416,14 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
       setLandingPage(result?.status === "browser" && result.url ? result.url : "");
       if (result && result.status !== "attached" && result.status !== "hasFile") setPdfMissing(true);
     });
+    const offStage = bridge().on("find-pdf-stage", (value) => {
+      const at = value as { workspaceId: string; sourceId: string; stage: string };
+      if (at.workspaceId === workspaceId && at.sourceId === sourceId) setFindStage(at.stage);
+    });
     return () => {
       live = false;
       off();
+      offStage();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspaceId, sourceId]);
@@ -427,6 +434,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
     const find = pdfFinder();
     if (!find) return;
     setError("");
+    setFindStage("openAccess");
     setFinding("busy");
     setOfferExtension(false);
     setLandingPage("");
@@ -922,7 +930,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
         {error && <p className="kx-inline-error">{error}</p>}
         {(!source.filePath || (isSavedPage && !hasPdf)) && canFindPdf && (
           <div className="kx-find-pdf" role="group" aria-label="PDF" data-busy={finding === "busy" || inRun || undefined}>
-            {finding === "busy" || inRun ? <Waiting kind="search" size={12} className="kx-search-spinner" /> : <Icon name="filePdf" size={14} />}
+            <Icon name="filePdf" size={14} />
             <span role="status">{finding === "busy" || inRun ? finder?.findingPdfLabel(accessBrowser) : finding || (isSavedPage ? "The saved page is the full text. No PDF yet." : "No PDF yet.")}</span>
             <Explain help="findpdf.where" />
             {landingPage && finding !== "busy" && (
@@ -930,6 +938,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
                 className="kx-page-action"
                 title="Opens the page in your browser, where Key takes the PDF once you are signed in"
                 onClick={async () => {
+                  setFindStage("publisher");
                   setFinding("busy");
                   const result = await finder?.browseForPdf(landingPage, workspaceId, source).catch(() => undefined);
                   setFinding(!result || result.status === "attached" ? "" : result.browserRoute?.message || finder?.findPdfMessage(result) || "");
@@ -946,14 +955,8 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
           </div>
         )}
         {(finding === "busy" || inRun) && (
-          // Where the PDF will be: held open while it is looked for.
-          <div className="kx-find-pdf-skeleton kx-skeleton" aria-hidden="true">
-            <div className="kx-find-pdf-skeleton-page" />
-            <div className="kx-find-pdf-skeleton-lines">
-              <div className="kx-skeleton-line" />
-              <div className="kx-skeleton-line short" />
-            </div>
-          </div>
+          // Where the PDF will be: the search's stages, held open while it is looked for.
+          <FindPdfStages stages={finder?.findPdfStages(accessBrowser) ?? []} stage={findStage} />
         )}
                 {offerExtension && !mediaKind && finder && !accessBrowser && !hasPdf && (
           <div className="kx-find-pdf kx-find-pdf-extension" role="group" aria-label="Browser extension">
@@ -1240,4 +1243,16 @@ function workTypeLabel(type: string) {
 /** "3 Nov 2026". */
 function readableDate(at: number) {
   return new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** The stages of a search for a PDF, with the one it is at named beside them. */
+function FindPdfStages({ stages, stage }: { stages: { id: string; icon: IconName; label: string }[]; stage: string }) {
+  const at = Math.max(0, stages.findIndex((s) => s.id === stage));
+  if (!stages.length) return null;
+  return (
+    <div className="kx-find-pdf-stages">
+      <ProgressStages stages={stages} at={at} size={16} aria-label="Finding the PDF" />
+      <span aria-hidden="true">{stages[at].label}…</span>
+    </div>
+  );
 }

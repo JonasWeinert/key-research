@@ -274,9 +274,10 @@ const rendererActionRouter = new RendererActionRouter(windowId => {
   const shell = liveShells().find(shell => shell.window.id === windowId);
   return shell && rendererActionTarget(shell.window);
 });
-/** What a reader's panel shows: the source's details and note, or the PDF's references. */
-type PanelTab = "details" | "references" | "highlights";
-const panelTab = (value: unknown): PanelTab | undefined => (value === "details" || value === "references" || value === "highlights" ? value : undefined);
+/** What a reader's panel shows: the source's details and note, the PDF's references, a page's
+ *  highlights, or the agent (org.key.agent's tab, drawn while that plugin is on). */
+type PanelTab = "details" | "references" | "highlights" | "agent";
+const panelTab = (value: unknown): PanelTab | undefined => (value === "details" || value === "references" || value === "highlights" || value === "agent" ? value : undefined);
 /** The reader whose panel shows `viewId`, if it is a docked panel. */
 function panelHost(viewId: string) {
   for (const v of views.values()) if (v.panel?.viewId === viewId) return v;
@@ -2105,6 +2106,43 @@ function dockPanel(pdf: OwnedView, page: OwnedView) {
 /** A saved web page's reader: its source's details (or its highlights, its references)
  * docked beside it in the same tab, as a PDF's are. Shows `wanted`, or hides the panel when
  * it shows that already. Answers what the panel shows then, or false. */
+/** A PDF reader's panel: shows the source's page beside the PDF on `tab` (details,
+ *  references, the agent), switches to it, or hides the panel when it shows that already.
+ *  Resolves to what the panel shows then, or false. */
+async function togglePdfPanel(w: ShellWindow | undefined, v: OwnedView, tab?: PanelTab): Promise<PanelTab | false> {
+  if (v.kind !== "pdf" || !v.workspaceId) throw Error("Not a PDF reader");
+  if (v.temp) throw Error("Add this PDF to your library first");
+  if (v.panel && tab && (v.panel.tab ?? "details") !== tab) {
+    v.panel.tab = tab;
+    v.view?.webContents.send("reader-notes", tab);
+    tabsChanged(w);
+    return tab;
+  }
+  if (v.panel) {
+    closePanel(v);
+    layout(w);
+    return false;
+  }
+  const hash = v.source?.hash ?? v.id.split(":").at(-1);
+  const page = await registry.invoke<{ items: any[] }>("store_sources", { ids: [hash], limit: 1, scope: "all" }, v.workspaceId);
+  const source = page.items[0];
+  if (!source) throw Error("This PDF is not in the library");
+  await openSourcePage(w, {
+    workspaceId: v.workspaceId,
+    sourceId: source.id,
+    title: source.title,
+    read: true,
+    pdf: { documentHash: hash, documentId: hash, title: v.title, workspaceId: v.workspaceId },
+  });
+  // Docking the page (just now) set it on the details.
+  const docked = (v as OwnedView).panel;
+  if (docked && tab && tab !== "details") {
+    docked.tab = tab;
+    v.view?.webContents.send("reader-notes", tab);
+    tabsChanged(w);
+  }
+  return docked?.tab ?? false;
+}
 function toggleWebPanel(w: ShellWindow, reader: OwnedView, wanted?: PanelTab) {
   const sourceId = reader.content?.sourceId;
   const workspaceId = reader.content?.workspaceId ?? reader.workspaceId;
@@ -4393,38 +4431,7 @@ async function start(services: KernelServices): Promise<unknown> {
     const v = bound(event.sender.id);
     if (v?.kind !== "pdf" || !v.workspaceId) throw Error("Not a PDF reader");
     if (v.temp) throw Error("Add this PDF to your library first");
-    const w = shellOfView(v.id) ?? focusedShell();
-    const tab = panelTab(wanted);
-    if (v.panel && tab && (v.panel.tab ?? "details") !== tab) {
-      v.panel.tab = tab;
-      v.view?.webContents.send("reader-notes", tab);
-      tabsChanged(w);
-      return tab;
-    }
-    if (v.panel) {
-      closePanel(v);
-      layout(w);
-      return false;
-    }
-    const hash = v.source?.hash ?? v.id.split(":").at(-1);
-    const page = await registry.invoke<{ items: any[] }>("store_sources", { ids: [hash], limit: 1, scope: "all" }, v.workspaceId);
-    const source = page.items[0];
-    if (!source) throw Error("This PDF is not in the library");
-    await openSourcePage(w, {
-      workspaceId: v.workspaceId,
-      sourceId: source.id,
-      title: source.title,
-      read: true,
-      pdf: { documentHash: hash, documentId: hash, title: v.title, workspaceId: v.workspaceId },
-    });
-    // Docking the page (just now) set it on the details.
-    const docked = (v as OwnedView).panel;
-    if (docked && tab && tab !== "details") {
-      docked.tab = tab;
-      v.view?.webContents.send("reader-notes", tab);
-      tabsChanged(w);
-    }
-    return docked?.tab ?? false;
+    return togglePdfPanel(shellOfView(v.id) ?? focusedShell(), v, panelTab(wanted));
   });
   // "Add to note" on a PDF selection: the passage waits here until the source's page
   // (opened beside the PDF when needed) takes it, appends it and scrolls to it.
@@ -4919,6 +4926,8 @@ async function start(services: KernelServices): Promise<unknown> {
       case "web-panel": {
         const reader = views.get(tabViewId(String(p.viewId)));
         if (!reader) return false;
+        // A PDF's panel too: the agent's sparkle opens it on any reader.
+        if (reader.kind === "pdf") return togglePdfPanel(w, reader, panelTab(p.tab));
         return toggleWebPanel(w, reader, panelTab(p.tab));
       }
       case "panel-close": {

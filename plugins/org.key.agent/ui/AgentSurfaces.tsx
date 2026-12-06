@@ -149,9 +149,11 @@ function useMounted(id: string) {
   }, [id]);
 }
 
-/** Opens a thread (or a new one) as a tab of the window: placement D. */
-export function openThreadTab(workspaceId: string, threadId: string | null, title?: string) {
-  return shellUi.openContent({ section: "view", view: "agent", workspaceId, ...(threadId ? { key: threadId } : {}), title: title || "Agent" });
+/** Opens a thread (or a new one) in the agent window, the research desk: placement D and the
+ *  place long work moves up to. (Agent tabs saved before still open as tabs.) */
+export function openAgentWindow(workspaceId: string, threadId: string | null) {
+  const api = agentApi();
+  return api ? Promise.resolve(api.openWindow(workspaceId, threadId)) : Promise.reject(Error("The agent is not available in this window"));
 }
 
 /** The agent docked in the window: the inspector's Agent tab or the bottom panel. */
@@ -160,8 +162,8 @@ export function AgentSidebar({ api, context, onClose, surface = "inspector" }: {
   const { shared, chips } = useContextChips(context);
   const agent = useAgent(useAgentApi(api), shared, { remember: true });
   const search = useMemo(() => keySearch(context.workspaceId), [context.workspaceId]);
-  // The thread moves up into a tab (D), the place for long work.
-  const openTab = useCallback(() => void openThreadTab(context.workspaceId, agent.selected, agent.title).catch(() => api.openWindow(context.workspaceId, agent.selected)), [api, context.workspaceId, agent.selected, agent.title]);
+  // The thread moves up into the agent window (D), the place for long work.
+  const openTab = useCallback(() => void api.openWindow(context.workspaceId, agent.selected), [api, context.workspaceId, agent.selected]);
   return (
     <div className="kx-agent-dock" data-surface={surface}>
       <AgentPanel agent={agent} context={chips} search={search} onClose={surface === "inspector" ? undefined : onClose} onOpenWindow={openTab} />

@@ -10,7 +10,7 @@ import { contributePanel } from "../../../apps/key-office/apps/key/src/renderer/
 import { contributeStatusItem } from "../../../apps/key-office/apps/key/src/renderer/contributions/status";
 import { contributeView } from "../../../apps/key-office/apps/key/src/renderer/contributions/views";
 import { contributeSettingsSection } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
-import { AgentSidebar, AgentTab, AgentWindowPage, openThreadTab } from "./AgentSurfaces";
+import { AgentSidebar, AgentTab, AgentWindowPage, openAgentWindow } from "./AgentSurfaces";
 import { AgentAskField, AgentAskStrip, AgentButton, AgentOverlays, agentShown, BOTTOM_PANEL, INSPECTOR_PANEL, toggleAgent, useAgentStatus } from "./AgentPlacements";
 import { AgentSettings } from "./AgentSettings";
 import { agentContext } from "./agent-context";
@@ -66,9 +66,9 @@ contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "agent.panel.to
   keywords: "agent codex claude acp assistant ai thread ask",
   run: (cx) => toggleAgent(cx.workspaceId),
 });
-contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "agent.thread.newTab", title: "New agent thread in a tab", icon: "sparkle", order: 1 }, {
-  keywords: "agent thread tab new codex claude",
-  run: (cx) => void (cx.workspaceId && openThreadTab(cx.workspaceId, null).catch(() => undefined)),
+contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "agent.thread.newTab", title: "New agent thread in the agent window", icon: "sparkle", order: 1 }, {
+  keywords: "agent thread window desk new codex claude",
+  run: (cx) => void (cx.workspaceId && openAgentWindow(cx.workspaceId, null).catch(() => undefined)),
 });
 
 // Settings › AI & agents (the shell's page): the agent's section, before Key's own AI. Which

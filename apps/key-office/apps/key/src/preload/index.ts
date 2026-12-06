@@ -206,7 +206,7 @@ contextBridge.exposeInMainWorld("key", {
         "access-changed",
         // Agent threads (org.key.agent): a thread's events, from main's bus.
         "agent-event",
-        "access-needs-you", "find-pdf-state",
+        "access-needs-you", "find-pdf-state", "find-pdf-stage",
         "add-from-source",
         "full-screen",
         "open-item-link",
