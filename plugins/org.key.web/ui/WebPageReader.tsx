@@ -34,6 +34,8 @@ import { markKindOf, storedMarkKind, useMarkKind } from "../../org.key.annotatio
 import { highlightUsage } from "./deps";
 import { openNoteAt } from "./deps";
 import { HighlightInfo } from "@key-reader/pdfjs/HighlightInfo";
+import { MarkdownContent } from "@key-reader/ui/MarkdownEditor";
+import { CommentNote, CommentNoteEditor } from "../../../apps/key-office/apps/key/src/renderer/note-editing";
 import { useStatusItems } from "../../../apps/key-office/apps/key/src/renderer/status-bar";
 import { useWebReferences } from "./web-reader-references";
 import "./web-page.css";
@@ -546,10 +548,11 @@ function WebPageReaderBody({
     else if (active) setDraft({ id: active.id, text: active.text, comment: active.comment ?? "", color: active.color, rect });
     setContext(null);
   };
-  const saveDraft = () => {
+  // `written`: the comment editor's Markdown at ⌘↩, ahead of its paused onChange.
+  const saveDraft = (written?: string) => {
     if (!draft) return;
     const now = new Date().toISOString();
-    const comment = draft.comment.trim();
+    const comment = (written ?? draft.comment).trim();
     if (draft.id) {
       const a = byId.get(draft.id);
       if (a) void save([{ ...a, comment: comment || undefined, updatedAt: now }]);
@@ -996,6 +999,7 @@ function WebPageReaderBody({
             className="kx-web-highlight-info"
             text={active.text}
             comment={active.comment}
+            renderComment={(markdown) => <CommentNote markdown={markdown} workspaceId={workspaceId} fallback={() => <MarkdownContent markdown={markdown} />} />}
             color={active.color}
             colors={Object.fromEntries(palette.entries.map((entry) => [entry.id, colorRgb(entry.id)]))}
             createdAt={active.createdAt}
@@ -1055,16 +1059,26 @@ function WebPageReaderBody({
             }}
           >
             <blockquote>{draft.text.replace(/\s+/g, " ").trim()}</blockquote>
-            <textarea
+            <CommentNoteEditor
+              workspaceId={workspaceId}
               autoFocus
-              aria-label="Comment"
-              placeholder="Add a comment…"
               value={draft.comment}
-              onChange={(e) => setDraft({ ...draft, comment: e.target.value })}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) saveDraft();
-                if (e.key === "Escape") setDraft(null);
-              }}
+              onChange={(comment) => setDraft((current) => (current ? { ...current, comment } : current))}
+              onSubmit={(markdown) => saveDraft(markdown)}
+              onCancel={() => setDraft(null)}
+              fallback={() => (
+                <textarea
+                  autoFocus
+                  aria-label="Comment"
+                  placeholder="Add a comment…"
+                  value={draft.comment}
+                  onChange={(e) => setDraft({ ...draft, comment: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) saveDraft();
+                    if (e.key === "Escape") setDraft(null);
+                  }}
+                />
+              )}
             />
             <footer>
               <span className="kx-spacer" />

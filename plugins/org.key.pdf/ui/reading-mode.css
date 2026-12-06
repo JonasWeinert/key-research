@@ -793,3 +793,13 @@ button.kx-reading-comment:hover {
     opacity: 0;
   }
 }
+/* R21: the note editor as the comment box. */
+.kx-reading-comment-card .ne-comment {
+  min-height: 72px;
+  max-height: 240px;
+  overflow: auto;
+  padding: 6px 8px;
+  border-radius: var(--kx-radius-md);
+  background: var(--key-ui-field);
+  box-shadow: inset 0 0 0 0.5px var(--key-ui-border);
+}

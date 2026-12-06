@@ -15,8 +15,11 @@ function escapeHtml(value: string) {
     .replaceAll("'", '&#39;');
 }
 
-function inlineMarkdownToSafeHtml(value: string) {
-  const tokens = /(\*\*[^*\n]+\*\*|`[^`\n]+`|_[^_\n]+_)/g;
+function inlineMarkdownToSafeHtml(value: string, display: boolean) {
+  // The readers' comment dialect (`**`, `_`, `` ` ``). Shown (not edited), also what the note
+  // editor writes of it (R21: `*x*`, `~~x~~`, `[text](link)`, `[[link]]`), so a comment reads
+  // the same either way; the editor keeps those as typed, so saving never drops a link.
+  const tokens = display ? /(\*\*[^*\n]+\*\*|`[^`\n]+`|_[^_\n]+_|\*[^*\n]+\*|~~[^~\n]+~~|\[\[[^\]\n]+\]\]|\[[^\]\n]+\]\([^)\s]+\))/g : /(\*\*[^*\n]+\*\*|`[^`\n]+`|_[^_\n]+_)/g;
   let cursor = 0;
   let html = '';
   for (const match of value.matchAll(tokens)) {
@@ -27,6 +30,12 @@ function inlineMarkdownToSafeHtml(value: string) {
       html += `<strong>${escapeHtml(token.slice(2, -2))}</strong>`;
     } else if (token.startsWith('`')) {
       html += `<code>${escapeHtml(token.slice(1, -1))}</code>`;
+    } else if (token.startsWith('~~')) {
+      html += `<del>${escapeHtml(token.slice(2, -2))}</del>`;
+    } else if (token.startsWith('[[')) {
+      html += `<span class="markdown-link">${escapeHtml(token.slice(2, -2).split('|').at(-1) ?? '')}</span>`;
+    } else if (token.startsWith('[')) {
+      html += `<span class="markdown-link">${escapeHtml(token.slice(1, token.indexOf('](')))}</span>`;
     } else {
       html += `<em>${escapeHtml(token.slice(1, -1))}</em>`;
     }
@@ -39,16 +48,17 @@ function inlineMarkdownToSafeHtml(value: string) {
  * Converts the deliberately small comment-Markdown dialect into sanitized
  * HTML. User input is always escaped before known formatting tags are added.
  */
-export function markdownToSafeHtml(markdown: string) {
+export function markdownToSafeHtml(markdown: string, display = false) {
   const lines = markdown.replaceAll('\r\n', '\n').split('\n');
   const blocks: string[] = [];
   for (let index = 0; index < lines.length;) {
     const line = lines[index] ?? '';
-    if (/^\s*-\s+/.test(line)) {
+    const bullet = display ? /^\s*[-*]\s+/ : /^\s*-\s+/;
+    if (bullet.test(line)) {
       const items: string[] = [];
-      while (index < lines.length && /^\s*-\s+/.test(lines[index] ?? '')) {
+      while (index < lines.length && bullet.test(lines[index] ?? '')) {
         items.push(
-          `<li>${inlineMarkdownToSafeHtml((lines[index] ?? '').replace(/^\s*-\s+/, ''))}</li>`,
+          `<li>${inlineMarkdownToSafeHtml((lines[index] ?? '').replace(/^\s*[-*]\s+/, '').replace(display ? /^\[[ xX]\]\s+/ : /$^/, ''), display)}</li>`,
         );
         index += 1;
       }
@@ -59,14 +69,18 @@ export function markdownToSafeHtml(markdown: string) {
       const items: string[] = [];
       while (index < lines.length && /^\s*\d+\.\s+/.test(lines[index] ?? '')) {
         items.push(
-          `<li>${inlineMarkdownToSafeHtml((lines[index] ?? '').replace(/^\s*\d+\.\s+/, ''))}</li>`,
+          `<li>${inlineMarkdownToSafeHtml((lines[index] ?? '').replace(/^\s*\d+\.\s+/, ''), display)}</li>`,
         );
         index += 1;
       }
       blocks.push(`<ol>${items.join('')}</ol>`);
       continue;
     }
-    blocks.push(line ? `<div>${inlineMarkdownToSafeHtml(line)}</div>` : '<div><br></div>');
+    const quote = display ? /^\s*>\s?/.exec(line) : null;
+    const heading = display ? /^\s*#{1,6}\s+/.exec(line) : null;
+    if (quote) blocks.push(`<blockquote>${inlineMarkdownToSafeHtml(line.slice(quote[0].length), display)}</blockquote>`);
+    else if (heading) blocks.push(`<div><strong>${inlineMarkdownToSafeHtml(line.slice(heading[0].length), display)}</strong></div>`);
+    else blocks.push(line ? `<div>${inlineMarkdownToSafeHtml(line, display)}</div>` : '<div><br></div>');
     index += 1;
   }
   return blocks.join('');
@@ -116,7 +130,7 @@ export function MarkdownContent({
     <div
       {...props}
       className={`markdown-content ${className}`.trim()}
-      dangerouslySetInnerHTML={{ __html: markdownToSafeHtml(markdown) }}
+      dangerouslySetInnerHTML={{ __html: markdownToSafeHtml(markdown, true) }}
     />
   );
 }

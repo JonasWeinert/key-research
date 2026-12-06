@@ -29,3 +29,9 @@
   outline: 2px solid var(--kx-accent);
   outline-offset: 1px;
 }
+
+/* R21: a comment shown read-only in the note editor sits in its card without a note's margins. */
+.kx-comment-note {
+  margin: 0;
+  font-size: inherit;
+}

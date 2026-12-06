@@ -24,6 +24,8 @@ export const readingHighlightPaint = (rgb: string, kind: MarkKind) =>
     ? `background-color: rgb(${rgb} / 0.4);`
     : `text-decoration: ${kind === "strike" ? "line-through" : "underline"} 2px rgb(${rgb} / 0.95);${kind === "underline" ? " text-underline-offset: 3px;" : ""}`;
 import { useDismiss } from "@key-reader/ui/dismiss";
+import { CommentNoteEditor, withinNoteEditor } from "../../../apps/key-office/apps/key/src/renderer/note-editing";
+import { markdownToPlainText } from "../../../apps/key-office/apps/key/src/renderer/markdown-plain-text";
 import { useAnchoredOverlay, type Anchor } from "@key/design-system/anchored";
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
 import { MarkKindToggle, SelectionMenu, contributedTools, type ReaderMark, type ReaderMarkMenu, type ReaderPassage, type ReaderSelectionActions, type ReaderSelectionMode } from "@key-reader/ui/SelectionMenu";
@@ -1196,8 +1198,8 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
             <button
               type="button"
               className="kx-reading-comment"
-              title={notes.map((n) => n.comment).join("\n\n")}
-              aria-label={`${notes.length === 1 ? "Comment" : `${notes.length} comments`}: ${notes.map((n) => n.comment).join(" · ")}`}
+              title={notes.map((n) => markdownToPlainText(n.comment ?? "")).join("\n\n")}
+              aria-label={`${notes.length === 1 ? "Comment" : `${notes.length} comments`}: ${notes.map((n) => markdownToPlainText(n.comment ?? "")).join(" · ")}`}
               onClick={(event) => setCard({ id: notes[0].annotationId, anchor: event.currentTarget })}
             >
               <Icon name="comment" size={13} />
@@ -1416,13 +1418,15 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
       />
       {draft && (
         <CommentPopover
+          workspaceId={workspaceId}
           anchor={draftAnchor ?? draft.chosen.rect}
           quote={draft.chosen.text}
           comment={draft.comment}
           onChange={(comment) => setDraft({ ...draft, comment })}
           onCancel={() => setDraft(null)}
-          onSave={() => {
-            const { chosen, comment } = draft;
+          onSave={(written) => {
+            const { chosen } = draft;
+            const comment = written ?? draft.comment;
             setDraft(null);
             if (comment.trim()) void highlight(paletteEntries()[0]?.id ?? "orange", comment, chosen);
           }}
@@ -1431,6 +1435,7 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
       {card && cardMark && (
         <CommentPopover
           key={card.id}
+          workspaceId={workspaceId}
           anchor={card.anchor}
           comment={cardMark.comment ?? ""}
           color={cardMark.color}
@@ -1458,6 +1463,7 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
 
 /** A comment on a new highlight (quote and text), or a highlight's colour, comment and delete. */
 function CommentPopover({
+  workspaceId,
   anchor,
   quote,
   comment,
@@ -1471,6 +1477,7 @@ function CommentPopover({
   onSave,
   onDelete,
 }: {
+  workspaceId?: string;
   anchor: Anchor;
   quote?: string;
   comment: string;
@@ -1487,7 +1494,8 @@ function CommentPopover({
   const box = useRef<HTMLFormElement>(null);
   const [text, setText] = useState(comment);
   const value = onChange ? comment : text;
-  useDismiss(true, { refs: [box], onDismiss: onCancel, scroll: false });
+  // The note editor's menus and pickers open over the page, outside the card.
+  useDismiss(true, { refs: [box], inside: withinNoteEditor, onDismiss: onCancel, scroll: false });
   // Under the highlight (above when there is no room), following it as the page scrolls.
   useAnchoredOverlay(true, box, anchor, { placement: "bottom", gap: 10 });
   return createPortal(
@@ -1521,19 +1529,30 @@ function CommentPopover({
         </div>
       )}
       {quote && <blockquote>{quote}</blockquote>}
-      <textarea
+      <CommentNoteEditor
+        workspaceId={workspaceId}
         autoFocus
-        aria-label="Comment"
-        placeholder={editing ? "Add a comment…" : "Your comment…"}
         value={value}
-        onChange={(event) => (onChange ? onChange(event.target.value) : setText(event.target.value))}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-            event.preventDefault();
-            onSave(value);
-          }
-          if (event.key === "Escape") onCancel();
-        }}
+        placeholder={editing ? "Add a comment…" : undefined}
+        onChange={(next) => (onChange ? onChange(next) : setText(next))}
+        onSubmit={(markdown) => onSave(markdown)}
+        onCancel={onCancel}
+        fallback={() => (
+          <textarea
+            autoFocus
+            aria-label="Comment"
+            placeholder={editing ? "Add a comment…" : "Your comment…"}
+            value={value}
+            onChange={(event) => (onChange ? onChange(event.target.value) : setText(event.target.value))}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                event.preventDefault();
+                onSave(value);
+              }
+              if (event.key === "Escape") onCancel();
+            }}
+          />
+        )}
       />
       <footer>
         {onDelete && (
