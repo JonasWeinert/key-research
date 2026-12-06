@@ -1,6 +1,6 @@
-// The workspaces window (main/launcher.ts) as a golden specimen: the real Launcher over a mocked
+// The workspaces window (main/launcher.ts) as a specimen: the real Launcher over a mocked
 // bridge with fixed workspaces, in the theme the URL names. No vibrancy (headless has none), so
-// the window shows its opaque fallback. Captured by tests/golden/specimens/launcher/capture.cjs.
+// the window shows its opaque fallback. Captured by apps/key-office/scripts/launcher-specimen.cjs.
 import { createRoot } from "react-dom/client";
 import "@key/design-system/styles.css";
 import "../chrome-tokens.css";

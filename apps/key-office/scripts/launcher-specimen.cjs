@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The workspaces window's golden specimens (main/launcher.ts): the real Launcher over a mocked
+// The workspaces window's specimens (main/launcher.ts): the real Launcher over a mocked
 // bridge (apps/key/src/renderer/launcher/launcher-specimen.tsx), at the window's own size, in
 // light and dark: the list with an open, a selected and a missing workspace, and the first-run
 // welcome. Builds the entry, then captures headless into the folder given as the first argument
@@ -8,7 +8,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
 const { spawnSync } = require('node:child_process');
-const repo = path.resolve(__dirname, '../../../..');
+const repo = path.resolve(__dirname, '../../..');
 const office = path.join(repo, 'apps/key-office');
 const electron = path.join(office, 'apps/key');
 const { launchBrowser, serveStatic, blockAppActivation } = require(path.join(office, 'scripts/specimen-harness.cjs'));
