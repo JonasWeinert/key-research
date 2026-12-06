@@ -261,3 +261,49 @@
 .key-db-setting-check { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; align-items: start; color: var(--kx-text-2); }
 .key-db-setting-check strong { color: var(--kx-text); font-weight: 500; }
 .key-db-setting-check input { margin: 2px 0 0; accent-color: var(--kx-accent); }
+
+/* Shared types (B3) and templates (B4). */
+.key-db-sheet .key-db-type-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.key-db-sheet .key-db-sheet-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.key-db-sheet .key-db-sheet-detail {
+  display: block;
+  margin: 0;
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-small);
+}
+.key-db-sheet .key-db-sheet-empty {
+  margin: 0;
+  color: var(--kx-text-2);
+}
+.key-db-sheet .key-db-sheet-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--kx-red-text);
+}
+.key-db-sheet .key-db-adopt-map {
+  width: 100%;
+  border-collapse: collapse;
+}
+.key-db-sheet .key-db-adopt-map :is(th, td) {
+  padding: 4px 8px 4px 0;
+  text-align: start;
+  vertical-align: middle;
+  font-weight: normal;
+}
+.key-db-sheet .key-db-adopt-map thead th {
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-small);
+}

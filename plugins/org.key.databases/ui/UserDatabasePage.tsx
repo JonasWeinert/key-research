@@ -29,6 +29,8 @@ import { DatabaseTimeline } from "./DatabaseTimeline";
 import { UserDatabaseToolbar } from "./DatabaseToolbar";
 import { useStatusItems } from "../../../apps/key-office/apps/key/src/renderer/status-bar";
 import { DatabaseAutoAddSheet, DatabaseBoundSheet } from "./DatabaseBoundSheet";
+import { AdoptTypeSheet } from "./SharedTypeSheets";
+import { useCommands } from "../../../apps/key-office/apps/key/src/renderer/commands/useCommands";
 import { DatabaseRowPeek } from "./DatabaseRowPeek";
 import { ItemPeek, ItemViewDrawer } from "./DatabaseItemView";
 import type { DatabaseFilter } from "../../../apps/key-office/apps/key/src/renderer/database-client";
@@ -115,7 +117,12 @@ export default function UserDatabasePage(
   const [layoutView, setLayoutView] = useState<Record<string, unknown>>();
   const [boundOpen, setBoundOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
+  // B3: the shared type this database adopts, and its columns for each field.
+  const [adoptOpen, setAdoptOpen] = useState(false);
   const [peek, setPeek] = useState<{ id: string; index: number }>();
+  // The database's settings sheets: its options menu, and Library › Shared Type… while it is in front.
+  const databaseSettings = useMemo(() => [{ label: "Shared Type…", run: () => setAdoptOpen(true) }], []);
+  useCommands([{ id: "database.adopt-type", title: "This database’s shared type…", category: "Database", keywords: "adopt shared type fields columns map", run: () => setAdoptOpen(true) }]);
   const [itemView, setItemView] = useState<DatabaseRef>();
   const [highlighted, setHighlighted] = useState<string>();
   const [revealScroll, setRevealScroll] = useState<number>();
@@ -611,6 +618,16 @@ export default function UserDatabasePage(
         />
       )}
       {rulesOpen && <DatabaseAutoAddSheet workspaceId={workspaceId} databaseId={record.id} onClose={() => setRulesOpen(false)} />}
+      {adoptOpen && client?.schema && (
+        <AdoptTypeSheet
+          workspaceId={workspaceId}
+          databaseTitle={record.title || "This database"}
+          columns={client.schema.columns}
+          adopts={client.schema.adopts}
+          onApply={async (ops) => { await client.apply(ops); await client.open(); }}
+          onClose={() => setAdoptOpen(false)}
+        />
+      )}
       {peek && client && (
         <DatabaseRowPeek
           key={peek.id}
@@ -655,6 +672,7 @@ export default function UserDatabasePage(
           filterRequest={filterRequest}
           onAddFromLibrary={() => setBoundOpen(true)}
           onAutoAddRules={() => setRulesOpen(true)}
+          more={databaseSettings}
           onAddTable={client?.schema && !client.schema.container && record.properties.table === true ? () => void addTableBeside(workspaceId, record).catch(() => toast("Could not add the table. Try again.")) : undefined}
         />
       )}

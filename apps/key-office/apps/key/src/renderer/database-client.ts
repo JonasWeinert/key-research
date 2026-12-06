@@ -21,7 +21,7 @@ export interface DatabaseTaskFilter { includeDone?: boolean; assignee?: string; 
 export interface DatabaseTypeField { key: string; name: string; type: string; config?: unknown }
 export interface DatabaseSharedType { id: string; name: string; fields: DatabaseTypeField[]; revision: number }
 export interface DatabaseTypeView { view: import("./actions-library").LibraryRecord; type: DatabaseSharedType; window: DatabaseWindow; databases: Record<string, string>; databaseTitles: Record<string, string> }
-export interface DatabaseSchema { columns: DatabaseColumn[]; titleColumn: string; doneColumn?: string | null; roles?: Partial<Record<DatabaseRole, string>>; /** The container this table is in (B1). */ container?: string | null; views: Record<string, unknown>[] }
+export interface DatabaseSchema { columns: DatabaseColumn[]; titleColumn: string; doneColumn?: string | null; roles?: Partial<Record<DatabaseRole, string>>; /** The container this table is in (B1). */ container?: string | null; /** The shared type it adopts (B3). */ adopts?: { type: string; fields: Record<string, string> } | null; views: Record<string, unknown>[] }
 export interface DatabaseRow { id: string; rank: string; subject: DatabaseRef | null; cells: Record<string, unknown>; revision: number; createdAt: number; updatedAt: number }
 export interface DatabaseWindowRow extends DatabaseRow { parentId: string | null; depth: number; childCount: number; childDone: number; context: boolean }
 export interface DatabasePageRow extends DatabaseRow { databaseId: string; body: string; parentId?: string | null }
@@ -44,7 +44,9 @@ export type DatabaseOp =
   | { type: "addView" | "updateView"; view: Record<string, unknown> } | { type: "deleteView"; viewId: string }
   | { type: "setCellLinks"; rowId: string; columnId: string; refs: DatabaseRef[] }
   /** Adds items to a relation cell after its links, each once (two-way partners mirror). */
-  | { type: "addCellRefs"; rowId: string; columnId: string; refs: DatabaseRef[] };
+  | { type: "addCellRefs"; rowId: string; columnId: string; refs: DatabaseRef[] }
+  /** Adopts a shared type (B3), each field to a column of its type; `typeId` null stops. */
+  | { type: "adoptType"; typeId: string | null; fields: Record<string, string> };
 /** The reserved cell holding links attached to any column: `{columnId: refs}`. */
 export const CELL_LINKS = "$links";
 export function cellLinks(cells: Record<string, unknown>, columnId: string): DatabaseRef[] {
@@ -114,6 +116,9 @@ export function databaseCommands(workspaceId: string, databaseAction: DatabaseAc
     tasks: (filter: DatabaseTaskFilter = {}) => databaseAction("database.tasks.list", { workspaceId, ...filter }),
     /** Shared types and views of one across databases (B3). */
     types: () => databaseAction("database.type.list", { workspaceId }),
+    saveType: (type: { id?: string; name: string; fields: DatabaseTypeField[] }, expectedRevision?: number) =>
+      databaseAction("database.type.save", { workspaceId, type, ...(expectedRevision !== undefined ? { expectedRevision } : {}) }),
+    deleteType: (id: string) => databaseAction("database.type.delete", { workspaceId, id }),
     typeView: (id: string, offset: number, limit: number) => databaseAction("database.typeView.window", { workspaceId, id, offset, limit }),
     saveTypeView: (title: string, typeId: string, id?: string, expectedRevision?: number) =>
       databaseAction("database.typeView.save", { workspaceId, title, typeId, ...(id ? { id } : {}), ...(expectedRevision !== undefined ? { expectedRevision } : {}) }),

@@ -1,14 +1,14 @@
 .key-tasks { max-width: 760px; margin: 0 auto; padding: 24px 24px 48px; color: var(--kx-text); }
 .key-tasks-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
-.key-tasks-head h1 { margin: 0; font-size: 20px; font-weight: 600; }
-.key-tasks-done { display: inline-flex; align-items: center; gap: 6px; color: var(--kx-text-2); font-size: 13px; }
+.key-tasks-head h1 { margin: 0; font-size: var(--kx-font-size-title1); font-weight: 600; }
+.key-tasks-done { display: inline-flex; align-items: center; gap: 6px; color: var(--kx-text-2); font-size: var(--kx-font-size-body); }
 .key-tasks-done input { accent-color: var(--kx-accent); }
-.key-tasks-empty { color: var(--kx-text-2); font-size: 13px; }
+.key-tasks-empty { color: var(--kx-text-2); font-size: var(--kx-font-size-body); }
 .key-tasks-group { margin-top: 20px; }
-.key-tasks-group h2 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--kx-text-2); }
+.key-tasks-group h2 { margin: 0 0 6px; font-size: var(--kx-font-size-small); font-weight: 600; color: var(--kx-text-2); }
 .key-tasks-group ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--kx-line); }
-.key-tasks-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 36px; border-bottom: 1px solid var(--kx-line); }
+.key-tasks-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: var(--kx-space-3); min-height: 36px; border-bottom: 1px solid var(--kx-line); }
 .key-tasks-row input { margin: 0; accent-color: var(--kx-accent); }
 .key-tasks-title { justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .key-tasks-row[data-done] .key-tasks-title { color: var(--kx-text-2); text-decoration: line-through; }
-.key-tasks-meta { color: var(--kx-text-2); font-size: 12px; white-space: nowrap; }
+.key-tasks-meta { color: var(--kx-text-2); font-size: var(--kx-font-size-small); white-space: nowrap; }

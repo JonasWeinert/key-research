@@ -20,6 +20,8 @@ import { lazyComponent } from "../../../apps/key-office/apps/key/src/renderer/la
 import type { DatabasePages } from "./api";
 import { databaseCommands } from "../../../apps/key-office/apps/key/src/renderer/database-client";
 import { toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
+import { contributeHost } from "../../../apps/key-office/apps/key/src/renderer/contributions/hosts";
+import { openSharedTypes, SharedTypesHost } from "./SharedTypeSheets";
 import "./help";
 
 const OWNER = "org.key.databases";
@@ -42,6 +44,13 @@ contributeMenu<PaletteContext>(OWNER, { action: "database.tasks.list", menu: "pa
   },
 });
 
+// Shared types (B3): Shared Types… makes and edits them; a database's Shared Type… (its page's
+// command, UserDatabasePage) chooses the one it adopts.
+contributeHost(OWNER, { id: "shared-types", slot: "app.start", order: 70 }, { render: () => <SharedTypesHost /> });
+contributeMenu<PaletteContext>(OWNER, { action: "database.shared-types", menu: "palette", title: "Shared types…", icon: "database", when: "workspace.open" }, {
+  keywords: "shared type fields across databases schema",
+  run: ({ workspaceId }) => { if (workspaceId) openSharedTypes(workspaceId); },
+});
 contributeMenu<PaletteContext>(OWNER, { action: "database.typeView.save", menu: "palette", title: "New view of a type", icon: "database" }, {
   keywords: "shared type across databases combined view",
   run: async ({ workspaceId }) => {
