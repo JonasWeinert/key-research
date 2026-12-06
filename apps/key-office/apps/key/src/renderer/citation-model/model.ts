@@ -118,6 +118,14 @@ export function linkWorks(href: string): number[] | null {
   return out.some((n) => Number.isNaN(n)) ? null : out;
 }
 
+/** The group id a citation link carries (one link per work), if any. */
+export function linkGroup(href: string | null | undefined): string | undefined {
+  const query = (href ?? "").split("#")[0].split("?")[1] ?? "";
+  const all = query.split("&").filter((p) => p.startsWith("g="));
+  const g = all.length === 1 ? decodeURIComponent(all[0].slice(2)) : "";
+  return /^[A-Za-z0-9_-]{1,64}$/.test(g) ? g : undefined;
+}
+
 /** The works a Key citation address names (its `cite` parameter, or the source and page). */
 export function parseCiteHref(href: string | null | undefined): CiteItemRef[] | null {
   const publicId = publicCitationSource(href);

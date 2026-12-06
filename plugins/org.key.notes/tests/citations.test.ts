@@ -41,6 +41,15 @@ describe("citations in notes", () => {
     expect(serializeNote(editor)).toContain(`(${href})`);
   });
 
+  it("reads a citation of one link per work as one citation, and a group used again apart as its own", () => {
+    const base = citeHref([{ id: "s1", locator: "4" }, { id: "s2" }]);
+    const a = `${base}&g=g1&n=0`, b = `${base.replace("key://source/s1", "key://source/s2")}&g=g1&n=1`;
+    editor.commands.setContent(`See [(Doe, 2020, p. 4; ](${a})[Roe, 2021)](${b}) and [(Doe, 2020, p. 4)](${a}).`, { contentType: "markdown" });
+    const cites = noteCitations(editor.state.doc);
+    expect(cites.map((c) => [c.text, c.hrefs.length, c.group])).toEqual([["(Doe, 2020, p. 4; Roe, 2021)", 2, "g1"], ["(Doe, 2020, p. 4)", 1, "g1"]]);
+    expect(cites[0].items).toEqual([{ id: "s1", locator: "4" }, { id: "s2" }]);
+  });
+
   it("rewrites the works a citation cites (checker fixes)", () => {
     const href = citeHref([{ id: "pre", locator: "12-14" }]);
     editor.commands.setContent(`Claim [(Doe, 2020)](${href}).`, { contentType: "markdown" });

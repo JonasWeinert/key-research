@@ -19,6 +19,8 @@ export interface CitationPiece {
 export interface FormattedCitation extends Formatted {
   pieces?: CitationPiece[];
   group?: string;
+  /** Its pieces written by Key's citation module, as asked for (`as`). */
+  written?: { html?: string; markdown?: string; text?: string };
 }
 export interface CiteItem {
   id: string;
@@ -69,6 +71,8 @@ export interface RenderRequest {
   cslItems?: unknown[];
   style?: string;
   locale?: string;
+  /** Each citation's pieces written as HTML, Markdown or text too (`written`). */
+  as?: ("html" | "markdown" | "text")[];
 }
 
 // These helpers go through the typed catalogue.
