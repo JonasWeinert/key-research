@@ -65,7 +65,10 @@ export function addinInsertTargets(status: AddinStatus): InsertTargetProvider & 
   const refresh = async () => {
     const next = new Set<string>();
     for (const { app } of ADDIN_PLACES) {
-      const s = await status(app).catch(() => null);
+      // A status that cannot be read (Office's main half not there yet) lists nothing.
+      const s = await Promise.resolve()
+        .then(() => status(app))
+        .catch(() => null);
       if (s && INSTALLED.has(s.state)) next.add(app);
     }
     const changed = next.size !== installed.size || [...next].some((a) => !installed.has(a));

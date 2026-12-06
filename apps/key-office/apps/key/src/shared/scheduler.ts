@@ -41,10 +41,21 @@ export interface UninstallResult {
   plugin: string; name: string; turnedOff: string[];
   workspaces?: { workspaceId: string; ok: boolean; error?: string }[];
 }
+/** The kernel's `plugin.install` answer (M2): what the package asks for, and whether it was
+ *  installed (false for the install sheet's dry run). */
+export interface InstallAnswer {
+  plugin: string; name: string; version: string; publisher: string; description: string;
+  runtime: string;
+  permissions: { permission: { kind: string } & Record<string, unknown>; reason: string; optional?: boolean }[];
+  consumes?: string[]; provides?: string[];
+  installed: boolean; root?: string; files?: number; bytes?: number;
+}
 export interface SchedulerBridge {
   /** The kernel's ledger, the only one. */
   activity(): Promise<SchedulerActivity>;
   control(request: SchedulerControl): Promise<SchedulerActivity>;
   /** `plugin.uninstall`: an installed plugin leaves Key; its data follows `data`. */
   uninstall?(plugin: string, data: UninstallData): Promise<UninstallResult>;
+  /** `plugin.install`: checks (dryRun) or installs the plugin package folder at `path`. */
+  install?(path: string, dryRun: boolean): Promise<InstallAnswer>;
 }

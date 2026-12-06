@@ -4599,6 +4599,109 @@
       "target": "desktop"
     },
     {
+      "name": "plugin.install",
+      "title": "Install a plugin",
+      "description": "Install a third-party plugin from the package folder the person chose (its manifest.json and built code): the kernel checks the manifest and the files, copies the package into Key and adds it turned off, so the person turns it on after reading what it asks for. With dryRun the package is only checked and its permissions, with their reasons, are returned. Only the person installs plugins, in Settings › Plugins; other callers are refused.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "dryRun": {
+            "description": "Check and list what it asks for, without installing",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "path": {
+            "description": "The absolute path of the plugin's package folder",
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "path"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "bytes": {
+            "type": "integer"
+          },
+          "consumes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "description": {
+            "type": "string"
+          },
+          "files": {
+            "type": "integer"
+          },
+          "installed": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "plugin": {
+            "type": "string"
+          },
+          "provides": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "publisher": {
+            "type": "string"
+          },
+          "root": {
+            "type": "string"
+          },
+          "runtime": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "plugin",
+          "name",
+          "version",
+          "permissions",
+          "installed"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
       "name": "plugin.data.declare",
       "title": "Declare plugin data",
       "description": "Record the plugin's data declaration (its manifest's data section: version, item fields, collections, indexes, queryable fields) and build its JSON-path indexes. The kernel calls it when the plugin is enabled; a dormant plugin's data is reattached. A plugin calling it acts on its own data and leaves plugin out (the kernel names it). An API, MCP, CLI or agent client names the plugin; its grant must cover that plugin's namespace. Field and record data are the plugin's own JSON.",

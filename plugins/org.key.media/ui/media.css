@@ -159,6 +159,8 @@
 .kx-mv-cue-quote:hover { background: var(--kx-fill-2); color: var(--kx-accent-text); }
 .kx-mv-empty { padding: 20px 16px; text-align: center; color: var(--kx-text-2); font-size: var(--kx-font-size-small); }
 .kx-mv-empty p { margin: 0 0 10px; }
+.kx-mv-empty .kx-mv-btn + .kx-mv-btn { margin-left: 8px; }
+.kx-mv-transcribing { display: inline-flex; align-items: center; gap: 6px; margin-right: 8px; color: var(--kx-text-2); }
 
 /* Side panel: Notes and Details. */
 .kx-mv-tabs { display: flex; gap: 2px; margin: 8px 12px; padding: 2px; border-radius: var(--kx-radius-sm); background: var(--kx-fill); flex: none; }

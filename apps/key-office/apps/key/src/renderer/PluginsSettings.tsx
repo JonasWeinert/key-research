@@ -10,10 +10,13 @@ import { OverflowTabs } from "@key/design-system/overflow";
 import { Icon, isIconName, type IconName } from "./icons";
 import { Group, Row } from "./Settings";
 import { settingsPages } from "./settings-catalog";
-import type { Permission } from "@key/plugin-api";
+import { permissionLabel } from "./plugin-permissions";
 import { ownedSources, pluginManifests, type PluginManifest } from "./contributions/plugin-manifests";
 import { dependenciesOf, dependentsOf, installedPlugins, isPluginEnabled, isSwitchable, kernelPlugins, pluginsRevision, subscribePlugins } from "./contributions/lifecycle";
 import { PLUGIN_UNINSTALLED } from "./PluginUninstallSheet";
+import { PLUGIN_INSTALL_REQUEST, PluginInstallSheet, installSummary, takePluginInstallRequest } from "./PluginInstallSheet";
+import { shellUi } from "./actions-shell";
+import { INSTALL_PLUGIN_DIALOG } from "../shared/actions-os";
 import { menus } from "./contributions/menus";
 import { views } from "./contributions/views";
 import { panels } from "./contributions/panels";
@@ -93,6 +96,7 @@ export default function PluginsSettings() {
     } catch { /* private mode */ }
   };
   const [note, setNote] = useState<{ id: string; text: string }>();
+  const [failure, setFailure] = useState("");
   // An uninstall finished (the plugin page's sheet): back to the list, which says so.
   const [uninstalled, setUninstalled] = useState("");
   useEffect(() => {
@@ -103,13 +107,31 @@ export default function PluginsSettings() {
     window.addEventListener(PLUGIN_UNINSTALLED, done);
     return () => window.removeEventListener(PLUGIN_UNINSTALLED, done);
   }, []);
+  // M2's install: a package folder chosen in the open panel (os.dialog.open), then the sheet.
+  const [installing, setInstalling] = useState<string>();
+  const [installed, setInstalled] = useState("");
+  const chooseInstall = () => {
+    setFailure("");
+    setInstalled("");
+    void shellUi.openDialog(INSTALL_PLUGIN_DIALOG).then(
+      ([path]) => { if (path) setInstalling(path); },
+      (error) => setFailure(String(error instanceof Error ? error.message : error)),
+    );
+  };
+  // The palette's "Install Plugin…" opened Settings here.
+  useEffect(() => {
+    const asked = () => { if (takePluginInstallRequest()) { setSelected(undefined); setTab("plugins"); chooseInstall(); } };
+    asked();
+    window.addEventListener(PLUGIN_INSTALL_REQUEST, asked);
+    return () => window.removeEventListener(PLUGIN_INSTALL_REQUEST, asked);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // The kernel decides every switch; while it is down nothing can change.
   const [kernelDown, setKernelDown] = useState(false);
   useEffect(() => {
     const status = (window as unknown as { key?: { kernelStatus?(): Promise<{ running: boolean }> } }).key?.kernelStatus;
     if (status) void status().then((s) => setKernelDown(!s.running)).catch(() => setKernelDown(true));
   }, []);
-  const [failure, setFailure] = useState("");
   const toggle = (m: PluginManifest, enabled: boolean) => {
     setFailure("");
     void kernelPlugins
@@ -155,6 +177,7 @@ export default function PluginsSettings() {
           {kernelDown && <p className="kx-plugins-failure" role="alert">Key's kernel is not running, so plugins cannot be switched until it restarts.</p>}
           {failure && <p className="kx-plugins-failure" role="alert">{failure}</p>}
           {uninstalled && <p className="kx-plugins-done" role="status">{uninstalled}</p>}
+          {installed && <p className="kx-plugins-done" role="status">{installed}</p>}
           {(["core", "app", "user"] as const).map((layer) => {
             const group = allPlugins().filter((m) => m.layer === layer);
             if (!group.length) return null;
@@ -166,7 +189,22 @@ export default function PluginsSettings() {
               </Group>
             );
           })}
+          <Group title="Install" footer="A plugin you install is added turned off. Uninstall it from its page.">
+            <Row label="Install a plugin" detail="From its package folder on this Mac: the folder with its manifest.json.">
+              <button type="button" className="kx-settings-button" disabled={kernelDown} onClick={chooseInstall}>Install Plugin…</button>
+            </Row>
+          </Group>
           <SiteAccess nameOf={nameOf} />
+          <PluginInstallSheet
+            path={installing}
+            nameOf={nameOf}
+            onClose={() => setInstalling(undefined)}
+            onDone={(answer) => {
+              setInstalling(undefined);
+              setInstalled(installSummary(answer));
+              void kernelPlugins.list().catch(() => undefined);
+            }}
+          />
           <p className="kx-settings-footnote kx-plugins-foot">The kernel and the shell are part of Key and always run.</p>
         </>
       )}
@@ -255,7 +293,7 @@ function PluginDetail({ plugin, onBack, onToggle, note, failure }: { plugin: Plu
       </Group>
       <Group title="Permissions">
         {plugin.permissions?.length ? (
-          plugin.permissions.map((p, i) => <Row key={i} label={permissionLabel(p.permission)} detail={`${p.reason}${p.optional ? " Optional." : ""}`} />)
+          plugin.permissions.map((p, i) => <Row key={i} label={permissionLabel(p.permission, nameOf)} detail={`${p.reason}${p.optional ? " Optional." : ""}`} />)
         ) : (
           <Row label="None" detail="It uses only what every plugin may: its own data and Key's actions." />
         )}
@@ -283,31 +321,4 @@ function PluginDetail({ plugin, onBack, onToggle, note, failure }: { plugin: Plu
       </Group>
     </div>
   );
-}
-
-/** A permission, as the user reads it. */
-function permissionLabel(p: Permission): string {
-  const some = (list: string[] | undefined, all: string) => (!list?.length || list.includes("*") ? all : list.join(", "));
-  switch (p.kind) {
-    case "actions": return `Runs Key's actions: ${some(p.patterns, "all of them")}`;
-    case "itemsRead": return `Reads items: ${some(p.kinds, "every kind")}`;
-    case "itemsWrite": return `Changes items: ${some(p.kinds, "every kind")}`;
-    case "filesRead": return `Reads files${p.mediaTypes?.length ? `: ${p.mediaTypes.join(", ")}` : ""}`;
-    case "filesWrite": return "Writes files";
-    case "annotationsRead": return "Reads highlights and comments";
-    case "annotationsWrite": return "Changes highlights and comments";
-    case "pluginData": return `${p.write ? "Changes" : "Reads"} ${nameOf(p.plugin)}'s data`;
-    case "network": return `Connects to ${some(p.hosts, "any website")}`;
-    case "clipboardRead": return "Reads the clipboard";
-    case "clipboardWrite": return "Writes to the clipboard";
-    case "openExternalUrl": return "Opens links in your browser";
-    case "os": return `Uses macOS: ${p.services.map((s) => ({ dialogs: "open and save dialogs", dragOut: "dragging files out" })[s as string] ?? s).join(", ")}`;
-    case "secrets": return "Keeps secrets in the Keychain";
-    case "ai": return "Uses your AI provider";
-    case "intercept": return `Intercepts ${p.hooks.join(", ")}`;
-    case "provide": return `Provides ${p.seams.join(", ")}`;
-    case "resident": return "Stays loaded";
-    case "background": return "Works in the background";
-    case "browserPage": return `Works on web pages: ${some(p.sites, "any site")}`;
-  }
 }

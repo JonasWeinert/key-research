@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
 import { ActionCatalogueService, type ActionHosts } from "./actions";
-import { uninstall } from "./scheduler-activity";
+import { install, uninstall } from "./scheduler-activity";
 import type { ActionCatalogue } from "../shared/actions";
 import type { KernelClient } from "./kernel/client";
 
@@ -41,4 +41,15 @@ it("takes only a plugin and one of the three data choices from Settings", async 
   expect(run).toHaveBeenCalledWith("plugin.uninstall", { plugin: "x", data: "delete" });
   await expect(uninstall({ run }, "x", "burn")).rejects.toThrow("what happens to its data");
   await expect(uninstall({ run }, "", "keep")).rejects.toThrow();
+});
+
+it("installs through plugin.install from Settings: a dry run for the sheet, then the copy (M2)", async () => {
+  const run = vi.fn(async (_name: string, params: Record<string, unknown>) => ({ plugin: "org.example.x", name: "X", version: "1.0.0", permissions: [], installed: !params.dryRun }));
+  expect(await install({ run }, "/Users/me/x", true)).toMatchObject({ installed: false });
+  expect(run).toHaveBeenLastCalledWith("plugin.install", { path: "/Users/me/x", dryRun: true });
+  expect(await install({ run }, "/Users/me/x", false)).toMatchObject({ installed: true });
+  expect(run).toHaveBeenLastCalledWith("plugin.install", { path: "/Users/me/x", dryRun: false });
+  await expect(install({ run }, "relative/x", false)).rejects.toThrow("package folder");
+  // The catalogue lists it, owned by the kernel, like plugin.uninstall.
+  expect(desktop().actions.some((a) => a.name === "plugin.install")).toBe(true);
 });

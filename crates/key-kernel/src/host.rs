@@ -820,6 +820,13 @@ impl Host {
                         }
                         return serde_json::to_value(done).map_err(|e| e.to_string());
                     }
+                    // M2's sideloading: the install sheet's list (`dryRun`), then the copy,
+                    // declared off until the person turns it on.
+                    "plugin.install" => {
+                        let path = r.params.get("path").and_then(Value::as_str).unwrap_or_default().to_string();
+                        let dry_run = r.params.get("dryRun").and_then(Value::as_bool).unwrap_or(false);
+                        return serde_json::to_value(k.install_package(std::path::Path::new(&path), dry_run)?).map_err(|e| e.to_string());
+                    }
                     "scheduler.residency.set" => {
                         let target = r.params.get("databaseId").or_else(|| r.params.get("target")).and_then(Value::as_str).unwrap_or_default().to_string();
                         let state = r.params.get("state").and_then(Value::as_str).unwrap_or("putAway").to_string();

@@ -1,0 +1,52 @@
+/* M2's install sheet (PluginInstallSheet.tsx): what a plugin asks for, each permission with its
+   reason, over the Settings window like the uninstall sheet (plugin-uninstall.css's layer). */
+.key-global-drawer.key-modal:has(.kx-install-sheet) { --kx-modal-width: 480px; }
+.kx-install-checking {
+  display: flex;
+  align-items: center;
+  gap: var(--kx-space-2);
+  margin: 0;
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-small);
+}
+.kx-install-description {
+  margin: 0 0 var(--kx-space-3);
+  line-height: 1.45;
+}
+.kx-install-heading {
+  margin: 0 0 var(--kx-space-2);
+  font-size: var(--kx-font-size-small);
+  font-weight: var(--kx-weight-semibold);
+}
+.kx-install-permissions {
+  display: grid;
+  gap: var(--kx-space-0_5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kx-install-permissions li {
+  display: grid;
+  gap: var(--kx-space-0_5);
+  padding: var(--kx-space-2);
+  border-radius: var(--kx-radius-md);
+  background: var(--kx-fill);
+}
+.kx-install-permissions small,
+.kx-install-none,
+.kx-install-seams,
+.kx-install-trust {
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-caption);
+  line-height: 1.4;
+}
+.kx-install-none,
+.kx-install-seams {
+  margin: 0;
+}
+.kx-install-seams {
+  margin-top: var(--kx-space-2);
+}
+.kx-install-trust {
+  margin: var(--kx-space-3) 0 0;
+}

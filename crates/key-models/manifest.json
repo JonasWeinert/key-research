@@ -82,7 +82,125 @@
           "upstream": "https://huggingface.co/Snowflake/snowflake-arctic-embed-xs/resolve/d8c86521100d3556476a063fc2342036d45c106f/special_tokens_map.json"
         }
       ]
+    },
+    {
+      "id": "parakeet-tdt-0.6b-v3-q8",
+      "name": "Transcription model (European languages)",
+      "title": "Parakeet TDT 0.6B v3 (GGUF, Q8_0)",
+      "purpose": "Transcribes speech in 25 European languages, finding the language itself.",
+      "repo": "JonasWeinert/key-parakeet-tdt-0.6b-v3-gguf",
+      "revision": "main",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "upstream": "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3",
+      "files": [
+        {
+          "path": "parakeet-tdt-0.6b-v3.q8_0.gguf",
+          "size": 713975456,
+          "sha256": "e3880d0aaaaf2c308ea2c35016b2b895c423eb3fda924c1b463d1c19b7f4d32e",
+          "upstream": "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3/resolve/541d1f99c6b0c3cd0b11a95167540bb8edefd82b/parakeet-tdt-0.6b-v3.q8_0.gguf"
+        }
+      ]
+    },
+    {
+      "id": "nemotron-3.5-asr-0.6b-q8",
+      "name": "Transcription model (40 languages)",
+      "title": "Nemotron 3.5 ASR Streaming 0.6B (GGUF, Q8_0)",
+      "purpose": "Transcribes speech in 40 languages, including Chinese, Japanese, Korean, Arabic and Hindi.",
+      "repo": "JonasWeinert/key-nemotron-3.5-asr-0.6b-gguf",
+      "revision": "main",
+      "license": "OpenMDW-1.1",
+      "licenseUrl": "https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b",
+      "upstream": "https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b",
+      "files": [
+        {
+          "path": "nemotron-3.5-asr-streaming-0.6b.q8_0.gguf",
+          "size": 741548352,
+          "sha256": "a5c435f294eea8f88ce68dd27b8c3bfea7f777cb2fbba04fcd30eaa555f429ae",
+          "upstream": "https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b/resolve/1c8deaecc64b91f034d73e08dd8b64625eb3395d/nemotron-3.5-asr-streaming-0.6b.q8_0.gguf"
+        }
+      ]
     }
   ],
-  "engines": []
+  "engines": [
+    {
+      "id": "nemo-speech",
+      "name": "Speech-to-text engine",
+      "title": "NeMo-Speech.cpp",
+      "purpose": "Transcribes audio and video on this computer.",
+      "version": "0.3.1",
+      "repo": "JonasWeinert/key-nemo-speech",
+      "revision": "main",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://github.com/NVIDIA/NeMo-Speech.cpp/blob/v0.3.1/LICENSE",
+      "upstream": "https://github.com/NVIDIA/NeMo-Speech.cpp",
+      "usedBy": "org.key.transcribe",
+      "release": {
+        "github": "NVIDIA/NeMo-Speech.cpp",
+        "tag": "v{version}"
+      },
+      "platforms": {
+        "macos-aarch64": {
+          "files": [
+            {
+              "path": "macos-aarch64/nemo-speech-0.3.1-macos-aarch64-metal.tar.gz",
+              "size": 7251038,
+              "sha256": "97f776f7dfb2c17c591105b1fab5125908ce7ac235d8d34fe0193e47595df326",
+              "upstream": "https://github.com/NVIDIA/NeMo-Speech.cpp/releases/download/v0.3.1/nemo-speech-0.3.1-macos-aarch64-metal.tar.gz"
+            }
+          ],
+          "archive": "macos-aarch64/nemo-speech-0.3.1-macos-aarch64-metal.tar.gz",
+          "binary": "macos-aarch64/nemo-speech-0.3.1-macos-aarch64-metal/bin/nemo-speech"
+        },
+        "macos-x86_64": {
+          "files": [
+            {
+              "path": "macos-x86_64/nemo-speech-0.3.1-macos-x86_64-cpu.tar.gz",
+              "size": 7754922,
+              "sha256": "4cbb90da580458391f768f4f3c4cb3650b0e5837972f06a84e231923577bbc1a",
+              "upstream": "https://github.com/NVIDIA/NeMo-Speech.cpp/releases/download/v0.3.1/nemo-speech-0.3.1-macos-x86_64-cpu.tar.gz"
+            }
+          ],
+          "archive": "macos-x86_64/nemo-speech-0.3.1-macos-x86_64-cpu.tar.gz",
+          "binary": "macos-x86_64/nemo-speech-0.3.1-macos-x86_64-cpu/bin/nemo-speech"
+        },
+        "linux-x86_64": {
+          "files": [
+            {
+              "path": "linux-x86_64/nemo-speech-0.3.1-linux-x86_64-cpu.tar.gz",
+              "size": 9620111,
+              "sha256": "3613e32436ed8a760b6faafdb70121c53fe2a39341df33182fd946685d712e68",
+              "upstream": "https://github.com/NVIDIA/NeMo-Speech.cpp/releases/download/v0.3.1/nemo-speech-0.3.1-linux-x86_64-cpu.tar.gz"
+            }
+          ],
+          "archive": "linux-x86_64/nemo-speech-0.3.1-linux-x86_64-cpu.tar.gz",
+          "binary": "linux-x86_64/nemo-speech-0.3.1-linux-x86_64-cpu/bin/nemo-speech"
+        },
+        "linux-aarch64": {
+          "files": [
+            {
+              "path": "linux-aarch64/nemo-speech-0.3.1-linux-aarch64-cpu.tar.gz",
+              "size": 9075313,
+              "sha256": "8d419001d733b0bda8611b38be3f4db13df2efe01d7f56c9be75f140877afdb5",
+              "upstream": "https://github.com/NVIDIA/NeMo-Speech.cpp/releases/download/v0.3.1/nemo-speech-0.3.1-linux-aarch64-cpu.tar.gz"
+            }
+          ],
+          "archive": "linux-aarch64/nemo-speech-0.3.1-linux-aarch64-cpu.tar.gz",
+          "binary": "linux-aarch64/nemo-speech-0.3.1-linux-aarch64-cpu/bin/nemo-speech"
+        },
+        "windows-x86_64": {
+          "files": [
+            {
+              "path": "windows-x86_64/nemo-speech-0.3.1-windows-x86_64-cpu.zip",
+              "size": 8704456,
+              "sha256": "18b422adc6866fcc0778c6505a5ea0bd5d4e10e4916cde6b8687b63ac25ae3c8",
+              "upstream": "https://github.com/NVIDIA/NeMo-Speech.cpp/releases/download/v0.3.1/nemo-speech-0.3.1-windows-x86_64-cpu.zip"
+            }
+          ],
+          "archive": "windows-x86_64/nemo-speech-0.3.1-windows-x86_64-cpu.zip",
+          "binary": "windows-x86_64/nemo-speech-0.3.1-windows-x86_64-cpu/bin/nemo-speech.exe"
+        }
+      }
+    }
+  ]
 }

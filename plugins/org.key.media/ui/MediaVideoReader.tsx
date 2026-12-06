@@ -5,7 +5,7 @@ import React, { useEffect, useMemo, useRef, useState, type ReactNode } from "rea
 import type { Cue, Media, MediaAnnotation, TimeAnchor } from "./media-types";
 import type { Playback } from "./media-video";
 import { MediaVideoViewer, type PlayerApi, type Selection } from "./MediaVideoViewer";
-import { MediaTranscript } from "./MediaTranscript";
+import { MediaTranscript, type TranscribeOffer } from "./MediaTranscript";
 import { MediaNotes, type NoteRequest } from "./MediaNotes";
 import { FrameGrabber } from "./media-frames";
 import { activeCue } from "./media-transcript";
@@ -16,7 +16,7 @@ const store = (key: string, on: boolean) => globalThis.localStorage?.setItem(key
 /** The words said in a stretch. */
 export const wordsIn = (cues: Cue[], start: number, end: number) => cues.filter(c => c.start < end - 0.05 && c.end > start + 0.05).map(c => c.text).join(" ");
 
-export function MediaVideoReader({ sourceId, title, playback, media, annotations, seek, details, onSave, onDelete, onCopy, onCopyAnchor, onImport }: {
+export function MediaVideoReader({ sourceId, title, playback, media, annotations, seek, details, onSave, onDelete, onCopy, onCopyAnchor, onImport, transcribe }: {
     sourceId: string;
     title: string;
     playback: Playback;
@@ -30,6 +30,8 @@ export function MediaVideoReader({ sourceId, title, playback, media, annotations
     onCopy: (a: MediaAnnotation) => Promise<void>;
     onCopyAnchor: (a: TimeAnchor) => Promise<void>;
     onImport: (file: File) => void;
+    /** Transcribe the file's speech (org.key.transcribe), when it is on and the source has a file. */
+    transcribe?: TranscribeOffer;
 }) {
     const cues = media.captions;
     const api = useRef<PlayerApi | undefined>(undefined), wasPlaying = useRef(false), side = useRef<HTMLElement>(null);
@@ -65,7 +67,7 @@ export function MediaVideoReader({ sourceId, title, playback, media, annotations
     <MediaVideoViewer playback={playback} title={title} seek={seek} duration={media.duration} cues={cues} markers={markers} hot={hot} onHot={setHot} onMarker={reveal}
       selection={selection} onSelection={setSelection} onTime={setTime} onNote={t => ask(t)} onQuote={() => quote()} onCopyLink={s => void onCopyAnchor({ kind: "time", start: s.start, end: s.end })}
       writing={writing} apiRef={api} frames={frames} panel={{ open: panel, toggle: togglePanel }} />
-    <MediaTranscript drawer cues={cues} time={time} selection={selection} noted={markers} onSeek={t => api.current?.seek(t)} onSelect={s => { setSelection(s); if (api.current?.paused()) api.current.seek(s.start); }} onQuote={quote} onOpenNote={reveal} onImport={onImport} />
+    <MediaTranscript drawer cues={cues} time={time} selection={selection} noted={markers} onSeek={t => api.current?.seek(t)} onSelect={s => { setSelection(s); if (api.current?.paused()) api.current.seek(s.start); }} onQuote={quote} onOpenNote={reveal} onImport={onImport} transcribe={transcribe} />
   </div>
   {panel && <aside className="kx-mv-side" ref={side} aria-label="Notes and details">
     {details && <div className="kx-mv-tabs" role="tablist" aria-label="Panel">

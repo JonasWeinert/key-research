@@ -137,3 +137,16 @@ pub fn seam_definition(id: &str) -> Option<&'static SeamDefinition> {
 pub fn is_sealed(id: &str) -> bool {
     seam_definition(id).is_some_and(|s| s.sealed)
 }
+
+/// The catalogue actions through which other plugins call an open seam's active provider. A
+/// third-party plugin runs them only when its manifest `consumes` the seam (and its `actions`
+/// permission names them); the seam's providers run their own.
+pub const SEAM_ACTIONS: &[(&str, &[&str])] = &[("media.transcriber", &["media.transcribe", "media.transcribe.*"])];
+
+/// The open seam whose call surface `action` is, if any.
+pub fn seam_of_action(action: &str) -> Option<&'static str> {
+    SEAM_ACTIONS.iter().find(|(_, patterns)| patterns.iter().any(|p| match p.strip_suffix(".*") {
+        Some(prefix) => action.len() > prefix.len() + 1 && action.starts_with(prefix) && action.as_bytes()[prefix.len()] == b'.',
+        None => *p == action,
+    })).map(|(seam, _)| *seam)
+}

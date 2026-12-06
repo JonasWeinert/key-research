@@ -274,8 +274,8 @@ export class ActionCatalogueService {
       // there, not in a workspace host. A database's residency still runs in its host, which
       // reports it to the kernel.
       // Uninstalling a plugin is the kernel's too; main then runs the data step it names
-      // (keep, export then delete, or delete) in every workspace.
-      if (decision.owner === "org.key.kernel" && ((name.startsWith("scheduler.") && name !== "scheduler.residency.set") || name === "plugin.uninstall")) {
+      // (keep, export then delete, or delete) in every workspace. So is installing one (M2).
+      if (decision.owner === "org.key.kernel" && ((name.startsWith("scheduler.") && name !== "scheduler.residency.set") || name === "plugin.uninstall" || name === "plugin.install")) {
         let result: T;
         try { result = await this.kernel().scheduler.action<T>(name, params, caller); }
         catch (error) {

@@ -125,6 +125,10 @@ pub fn manifest() -> &'static [Spec] {
 pub const EMBEDDINGS: &str = "embeddinggemma-2-q8";
 pub const LAYOUT: &str = "pp-doclayoutv3-fp16";
 pub const READER_EMBEDDINGS: &str = "arctic-embed-xs-q";
+/// Speech-to-text (org.key.transcribe): the engine and its models.
+pub const SPEECH_ENGINE: &str = "nemo-speech";
+pub const SPEECH_EUROPEAN: &str = "parakeet-tdt-0.6b-v3-q8";
+pub const SPEECH_MULTILINGUAL: &str = "nemotron-3.5-asr-0.6b-q8";
 
 /// The plugin a model serves, which its automatic downloads are booked to on the kernel's ledger:
 /// the search models are org.key.search's, the layout model PDF analysis' (org.key.pdf); an
@@ -135,6 +139,7 @@ pub fn used_by(id: &str) -> &'static str {
     }
     match id {
         LAYOUT => "org.key.pdf",
+        SPEECH_EUROPEAN | SPEECH_MULTILINGUAL => "org.key.transcribe",
         _ => "org.key.search",
     }
 }
@@ -1008,7 +1013,8 @@ mod tests {
         for spec in manifest() {
             assert!(spec.repo.starts_with("JonasWeinert/key-"), "{}", spec.id);
             assert!(!spec.revision.is_empty());
-            assert_eq!(spec.license, "Apache-2.0");
+            // Permissive or attribution licences only (Key is non-commercial; no GPL or AGPL).
+            assert!(["Apache-2.0", "CC-BY-4.0", "OpenMDW-1.1"].contains(&spec.license.as_str()), "{}: {}", spec.id, spec.license);
             for file in &spec.files {
                 assert_eq!(file.sha256.len(), 64, "{}", file.path);
                 assert!(file.size > 0);
@@ -1017,6 +1023,15 @@ mod tests {
         assert!(manifest().iter().any(|s| s.id == LAYOUT));
         assert!(manifest().iter().any(|s| s.id == EMBEDDINGS));
         assert!(manifest().iter().any(|s| s.id == READER_EMBEDDINGS));
+        // The speech engine has a build for every desktop Key runs on, each an archive with its program.
+        let engine = engines().iter().find(|e| e.id == SPEECH_ENGINE).expect("the speech engine");
+        for platform in ["macos-aarch64", "macos-x86_64", "linux-x86_64", "linux-aarch64", "windows-x86_64"] {
+            let p = engine.platforms.get(platform).unwrap_or_else(|| panic!("{platform}"));
+            assert!(p.archive.is_some() && p.binary.contains("/bin/nemo-speech"), "{platform}");
+            assert!(engine.spec_for(platform).is_some());
+        }
+        assert_eq!(used_by(SPEECH_ENGINE), "org.key.transcribe");
+        assert_eq!(used_by(SPEECH_EUROPEAN), "org.key.transcribe");
     }
 
     #[test]

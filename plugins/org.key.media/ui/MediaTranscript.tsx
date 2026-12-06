@@ -4,6 +4,7 @@
 // built once per transcript; the current line is marked on the DOM, not by re-rendering.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { Waiting } from "../../../apps/key-office/apps/key/src/renderer/motion";
 import { activeCue } from "./media-transcript";
 import { formatTime } from "./media-video";
 import type { Cue } from "./media-types";
@@ -11,7 +12,13 @@ import type { Selection } from "./MediaVideoViewer";
 
 const HEIGHT_KEY = "key.media.transcriptHeight";
 
-export function MediaTranscript({ cues, time, selection, noted = [], drawer, onSeek, onSelect, onQuote, onOpenNote, onImport }: {
+/** Transcribe, when Transcription is on: runs until the transcript is kept; cancel stops it. */
+export interface TranscribeOffer {
+    run(): Promise<void>;
+    cancel(): void;
+}
+
+export function MediaTranscript({ cues, time, selection, noted = [], drawer, onSeek, onSelect, onQuote, onOpenNote, onImport, transcribe }: {
     cues: Cue[];
     time: number;
     selection?: Selection;
@@ -24,6 +31,7 @@ export function MediaTranscript({ cues, time, selection, noted = [], drawer, onS
     onQuote?: (s: Selection) => void;
     onOpenNote?: (id: string) => void;
     onImport?: (file: File) => void;
+    transcribe?: TranscribeOffer;
 }) {
     const list = useRef<HTMLDivElement>(null), root = useRef<HTMLElement>(null);
     const [follow, setFollow] = useState(true), [query, setQuery] = useState(""), [closed, setClosed] = useState(false);
@@ -70,6 +78,11 @@ export function MediaTranscript({ cues, time, selection, noted = [], drawer, onS
         const end = () => { grip.removeEventListener("pointermove", moveTo); setHeight(h => { globalThis.localStorage?.setItem(HEIGHT_KEY, String(Math.round(h))); return h; }); };
         grip.addEventListener("pointermove", moveTo); grip.addEventListener("pointerup", end, { once: true });
     };
+    const [transcribing, setTranscribing] = useState(false);
+    const runTranscribe = () => { if (!transcribe || transcribing) return; setTranscribing(true); void transcribe.run().finally(() => setTranscribing(false)); };
+    const transcriber = transcribe && (transcribing
+        ? <span className="kx-mv-transcribing" role="status"><Waiting size={12} />Transcribing on this Mac…<button className="kx-mv-btn sm" onClick={() => transcribe.cancel()}>Stop</button></span>
+        : <button className="kx-mv-btn sm accent" title="Recognise the speech in this file on this Mac" onClick={runTranscribe}>Transcribe</button>);
     const importer = onImport && <label className="kx-mv-btn sm kx-media-caption-import" title="Import a WebVTT or SRT transcript">Import captions…<input type="file" accept=".vtt,.srt,text/vtt" onChange={e => { const f = e.currentTarget.files?.[0]; if (f) onImport(f); e.currentTarget.value = ""; }} /></label>;
     return <section className="kx-mv-transcript" aria-label="Transcript" ref={root} data-drawer={drawer || undefined} data-closed={closed || undefined} style={drawer && height && !closed ? { height } : undefined}>
   {drawer && <div className="kx-mv-grip" onPointerDown={resize} title="Drag to resize" aria-hidden="true" />}
@@ -86,7 +99,7 @@ export function MediaTranscript({ cues, time, selection, noted = [], drawer, onS
   </div>
   <div className="kx-mv-cues" ref={list} onMouseUp={selectWords} onWheel={() => setFollow(false)} onTouchMove={() => setFollow(false)}>
     {rows}
-    {!cues.length && <div className="kx-mv-empty"><p>No transcript yet. Import a WebVTT or SRT file to read along, search and quote.</p>{importer}</div>}
+    {!cues.length && <div className="kx-mv-empty"><p>{transcribe ? "No transcript yet. Transcribe the speech on this Mac, or import a WebVTT or SRT file, to read along, search and quote." : "No transcript yet. Import a WebVTT or SRT file to read along, search and quote."}</p>{transcriber}{importer}</div>}
   </div>
  </section>;
 }

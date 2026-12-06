@@ -1,6 +1,8 @@
-// The developer-mode loader (phase 3 brings real sideloading, the directory and the install
-// sheet). Third-party plugins are off until the person allows them [Q10]; for now the only way
-// in is the developer flag, `--key-plugin-dev=<folder>` or `KEY_PLUGIN_DEV=<folder>[:<folder>]`,
+// The developer-mode loader, and the loader of installed packages. Third-party plugins are off
+// until the person allows them [Q10]. They come in two ways: the install sheet (Settings ›
+// Plugins › Install Plugin…, the kernel's `plugin.install`, M2), which copies a package into
+// `<userData>/kernel/installed-plugins/<id>` turned off, run here in the `sideloaded` tier; and
+// the developer flag, `--key-plugin-dev=<folder>` or `KEY_PLUGIN_DEV=<folder>[:<folder>]`,
 // naming plugin packages on disk: a manifest.json with `runtime: {kind: "jsWorker", entry}`
 // and the built bundle at `entry`, or with `runtime: {kind: "wasm", component, world}` and the
 // component. JS ones run in the `development` tier, each in a renderer of its own; WASM ones in
@@ -11,13 +13,15 @@
 // loads it only with that digest. A package whose files changed since is refused with a notice
 // until the person pins it again: `--key-plugin-repin=<id>` or `KEY_PLUGIN_REPIN=<id>[:<id>]`.
 import { execFile } from "node:child_process";
+import { existsSync, readdirSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
-import { isAbsolute, resolve } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import Ajv2020 from "ajv/dist/2020";
 import type { Manifest } from "@key/plugin-api";
 import schema from "../../../../../../../docs/architecture/plugin-interfaces/schema/key-plugin.schema.json";
 import { packageFile } from "./webview";
 import type { PluginPackage } from "./runtime";
+import type { Tier } from "./pool";
 
 export interface DevPlugin extends PluginPackage { root: string }
 /** A WASM package from a developer folder, for key-plugin-host. */
@@ -34,6 +38,20 @@ export function devPluginFolders(argv: readonly string[] = process.argv, env: No
   return [...flags, ...fromEnv].filter(Boolean).map((p) => (isAbsolute(p) ? p : resolve(p)));
 }
 
+/** The kernel's folder of installed packages (crates/key-kernel/src/install.rs). */
+export const INSTALLED_PLUGINS = "installed-plugins";
+
+/** The packages the person installed, under the kernel's data folder: each folder with a
+ *  manifest.json (a half-copied `.<id>.installing` folder is skipped). */
+export function installedPluginFolders(kernelDataDir: string): string[] {
+  const dir = join(kernelDataDir, INSTALLED_PLUGINS);
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && !e.name.startsWith(".") && existsSync(join(dir, e.name, "manifest.json")))
+    .map((e) => join(dir, e.name))
+    .sort();
+}
+
 /** The plugin ids the developer flag says to pin again (their package changed on purpose). */
 export function devRepinIds(argv: readonly string[] = process.argv, env: NodeJS.ProcessEnv = process.env): Set<string> {
   const flags = argv.filter((a) => a.startsWith("--key-plugin-repin=")).map((a) => a.slice("--key-plugin-repin=".length));
@@ -41,7 +59,7 @@ export function devRepinIds(argv: readonly string[] = process.argv, env: NodeJS.
 }
 
 /** Reads and checks one plugin package of either runtime; throws with what is wrong. */
-export async function loadDevPackage(root: string): Promise<DevPackage> {
+export async function loadDevPackage(root: string, tier: Tier = "development"): Promise<DevPackage> {
   const manifest = JSON.parse(await readFile(resolve(root, "manifest.json"), "utf8")) as Manifest;
   if (!validate(manifest)) throw new Error(`${root}/manifest.json: ${(validate.errors ?? []).map((e) => `${e.instancePath} ${e.message}`).join("; ")}`);
   if (manifest.layer !== "user") throw new Error(`${manifest.id}: a third-party plugin's layer is "user"`);
@@ -55,7 +73,7 @@ export async function loadDevPackage(root: string): Promise<DevPackage> {
   const entry = await packageFile(root, manifest.runtime.entry);
   if (!entry) throw new Error(`${manifest.id}: ${manifest.runtime.entry} is not a file in the package (build it first)`);
   if ((await stat(entry)).size > MAX_BUNDLE) throw new Error(`${manifest.id}: the bundle is over 8 MB`);
-  return { kind: "jsWorker", plugin: { manifest, root, tier: "development", bundle: await readFile(entry, "utf8") } };
+  return { kind: "jsWorker", plugin: { manifest, root, tier, bundle: await readFile(entry, "utf8") } };
 }
 
 /** Reads and checks one JS plugin package; throws with what is wrong (a WASM one included). */

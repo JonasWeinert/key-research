@@ -54,6 +54,10 @@ fn run() -> Result<(), String> {
         }
     }
     let plugins = plugins.ok_or("--plugins is required")?;
+    // Packages the person installed (`plugin.install`, M2), declared like developer packages.
+    if let Some(dir) = data.as_ref().filter(|d| d.is_absolute()) {
+        packages.extend(key_kernel::install::installed_packages(dir));
+    }
     let registry = Registry::load_with(&plugins, &packages, &first_party).map_err(|e| format!("Cannot read plugins: {e}"))?;
     if services_plist {
         let list = key_kernel::services::info_plist(registry.order().iter().filter_map(|id| registry.manifest(id)));

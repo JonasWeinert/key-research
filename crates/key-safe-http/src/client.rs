@@ -295,12 +295,49 @@ impl SafeHttpClient {
         self.inner.purpose.as_deref()
     }
 
+    /// The endpoint for a URL naming this computer's loopback on a port the policy allows;
+    /// `None` for every other URL (which the usual checks then refuse or allow).
+    fn loopback_endpoint(&self, url: &Url) -> Result<Option<ResolvedEndpoint>, HttpError> {
+        let ports = self.inner.policy.loopback_ports();
+        if ports.is_empty() || !matches!(url.scheme(), "http" | "https") {
+            return Ok(None);
+        }
+        let Some(port) = url.port() else { return Ok(None) };
+        if !ports.contains(&port) {
+            return Ok(None);
+        }
+        let addresses: Vec<IpAddr> = match url.host() {
+            Some(Host::Domain(name)) if name.trim_end_matches('.').eq_ignore_ascii_case("localhost") => {
+                vec![IpAddr::V4(std::net::Ipv4Addr::LOCALHOST), IpAddr::V6(std::net::Ipv6Addr::LOCALHOST)]
+            }
+            Some(Host::Ipv4(address)) if address == std::net::Ipv4Addr::LOCALHOST => vec![IpAddr::V4(address)],
+            Some(Host::Ipv6(address)) if address == std::net::Ipv6Addr::LOCALHOST => vec![IpAddr::V6(address)],
+            _ => return Ok(None),
+        };
+        if !url.username().is_empty() || url.password().is_some() {
+            return Err(HttpError::InvalidUrl(
+                "embedded credentials are not allowed".to_owned(),
+            ));
+        }
+        let transport_host = url.host_str().expect("a parsed host has a host string").to_owned();
+        Ok(Some(ResolvedEndpoint::new(
+            transport_host,
+            port,
+            addresses.into_iter().map(|address| SocketAddr::new(address, port)).collect(),
+        )))
+    }
+
     fn resolve_endpoint(
         &self,
         url: &Url,
         cancellation: &CancellationToken,
     ) -> Result<ResolvedEndpoint, HttpError> {
         let scheme = url.scheme();
+        // A loopback port the policy opened (a plugin's `localService`): only the loopback
+        // addresses, never resolved, over HTTP or HTTPS.
+        if let Some(endpoint) = self.loopback_endpoint(url)? {
+            return Ok(endpoint);
+        }
         if !self.inner.policy.schemes().allows(scheme) {
             return Err(HttpError::SchemeDenied(scheme.to_owned()));
         }
@@ -789,6 +826,49 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec![PUBLIC_TWO, PUBLIC_ONE]
         );
+    }
+
+    /// The per-client loopback flag (a plugin's `localService`): off by default, so loopback
+    /// stays `LocalhostDenied`; on, exactly the listed ports reach only the loopback addresses
+    /// (no DNS), over HTTP too; other ports and private addresses are still refused.
+    #[test]
+    fn loopback_ports_are_opt_in_per_client() {
+        let resolver = Arc::new(FakeResolver::default());
+        let transport = Arc::new(FakeTransport::default());
+        let denied = make_client(policy(&["api.example.com"]), Arc::clone(&resolver), Arc::clone(&transport), Arc::new(FakeClock::default()));
+        assert!(matches!(
+            denied.execute(HttpRequest::get("http://localhost:8178/inference").unwrap(), &CancellationToken::active()),
+            Err(HttpError::LocalhostDenied(_))
+        ));
+        assert!(matches!(
+            denied.execute(HttpRequest::get("http://127.0.0.1:8178/").unwrap(), &CancellationToken::active()),
+            Err(HttpError::HostDenied(_) | HttpError::AddressDenied(_))
+        ));
+        assert!(transport.requests.lock().unwrap().is_empty());
+
+        let local = make_client(
+            HttpPolicy::new(ExactHostAllowlist::none(), ContentTypePolicy::json()).allowing_loopback_ports([8178]),
+            Arc::clone(&resolver),
+            Arc::clone(&transport),
+            Arc::new(FakeClock::default()),
+        );
+        for (url, expected) in [
+            ("http://localhost:8178/inference", vec![IpAddr::V4(std::net::Ipv4Addr::LOCALHOST), IpAddr::V6(std::net::Ipv6Addr::LOCALHOST)]),
+            ("http://127.0.0.1:8178/", vec![IpAddr::V4(std::net::Ipv4Addr::LOCALHOST)]),
+            ("http://[::1]:8178/", vec![IpAddr::V6(std::net::Ipv6Addr::LOCALHOST)]),
+        ] {
+            transport.push(ResponseSpec::json(200, b"{}"));
+            local.execute(HttpRequest::get(url).unwrap(), &CancellationToken::active()).unwrap();
+            let requests = transport.requests.lock().unwrap();
+            let last = requests.last().unwrap();
+            assert_eq!(last.endpoint().addresses().iter().map(|a| a.ip()).collect::<Vec<_>>(), expected, "{url}");
+            assert!(last.endpoint().addresses().iter().all(|a| a.port() == 8178));
+        }
+        let before = transport.requests.lock().unwrap().len();
+        for url in ["http://localhost:8179/", "http://localhost/", "http://192.168.1.2:8178/", "http://10.0.0.1:8178/", "http://api.example.com:8178/"] {
+            assert!(local.execute(HttpRequest::get(url).unwrap(), &CancellationToken::active()).is_err(), "{url}");
+        }
+        assert_eq!(transport.requests.lock().unwrap().len(), before, "nothing refused reached the transport");
     }
 
     #[test]

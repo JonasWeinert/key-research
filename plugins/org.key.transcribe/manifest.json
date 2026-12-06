@@ -1,0 +1,173 @@
+{
+  "manifestVersion": 1,
+  "id": "org.key.transcribe",
+  "name": "Transcription",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.key",
+    "name": "Key"
+  },
+  "description": "Transcribes video and audio on this computer, so their speech can be read, searched and cited.",
+  "license": "LicenseRef-Key",
+  "layer": "core",
+  "keyApi": "^0.1",
+  "runtime": {
+    "kind": "rust",
+    "crate": "key-transcribe"
+  },
+  "provides": [
+    {
+      "seam": "media.transcriber",
+      "version": "1.0.0"
+    }
+  ],
+  "permissions": [
+    {
+      "permission": {
+        "kind": "provide",
+        "seams": [
+          "media.transcriber"
+        ]
+      },
+      "reason": "Media asks it for a transcript of a video or audio file that has no captions; the speech is recognised on this computer and never leaves it."
+    }
+  ],
+  "scheduling": {
+    "commands": [
+      {
+        "command": "transcribe_media",
+        "class": "background",
+        "slow": true,
+        "notices": [
+          {
+            "channel": "library-changed"
+          }
+        ]
+      },
+      {
+        "command": "transcribe_models"
+      },
+      {
+        "command": "transcribe_cancel",
+        "immediate": true
+      }
+    ]
+  },
+  "owns": {
+    "actions": [
+      "media.transcribe",
+      "media.transcribe.*"
+    ],
+    "commands": [
+      "transcribe.*"
+    ],
+    "crates": [
+      "key-transcribe"
+    ]
+  },
+  "contributes": {
+    "actions": [
+      {
+        "name": "media.transcribe",
+        "title": "Transcribe a video or audio source",
+        "description": "Recognises the speech in a video or audio source's file on this computer (NeMo-Speech.cpp; the engine and the model download on first use) and keeps it as the source's transcript, replacing any before. Takes minutes for long recordings.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "source": {
+              "type": "string",
+              "description": "The video or audio source"
+            },
+            "language": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "A BCP 47 code (en, de-DE, ja-JP) or auto; Parakeet finds the language itself"
+            },
+            "model": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "parakeet-tdt-0.6b-v3-q8 (25 European languages, the default) or nemotron-3.5-asr-0.6b-q8 (40 languages)"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "source"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "media.transcribe.models",
+        "title": "Transcription models",
+        "description": "The speech engine and the models Transcribe can use, with the languages each covers, its licence and whether it is downloaded.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "media.transcribe.cancel",
+        "title": "Stop a transcription",
+        "description": "Stops the transcription running for a source; its transcript stays as it was.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "source": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "source"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      }
+    ]
+  }
+}

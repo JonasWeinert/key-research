@@ -57,7 +57,8 @@ export interface KeyApi {
     on(name: string, handler: (event: PluginEvent) => unknown): () => void;
     publish(name: string, data?: Json, workspaceId?: string): Promise<void>;
   };
-  /** HTTPS to the hosts the manifest's `network` permission lists, decided by the kernel per hop. */
+  /** HTTPS to the hosts the manifest's `network` permission lists, and HTTP to the loopback ports its
+   *  `localService` permission lists; decided by the kernel per hop. */
   readonly net: { fetch(url: string, init?: { method?: string; headers?: Record<string, string>; body?: string | Uint8Array | null }): Promise<NetResponse> };
   /** The plugin's own settings (its `contributes.settings` pages). */
   readonly settings: { get<T = Record<string, Json>>(): Promise<T>; set(values: Record<string, Json | null>): Promise<Record<string, Json>> };

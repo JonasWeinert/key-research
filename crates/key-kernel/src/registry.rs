@@ -327,6 +327,15 @@ impl Registry {
         }
     }
 
+    /// A plugin installed while Key runs (`plugin.install`, M2): declared with its package
+    /// folder, and the load order resolved again.
+    pub(crate) fn insert(&mut self, manifest: Manifest, root: std::path::PathBuf) {
+        let id = manifest.id.clone();
+        self.roots.insert(id.clone(), root);
+        self.plugins.insert(id, Entry { manifest, state: PluginState::Declared, effects: Vec::new() });
+        self.resolve();
+    }
+
     /// An uninstalled plugin leaves the registry: its manifest, state and load order.
     pub(crate) fn remove(&mut self, id: &str) -> Option<Manifest> {
         let entry = self.plugins.remove(id)?;
