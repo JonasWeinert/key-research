@@ -82,7 +82,9 @@ fn the_host_stops_the_engine_refuses_its_commands_and_keeps_annotations() {
     assert_eq!(plugins.call("native_render", &render, &[]).map(|r| r.err()), Some(Some(off.into())));
     assert_eq!(engine(&plugins, EngineRequest::Text { id: "a".into(), page: 0 }, &[]).err(), Some(off.into()));
     // Its data is the library's and stays where it is.
-    assert_eq!(store.annotations(&paper).unwrap(), vec![highlight.clone()]);
+    // (Stored as model v2: the payload upgraded as it was written.)
+    let kept = store.annotations(&paper).unwrap();
+    assert_eq!((kept.len(), &kept[0]["id"], &kept[0]["text"], &kept[0]["color"], kept[0]["v"].as_i64()), (1, &highlight["id"], &highlight["text"], &highlight["color"], Some(2)));
 
     plugins.set_disabled(&[]);
     // A new engine: documents open again (the old one's handles went with it).
@@ -92,5 +94,5 @@ fn the_host_stops_the_engine_refuses_its_commands_and_keeps_annotations() {
     assert!(!matches.is_empty());
     let Ok(EngineReply::Search(cached)) = engine(&plugins, EngineRequest::SearchPages { pages: vec![text], query: "sentence".into() }, &[]) else { panic!("searches pages") };
     assert_eq!(cached.len(), matches.iter().filter(|m| m.page == 0).count());
-    assert_eq!(store.annotations(&paper).unwrap(), vec![highlight]);
+    assert_eq!(store.annotations(&paper).unwrap(), kept);
 }
