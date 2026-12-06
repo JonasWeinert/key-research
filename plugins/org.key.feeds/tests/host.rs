@@ -95,25 +95,30 @@ mod tests {
         let body = fixture("openalex-search.json").to_string();
         let (_dir, feeds, _, urls) = feeds_with(move |_| (200, body.clone()));
         let store = feeds.store().clone();
+        // A follow also wakes a background check, which may ask OpenAlex in between the calls
+        // below (sooner or later under load), so each request is found by what it asked.
+        let asked = |want: &dyn Fn(&std::collections::HashMap<String, String>) -> bool| -> Vec<std::collections::HashMap<String, String>> {
+            urls.lock().unwrap().iter().map(Recorded::query).filter(|q| want(q)).collect()
+        };
+        let filter = |q: &std::collections::HashMap<String, String>| q.get("filter").cloned().unwrap_or_default();
         let out = call(&feeds, "feeds_subscribe", json!({ "kind": "author", "title": "Ashish Vaswani", "config": { "openalexId": "https://openalex.org/A5001" } }));
         assert_eq!(out["added"], 3);
-        let q = Recorded::query(&urls.lock().unwrap()[0]);
+        let q = asked(&|q| filter(q) == "author.id:A5001").remove(0);
         assert_eq!((q["filter"].as_str(), q["sort"].as_str(), q["per-page"].as_str()), ("author.id:A5001", "publication_date:desc", "25"));
         assert!(q["select"].split(",").any(|f| f == "publication_date"));
         assert!(q.contains_key("mailto"), "the polite pool");
         // A second check asks only for recent works; the same works are not repeated.
         let id = out["subscription"]["id"].clone();
         assert_eq!(call(&feeds, "feeds_refresh", json!({ "id": id }))["added"], 0);
-        let q = Recorded::query(&urls.lock().unwrap()[1]);
-        assert!(q["filter"].starts_with("author.id:A5001,from_publication_date:"), "{}", q["filter"]);
+        assert!(!asked(&|q| filter(q).starts_with("author.id:A5001,from_publication_date:")).is_empty(), "{:?}", asked(&|_| true));
         // A saved web search with its filters, a journal and a topic.
         call(&feeds, "feeds_subscribe", json!({ "kind": "openalex", "title": "attention", "config": { "query": "attention", "filters": { "yearFrom": 2020, "openAccess": true } } }));
-        let q = Recorded::query(&urls.lock().unwrap()[2]);
+        let q = asked(&|q| q.get("search").map(String::as_str) == Some("attention")).remove(0);
         assert_eq!((q["search"].as_str(), q["filter"].as_str()), ("attention", "publication_year:2020-,is_oa:true"));
         call(&feeds, "feeds_subscribe", json!({ "kind": "venue", "config": { "openalexId": "S137773608" } }));
         call(&feeds, "feeds_subscribe", json!({ "kind": "topic", "config": { "openalexId": "F17" } }));
-        let q = |i: usize| Recorded::query(&urls.lock().unwrap()[i])["filter"].clone();
-        assert_eq!((q(3).as_str(), q(4).as_str()), ("primary_location.source.id:S137773608", "primary_topic.field.id:17"));
+        assert!(!asked(&|q| filter(q) == "primary_location.source.id:S137773608").is_empty());
+        assert!(!asked(&|q| filter(q) == "primary_topic.field.id:17").is_empty());
         // New works citing a collection's sources.
         let collection = store.create_collection("Reading group", None, None).unwrap();
         let mut fields = Map::new();
