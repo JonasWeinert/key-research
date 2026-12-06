@@ -35,7 +35,7 @@ fn package_class(class: key_scheduler::Class) -> Class {
 
 /// The user's own edits and the reads behind a click or keystroke.
 const INTERACTIVE: &[&str] = &[
-    "store_ui_get", "store_ui_set", "store_undo", "store_redo", "store_undo_entry", "store_undo_actor", "store_history_revert", "store_suggest", "store_parse_query", "store_filter_fields", "store_links", "store_link_targets",
+    "store_ui_get", "store_ui_set", "store_undo", "store_redo", "store_undo_entry", "store_undo_actor", "store_history_revert", "store_history_pin", "store_history_settings_get", "store_history_settings_set", "store_history_stats", "store_suggest", "store_parse_query", "store_filter_fields", "store_links", "store_link_targets",
     // A note's pasted image is saved by the host.
     "store_note_image_save", "store_journal", "store_agent_provenance", "store_page_chunk",
     "library_annotations", "library_apply_annotations", "library_save_annotations", "library_import_annotations", "library_source_info", "library_source_range",

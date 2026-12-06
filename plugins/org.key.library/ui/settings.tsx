@@ -1,6 +1,6 @@
 // The library's parts of Workspace Settings: its General page's "Adding sources" and "Organise"
 // groups, "Possible duplicate people" on Indexing & lookups, and its own pages Markdown export
-// and Files. The shell draws the first two where it always did (contributeSettingsSection); the
+// and Files, and History (history-settings.tsx). The shell draws the first two where it always did (contributeSettingsSection); the
 // pages come right after Citations & export. All of it leaves while the library is off.
 import { useCallback, useEffect, useState } from "react";
 import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
@@ -11,6 +11,8 @@ import { contributeSettingsPage, contributeSettingsSection } from "../../../apps
 import { ADD_MODES } from "./add-from-source";
 import { MarkdownExportSettings } from "./markdown-export";
 import { FileSettings } from "./file-names";
+import { HistorySettingsPage } from "./history-settings";
+import { openHistory } from "./history-model";
 import MergeReview from "./MergeReview";
 import { openTagManager } from "./tag-manager-open";
 import { CollectionPicker } from "./collection-picker";
@@ -127,5 +129,16 @@ export function contributeLibrarySettings() {
   );
   contributeSettingsPage(OWNER, "workspace", 2, { id: "files", label: "Files", icon: "file", keywords: "file names rename rules template mirror folder hard links finder devonthink ipad drag", after: "markdown" }, ({ invoke, workspaceId }) =>
     invoke && workspaceId ? <FileSettings invoke={invoke} workspaceId={workspaceId} /> : null,
+  );
+  contributeSettingsPage(OWNER, "workspace", 2, { id: "history", label: "History", icon: "changeHistory", keywords: "history changes undo roll back retention keep pinned checkpoints size", after: "files" }, ({ workspaceId, onClose }) =>
+    workspaceId ? (
+      <HistorySettingsPage
+        workspaceId={workspaceId}
+        onShowHistory={() => {
+          onClose?.();
+          void openHistory(workspaceId);
+        }}
+      />
+    ) : null,
   );
 }

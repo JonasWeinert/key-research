@@ -57,6 +57,22 @@ export type SourceAgentProvenance = { fields: Record<string, AgentMark>; tags: R
 
 /** A field the source page shows for an item type. */
 export type ItemTypeField = { key: string; label: string; kind?: string };
+/** How long a workspace's history is kept (key-store HistorySettings). */
+export interface HistorySettings {
+  /** Days a change is kept; null: forever. */
+  keepDays: number | null;
+  /** The most the history may take, in bytes; null: no limit. */
+  maxBytes: number | null;
+  /** Changes older than this many days are combined. */
+  compactAfterDays: number;
+}
+/** The size of a workspace's history (key-store history_stats). */
+export interface HistoryStats {
+  entries: number;
+  pinned: number;
+  bytes: number;
+  oldest: number | null;
+}
 export interface LibraryActionContract {
   "fill.property.apply": [{ hash: string; name: string; value: string | number | boolean; expectedValue: unknown; provenance: unknown }, null];
   "fill.property.copyKnown": [{ hashes: string[]; name: string; input: string }, { filled: number; skipped: number; method: string }];
@@ -224,6 +240,12 @@ export interface LibraryActionContract {
   "history.undoEntry": [{ seq: number }, HistoryStep];
   /** The reverse of one entry as a new one (an undone entry is re-applied); changed values come back as conflicts unless `force`. */
   "history.revert": [{ seq: number; fields?: string[] | null; force?: boolean | null }, { entry: JournalEntry | null; conflicts: { id: string; field: string; expected: unknown; current: unknown }[]; state: Record<string, unknown> }];
+  /** Keeps (or stops keeping) one entry past the history's limits; false when there is no such entry. */
+  "history.pin": [{ seq: number; pinned: boolean }, boolean];
+  "history.settings.get": [Empty, HistorySettings];
+  /** All three fields, applied at once: a shorter keep time removes older entries for good. */
+  "history.settings.set": [HistorySettings, HistorySettings];
+  "history.stats": [Empty, HistoryStats];
   /** Every entry an agent thread made, undone newest first; entries with changes outside the library are skipped. */
   "history.undoActor": [{ actor: string }, { undone: JournalEntry[]; skipped: number[]; state: Record<string, unknown> }];
   /** Which tags and fields an agent thread set and the person has not touched since (key-store journal.rs). */

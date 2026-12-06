@@ -296,6 +296,8 @@ pub const DESTRUCTIVE: &[&str] = &[
     "office.slide.delete",
     "office.citation.remove",
     "plugin.data.delete",
+    // A shorter history removes older journal entries for good.
+    "history.settings.set",
 ];
 
 /// Whether a current action name is destructive.

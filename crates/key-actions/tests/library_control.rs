@@ -47,6 +47,29 @@ fn history_and_presentation_actions_preserve_defaults_and_arbitrary_json() {
     );
 }
 #[test]
+fn history_v2_actions_route_to_the_store() {
+    let pin = call("history.pin", json!({"seq":4,"pinned":true}));
+    assert_eq!((pin.command, pin.args.clone()), ("store_history_pin", json!({"seq":4,"pinned":true})));
+    assert_eq!(call("history.settings.get", json!({})).command, "store_history_settings_get");
+    assert_eq!(call("history.stats", json!({})).command, "store_history_stats");
+    let set = call("history.settings.set", json!({"keepDays":null,"maxBytes":1024,"compactAfterDays":30}));
+    assert_eq!(
+        (set.command, set.args.clone()),
+        ("store_history_settings_set", json!({"keepDays":null,"maxBytes":1024,"compactAfterDays":30}))
+    );
+    for (name, args) in [
+        ("history.pin", json!({"seq":4})),
+        ("history.settings.set", json!({"keepDays":30,"maxBytes":null})),
+        ("history.settings.set", json!({"keepDays":0,"maxBytes":null,"compactAfterDays":30})),
+        ("history.stats", json!({"all":true})),
+    ] {
+        let mut params = args;
+        params["workspaceId"] = json!("one");
+        assert!(key_actions::prepare(name, params).is_err(), "{name}");
+    }
+    assert!(key_actions::is_destructive("history.settings.set"));
+}
+#[test]
 fn controls_reject_invalid_input_before_dispatch() {
     for (name, args) in [
         ("history.undo", json!({"id":"s"})),

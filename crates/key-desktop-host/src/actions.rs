@@ -955,6 +955,32 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn history_pin_settings_and_stats_round_trip_through_the_store() {
+        with_action_host(|_legacy, run| {
+            let source = run("library.source.create", json!({"source":{"kind":"reference","title":"Before"}}));
+            let id = source["id"].as_str().unwrap();
+            run("library.source.update", json!({"ids":[id],"edit":{"patch":{"title":"After"},"byHand":true}}));
+            let seq = run("history.list", json!({"limit":1}))["entries"][0]["seq"].as_i64().unwrap();
+            assert_eq!(run("history.pin", json!({"seq":seq,"pinned":true})), true);
+            assert_eq!(run("history.list", json!({"limit":1}))["entries"][0]["pinned"], true);
+            assert_eq!(run("history.pin", json!({"seq":seq,"pinned":false})), true);
+            assert_eq!(run("history.list", json!({"limit":1}))["entries"][0]["pinned"], false);
+            assert_eq!(run("history.pin", json!({"seq":seq + 1000,"pinned":true})), false);
+            assert_eq!(
+                run("history.settings.get", json!({})),
+                json!({"keepDays":365,"maxBytes":1u64 << 30,"compactAfterDays":30})
+            );
+            let set = json!({"keepDays":null,"maxBytes":104857600,"compactAfterDays":7});
+            assert_eq!(run("history.settings.set", set.clone()), set);
+            assert_eq!(run("history.settings.get", json!({})), set);
+            let stats = run("history.stats", json!({}));
+            assert!(stats["entries"].as_i64().unwrap() >= 1, "{stats}");
+            assert!(stats["bytes"].as_i64().unwrap() > 0 && stats["oldest"].is_i64(), "{stats}");
+            assert_eq!(stats["pinned"], 0);
+        });
+    }
+
+    #[test]
     fn actions_control_real_history_persisted_state_and_indexing_without_changing_legacy_paths() {
         with_action_host(|legacy, run| {
             let source = run(
