@@ -212,10 +212,16 @@ mod tests {
         let started = Instant::now();
         let waited = wait_for_turn(|| started.elapsed() < Duration::from_millis(600), || false, Duration::from_millis(100), Duration::from_millis(5));
         assert!(waited >= Duration::from_millis(600), "{waited:?}");
-        // A user action that never ends holds it only up to the cap (no starvation).
-        let waited = wait_for_turn(|| false, || true, Duration::from_millis(100), Duration::from_millis(5));
-        assert!(waited >= Duration::from_millis(100) && waited < Duration::from_millis(400), "{waited:?}");
-        // Nothing going on: no wait.
-        assert!(wait_for_turn(|| false, || false, Duration::from_secs(1), Duration::from_millis(5)) < Duration::from_millis(5));
+        // A user action that never ends holds it only up to the cap (no starvation). The cap counts
+        // poll steps, not wall time, so count the checks: twenty steps of 5 ms make the 100 ms cap,
+        // and then it goes on. Counting, not timing, holds under a loaded machine too.
+        let checks = std::cell::Cell::new(0);
+        let waited = wait_for_turn(|| false, || { checks.set(checks.get() + 1); true }, Duration::from_millis(100), Duration::from_millis(5));
+        assert_eq!(checks.get(), 20, "stopped at the cap");
+        assert!(waited >= Duration::from_millis(100), "{waited:?}");
+        // Nothing going on: no wait (each asked once, so no poll step slept).
+        let (read, pressed) = (std::cell::Cell::new(0), std::cell::Cell::new(0));
+        wait_for_turn(|| { read.set(read.get() + 1); false }, || { pressed.set(pressed.get() + 1); false }, Duration::from_secs(1), Duration::from_millis(5));
+        assert_eq!((read.get(), pressed.get()), (1, 1));
     }
 }
