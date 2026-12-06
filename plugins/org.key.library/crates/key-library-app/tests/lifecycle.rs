@@ -70,7 +70,6 @@ fn the_kernel_refuses_library_actions_while_the_library_is_off() {
     // whatever is on: the link graph, highlights, the status bar, records, documents and file storage.
     for (action, params) in [
         ("link.get", json!({"workspaceId": "w1", "kind": "source", "id": "s"})),
-        ("annotation.highlight.list", json!({"workspaceId": "w1", "hash": "h"})),
         ("library.status.get", w.clone()),
         ("library.record.list", w.clone()),
         ("library.document.get", json!({"workspaceId": "w1", "id": "d"})),
@@ -80,6 +79,9 @@ fn the_kernel_refuses_library_actions_while_the_library_is_off() {
         let (_, owner, verdict) = decide(&mut k, action, params);
         assert_eq!((owner.as_deref(), verdict.as_str()), (Some("org.key.kernel"), "allow"), "{action}");
     }
+    // Highlights are org.key.annotations', which stays on with the library off.
+    let (_, owner, verdict) = decide(&mut k, "annotation.highlight.list", json!({"workspaceId": "w1", "hash": "h"}));
+    assert_eq!((owner.as_deref(), verdict.as_str()), (Some("org.key.annotations"), "allow"));
     // Adding a web page by its address is the web plugin's, on the clipper's path.
     assert_eq!(decide(&mut k, "library.source.importUrl", json!({"workspaceId": "w1", "url": "https://example.org"})).1.as_deref(), Some("org.key.web"));
     // The rest of the app: notes, databases.
