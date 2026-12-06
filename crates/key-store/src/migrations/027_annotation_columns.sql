@@ -9,8 +9,8 @@ UPDATE annotations SET
     WHEN json_extract(payload, '$.anchor.kind') = 'region' THEN 'region'
     ELSE 'highlight' END,
   color = CASE
-    WHEN coalesce(trim(json_extract(payload, '$.color')), '') IN ('', 'yellow') THEN 'orange'
-    ELSE json_extract(payload, '$.color') END
+    WHEN coalesce(trim(json_extract(payload, '$.color'), ' ' || char(9) || char(10) || char(13)), '') IN ('', 'yellow') THEN 'orange'
+    ELSE trim(json_extract(payload, '$.color'), ' ' || char(9) || char(10) || char(13)) END
   WHERE json_valid(payload);
 CREATE INDEX IF NOT EXISTS annotations_color ON annotations(color);
 CREATE INDEX IF NOT EXISTS annotations_kind ON annotations(kind);

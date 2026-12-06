@@ -1702,3 +1702,50 @@ fn old_annotation_payloads_read_correctly_as_v2() {
     }
 }
 
+
+/// A colour with spaces round it (" blue ") reads as "blue", and the `color` column agrees, so a
+/// filter by blue finds it: on a library migrated from before 027 (027 trims) and on one that
+/// already ran 027 when it copied the colour untrimmed (030 trims those rows).
+#[test]
+fn untrimmed_annotation_colours_filter_by_their_palette_id() {
+    register_vector_extension();
+    // A library at `version` holding raw rows: (id, payload colour, colour column as an old 027 left it).
+    let library = |version: usize, rows: &[(&str, &str, Option<&str>)]| {
+        let dir = tempfile::tempdir().unwrap();
+        let conn = Connection::open(dir.path().join("key.db")).unwrap();
+        duplicates::register(&conn).unwrap();
+        find::register_database_subject_titles(&conn).unwrap();
+        for sql in &MIGRATIONS[..version] {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.execute_batch(&format!("PRAGMA user_version = {version}")).unwrap();
+        conn.execute("INSERT INTO sources(id, kind, title, added_at, updated_at) VALUES ('s', 'pdf', 'Old', 0, 0)", []).unwrap();
+        for (n, (id, colour, column)) in rows.iter().enumerate() {
+            let payload = json!({"id": id, "documentId": "s", "range": {"start": {"page": 1, "index": 0}, "end": {"page": 1, "index": 4}}, "text": "quote", "color": colour});
+            conn.execute("INSERT INTO annotations(id, source_id, payload, updated_at) VALUES (?1, 's', ?2, ?3)", params![id, payload.to_string(), n as i64]).unwrap();
+            if let Some(column) = column {
+                conn.execute("UPDATE annotations SET color = ?2 WHERE id = ?1", params![id, column]).unwrap();
+            }
+        }
+        dir
+    };
+    let check = |dir: &tempfile::TempDir| {
+        let store = Store::open(dir.path()).unwrap();
+        let colour = |id: &str| store.db().unwrap().query_row("SELECT color FROM annotations WHERE id = ?", [id], |r| r.get::<_, String>(0)).unwrap();
+        let ids = |c: &str| {
+            let mut ids: Vec<String> = store.query_annotations(&annotations::Query { colors: vec![c.into()], ..Default::default() }).unwrap().items.into_iter().map(|f| f.annotation["id"].as_str().unwrap().to_string()).collect();
+            ids.sort();
+            ids
+        };
+        assert_eq!((colour("spaced"), colour("tabbed"), colour("yellow"), colour("plain")), ("blue".into(), "green".into(), "orange".into(), "blue".into()));
+        assert_eq!(ids("blue"), ["plain", "spaced"]);
+        assert_eq!(ids("green"), ["tabbed"]);
+        assert_eq!(ids("orange"), ["yellow"]);
+        let read = store.annotations("s").unwrap();
+        assert!(read.iter().all(|a| a["color"].as_str() == Some(colour(a["id"].as_str().unwrap()).as_str())), "payload and column agree");
+    };
+    // From before 027: 027 copies the colour trimmed.
+    check(&library(26, &[("spaced", " blue ", None), ("tabbed", "\tgreen", None), ("yellow", " yellow ", None), ("plain", "blue", None)]));
+    // 027 already ran and left the colour untrimmed: 030 trims it.
+    check(&library(29, &[("spaced", " blue ", Some(" blue ")), ("tabbed", "\tgreen", Some("\tgreen")), ("yellow", " yellow ", Some(" yellow ")), ("plain", "blue", Some("blue"))]));
+}

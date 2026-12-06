@@ -70,11 +70,17 @@ export function nativeMetrics() {
   };
 }
 export function mockChrome({ theme }) {
+  // Answers as Key does when connected: the options page asks for its state and, since its
+  // default-library setting, the workspaces and collections to choose from
+  // (extensions/key-browser/test/options-specimen.mjs answers the same).
+  const workspace = { id: 'w', name: 'Research' };
+  const answers = {
+    state: { paired: true, connected: true, workspace, settings: { theme, plainFormat: 'markdown', citeCommand: 'cite', floatingButton: true } },
+    targets: { workspace, workspaces: [workspace], collections: [] },
+  };
   globalThis.chrome = { runtime: {
     id: 'fixture', getURL: file => `https://key-extension.test/${file}`,
-    sendMessage: async message => message.keyUi === 'state'
-      ? { paired: true, connected: true, settings: { theme, plainFormat: 'markdown', citeCommand: 'cite', floatingButton: true } }
-      : { ok: true },
+    sendMessage: async message => answers[message.keyUi] ?? { ok: true },
   } };
 }
 async function capture(browser, root, theme) {
@@ -85,9 +91,9 @@ async function capture(browser, root, theme) {
     page.on('pageerror', error => errors.push(error.message));
     await harness.serveStatic(page, root, 'key-extension.test');
     await page.goto('https://key-extension.test/options.html');
-    await page.getByText('Connected to Key', { exact: true }).waitFor();
-    await page.getByLabel('Plain text format').selectOption('latex');
-    await page.getByText('Settings saved', { exact: true }).waitFor();
+    await page.getByText('Connected', { exact: true }).waitFor();
+    await page.getByRole('radiogroup', { name: 'Plain text format' }).getByRole('radio', { name: 'LaTeX' }).click();
+    await page.getByText('Saved', { exact: true }).waitFor();
     await page.evaluate(() => document.fonts.ready);
     const metrics = await page.evaluate(nativeMetrics);
     const file = resolve(root, `extension-options-${theme}.png`);

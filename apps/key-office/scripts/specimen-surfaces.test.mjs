@@ -26,14 +26,15 @@ test('all eight B1 builders and the shell windows are captured by shots and base
   // media annotations list (twelve more); 126 before the plugin packages added their surfaces (two
   // shots each, counted from the case files since).
   // K10's theme specimens joined with 16 (eight surfaces, light and dark).
-  assert.equal(new Set(baselines.map(shot => shot.path)).size, 126 + (mainSurfaces.length - 18) * 2 + themeSurfaces.length * 2);
+  // 128 since the linked text file's tab (file-tab, two shots) joined the Wave A surfaces.
+  assert.equal(new Set(baselines.map(shot => shot.path)).size, 128 + (mainSurfaces.length - 18) * 2 + themeSurfaces.length * 2);
 });
 test('supplemental control captures include shell tabs without changing the certified surface set', () => {
   const { cases } = createRequire(import.meta.url)('./action-controls-specimen.cjs');
   assert.deepEqual(Object.keys(cases).sort(), ['fill-gallery', 'fill-review', 'record-page', 'shell-tabs', 'workspace-general', 'workspace-indexing']);
   assert.ok(Object.values(cases).every(([selector, text]) => selector && text));
   assert.deepEqual(cases['shell-tabs'], ['[data-group-strip]', 'Research questions']);
-  assert.equal(baselineShots("/tmp/baseline").length, 126 + (mainSurfaces.length - 18) * 2 + themeSurfaces.length * 2);
+  assert.equal(baselineShots("/tmp/baseline").length, 128 + (mainSurfaces.length - 18) * 2 + themeSurfaces.length * 2);
 });
 
 test('the K10 theme specimens are in shots and baselines, light and dark', () => {

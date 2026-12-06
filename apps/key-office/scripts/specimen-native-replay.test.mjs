@@ -27,19 +27,23 @@ test('native replay uses the real options page and matching fixture state in bot
     try {
       dom.window.eval(`(${mockChrome.toString()})(${JSON.stringify({ theme })})`);
       dom.window.eval(model); await dom.window.eval(options);
-      assert.equal(dom.window.document.querySelector('#connection').textContent, 'Connected to Key');
-      assert.equal(dom.window.document.documentElement.dataset.theme, theme);
-      const format = dom.window.document.querySelector('#plainFormat');
-      format.value = 'latex'; format.dispatchEvent(new dom.window.Event('change'));
-      await Promise.resolve(); await Promise.resolve();
-      assert.equal(dom.window.document.querySelector('#notice').textContent, 'Settings saved');
+      const doc = dom.window.document;
+      await new Promise(resolve => dom.window.setTimeout(resolve, 0));
+      assert.equal(doc.querySelector('#connection-label').textContent, 'Connected');
+      assert.equal(doc.querySelector('#pair-detail').textContent, 'Connected to Key, library Research.');
+      assert.equal(doc.documentElement.dataset.theme, theme);
+      // Plain text format is a segmented radio group since the settings page redesign.
+      doc.querySelector('#plainFormat [data-value="latex"]').click();
+      await new Promise(resolve => dom.window.setTimeout(resolve, 0));
+      assert.equal(doc.querySelector('#notice').textContent, 'Saved');
+      assert.equal(doc.querySelector('#plainFormat [data-value="latex"]').getAttribute('aria-checked'), 'true');
       dom.window.matchMedia = () => ({ matches: theme === 'dark' });
       Object.defineProperty(dom.window.document, 'fonts', { value: { status: 'loaded' } });
       const before = dom.serialize();
       const metrics = dom.window.eval(`(${nativeMetrics.toString()})()`);
       assert.equal(metrics.dark, theme === 'dark');
       assert.equal(metrics.fonts, 'loaded');
-      assert.deepEqual(Array.from(metrics.controls, control => [control.id, control.value]), [['theme', theme], ['plainFormat', 'latex'], ['citeCommand', 'cite']]);
+      assert.deepEqual(Array.from(metrics.controls, control => [control.id, control.value]), [['defaultWorkspace', 'w'], ['defaultCollection', ''], ['citeCommand', 'cite']]);
       assert.equal(dom.serialize(), before, 'Reading metrics must not mutate DOM or styles');
     } finally { dom.window.close(); }
   }
