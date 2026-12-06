@@ -4235,6 +4235,8 @@ async function start(services: KernelServices): Promise<unknown> {
       for (const view of views.values()) if (view.kind !== "web") view.view?.webContents.send("keyboard-settings-changed", next.keyboard);
       refreshMenu();
     }
+    if (JSON.stringify(before.reader) !== JSON.stringify(next.reader))
+      for (const view of views.values()) if (view.kind !== "web") view.view?.webContents.send("reader-settings-changed", next.reader);
     // Every view shows the same tips (explain.tsx keeps a copy).
     if (JSON.stringify(before.tips) !== JSON.stringify(next.tips)) emit("tips-changed", next.tips);
     if (!before.zoteroSync && next.zoteroSync) void syncZotero(true);
