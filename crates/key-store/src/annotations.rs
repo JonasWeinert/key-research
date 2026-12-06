@@ -484,3 +484,213 @@ mod tests {
         assert_eq!(ids(Query { tags: vec!["growth".into()], ..Default::default() }), ["a2"]);
     }
 }
+
+/// Where an annotation begins in its document, for ordering: (page, top of its first rectangle, character).
+fn position(annotation: &Annotation) -> (i64, f64, i64) {
+    let anchor = annotation.anchor.as_ref();
+    let top = anchor.and_then(|a| a["pages"].get(0)?["bounds"].get(0)?["top"].as_f64()).unwrap_or(0.0);
+    let index = annotation.rest.get("range").and_then(|r| r["start"]["index"].as_i64()).unwrap_or(0);
+    (annotation.page().unwrap_or(0), top, index)
+}
+
+/// The annotations' pdf-text anchors as one: each page's rectangles together, pages in order.
+fn union_anchor(list: &[Annotation]) -> Json {
+    let mut pages: std::collections::BTreeMap<i64, Vec<Json>> = Default::default();
+    for annotation in list {
+        for page in annotation.anchor.as_ref().and_then(|a| a["pages"].as_array()).into_iter().flatten() {
+            let bounds = pages.entry(page["page"].as_i64().unwrap_or(0)).or_default();
+            for rect in page["bounds"].as_array().into_iter().flatten() {
+                if !bounds.contains(rect) {
+                    bounds.push(rect.clone());
+                }
+            }
+        }
+    }
+    let first = list[0].anchor.clone().unwrap_or_else(|| json!({}));
+    let mut anchor = json!({ "kind": "pdf-text", "version": 1, "pages": pages.into_iter().map(|(page, bounds)| json!({ "page": page, "bounds": bounds })).collect::<Vec<_>>() });
+    // The quote is the joined text; the context is the first one's before and the last one's after.
+    for (key, from) in [("prefix", &first), ("suffix", list.last().and_then(|a| a.anchor.as_ref()).unwrap_or(&first))] {
+        if let Some(value) = from.get(key).filter(|v| v.is_string()) {
+            anchor[key] = value.clone();
+        }
+    }
+    anchor
+}
+
+impl Store {
+    /// Merges highlights of one source into the first of them in reading order
+    /// (`annotation.merge`): their rectangles together, texts joined with " … ", comments as
+    /// paragraphs, tags together, `mergedFrom` naming the others, whose links now point at it.
+    /// One journaled operation; answers the merged payload.
+    pub fn merge_annotations(&self, ids: &[String]) -> Result<(Json, Option<crate::journal::JournalEntry>)> {
+        let mut unique: Vec<String> = Vec::new();
+        for id in ids {
+            if !unique.contains(id) {
+                unique.push(id.clone());
+            }
+        }
+        if unique.len() < 2 {
+            return Err("Choose two or more highlights to merge".into());
+        }
+        let rows: Vec<(String, String)> = {
+            let db = self.read()?;
+            let mut statement = db.prepare(&format!("SELECT source_id, payload FROM annotations WHERE id IN ({})", vec!["?"; unique.len()].join(","))).map_err(e)?;
+            statement.query_map(params_from_iter(&unique), |r| Ok((r.get(0)?, r.get(1)?))).map_err(e)?.collect::<std::result::Result<_, _>>().map_err(e)?
+        };
+        if rows.len() != unique.len() {
+            return Err("A highlight to merge is gone".into());
+        }
+        let source = rows[0].0.clone();
+        if rows.iter().any(|(s, _)| *s != source) {
+            return Err("Only highlights of one source can be merged".into());
+        }
+        let mut list: Vec<Annotation> = rows.iter().map(|(_, p)| validate(serde_json::from_str(p).map_err(e)?)).collect::<Result<_>>()?;
+        if list.iter().any(|a| a.anchor_kind() != Some("pdf-text") || a.kind == "ink" || a.kind == "region" || a.kind == "bookmark") {
+            return Err("Only text highlights in a PDF can be merged".into());
+        }
+        list.sort_by(|a, b| position(a).partial_cmp(&position(b)).unwrap_or(std::cmp::Ordering::Equal));
+        let mut merged = list[0].clone();
+        merged.anchor = Some(union_anchor(&list));
+        let joined = |values: Vec<&str>, by: &str| Some(values.into_iter().map(str::trim).filter(|t| !t.is_empty()).collect::<Vec<_>>().join(by)).filter(|t| !t.is_empty());
+        merged.text = joined(list.iter().filter_map(|a| a.text.as_deref()).collect(), " … ");
+        if let (Some(anchor), Some(text)) = (merged.anchor.as_mut(), merged.text.as_ref()) {
+            anchor["quote"] = json!(text);
+        }
+        merged.comment = joined(list.iter().filter_map(|a| a.comment.as_deref()).collect(), "\n\n");
+        for other in &list[1..] {
+            for tag in &other.tags {
+                if !merged.tags.contains(tag) {
+                    merged.tags.push(tag.clone());
+                }
+            }
+            for id in std::iter::once(&other.id).chain(&other.merged_from) {
+                if !merged.merged_from.contains(id) {
+                    merged.merged_from.push(id.clone());
+                }
+            }
+        }
+        // PDFium character positions: from the first one's start to the last one's end.
+        if let (Some(start), Some(end)) = (list[0].rest.get("range").map(|r| r["start"].clone()), list.last().and_then(|a| a.rest.get("range")).map(|r| r["end"].clone())) {
+            merged.rest.insert("range".into(), json!({ "start": start, "end": end }));
+        }
+        let payload = merged.to_json();
+        let all: Vec<String> = list.iter().map(|a| a.id.clone()).collect();
+        let label = format!("Merge {} highlights", list.len());
+        let ((), entry) = self.journaled("annotations", &label, &[], |db, recorder| {
+            recorder.watch_in(db, "annotations", "id", &all)?;
+            db.execute(
+                "UPDATE annotations SET payload = ?2, updated_at = ?3, kind = ?4, color = ?5 WHERE id = ?1",
+                rusqlite::params![merged.id, payload.to_string(), crate::now_ms(), merged.kind, merged.color],
+            )
+            .map_err(e)?;
+            for other in &list[1..] {
+                crate::links::rewrite_highlight(db, recorder, &source, &other.id, &source, &merged.id)?;
+                db.execute("DELETE FROM annotations WHERE id = ?1", [&other.id]).map_err(e)?;
+            }
+            crate::links::sync_highlight_links(db, &source)
+        })?;
+        Ok((payload, entry))
+    }
+
+    /// Moves annotations to another source (`annotation.move`), or copies them with new ids:
+    /// `payloads` are the annotations as they are to be on `to_source` (re-anchored in its file
+    /// by the caller), each with the id it has now. A move takes its links along. One journaled
+    /// operation; answers the ids on `to_source`.
+    pub fn move_annotations(&self, to_source: &str, payloads: &[Json], copy: bool) -> Result<(Vec<String>, Option<crate::journal::JournalEntry>)> {
+        if self.source(to_source)?.is_none() {
+            return Err("Source not found".into());
+        }
+        let checked: Vec<Annotation> = payloads.iter().map(|p| validate(p.clone())).collect::<Result<_>>()?;
+        let ids: Vec<String> = checked.iter().map(|a| a.id.clone()).collect();
+        let from: std::collections::HashMap<String, String> = {
+            let db = self.read()?;
+            let mut statement = db.prepare(&format!("SELECT id, source_id FROM annotations WHERE id IN ({})", vec!["?"; ids.len().max(1)].join(","))).map_err(e)?;
+            statement.query_map(params_from_iter(&ids), |r| Ok((r.get(0)?, r.get(1)?))).map_err(e)?.collect::<std::result::Result<_, _>>().map_err(e)?
+        };
+        if let Some(missing) = ids.iter().find(|id| !from.contains_key(*id)) {
+            return Err(format!("Annotation {missing} is gone"));
+        }
+        let label = format!("{} {}", if copy { "Copy" } else { "Move" }, if checked.len() == 1 { "1 annotation".to_string() } else { format!("{} annotations", checked.len()) });
+        let (out, entry) = self.journaled("annotations", &label, &[], |db, recorder| {
+            let now = crate::now_ms();
+            let mut out = Vec::with_capacity(checked.len());
+            let mut watched = ids.clone();
+            let placed: Vec<Annotation> = checked
+                .iter()
+                .map(|a| if copy { Annotation { id: crate::new_id(), merged_from: Vec::new(), ..a.clone() } } else { a.clone() })
+                .collect();
+            watched.extend(placed.iter().map(|a| a.id.clone()));
+            recorder.watch_in(db, "annotations", "id", &watched)?;
+            for annotation in &placed {
+                db.execute(
+                    "INSERT INTO annotations(id, source_id, payload, updated_at, kind, color) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                     ON CONFLICT(id) DO UPDATE SET source_id = excluded.source_id, payload = excluded.payload, updated_at = excluded.updated_at, kind = excluded.kind, color = excluded.color",
+                    rusqlite::params![annotation.id, to_source, annotation.to_json().to_string(), now, annotation.kind, annotation.color],
+                )
+                .map_err(e)?;
+                if !copy && from[&annotation.id] != to_source {
+                    crate::links::rewrite_highlight(db, recorder, &from[&annotation.id], &annotation.id, to_source, &annotation.id)?;
+                }
+                out.push(annotation.id.clone());
+            }
+            Ok(out)
+        })?;
+        {
+            let db = self.db()?;
+            for source in from.values().map(String::as_str).chain([to_source]) {
+                crate::links::sync_highlight_links(&db, source)?;
+            }
+        }
+        Ok((out, entry))
+    }
+}
+
+#[cfg(test)]
+mod merge_tests {
+    use crate::Store;
+    use serde_json::json;
+
+    fn highlight(id: &str, page: i64, top: f64, text: &str, comment: &str) -> serde_json::Value {
+        json!({"id": id, "v": 2, "kind": "highlight", "color": "orange", "text": text, "comment": comment, "tags": [id],
+               "anchor": {"kind": "pdf-text", "version": 1, "pages": [{"page": page, "bounds": [{"left": 0, "top": top, "right": 10, "bottom": top + 5.0}]}]},
+               "range": {"start": {"page": page, "index": top as i64}, "end": {"page": page, "index": top as i64 + 4}}})
+    }
+
+    #[test]
+    fn merging_and_moving_highlights_carries_their_links_and_undoes_in_one_step() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let source = |title: &str| store.insert_source(serde_json::from_value(json!({"kind": "reference", "title": title})).unwrap()).unwrap().id;
+        let (a, b) = (source("A"), source("B"));
+        store.apply_annotations(&a, &[highlight("h2", 1, 50.0, "second", "why"), highlight("h1", 1, 10.0, "first", ""), highlight("h3", 3, 0.0, "third", "")], &[]).unwrap();
+        let body = format!("See [this](key://source/{a}#highlight:h2).\n\n```quote source=\"{a}\" highlight=\"h2\"\nsecond\n```\n");
+        let note = store.save_note(None, None, "N", &body, None).unwrap();
+        store.replace_note_links(&note.id, note.updated_at, &crate::note_links::note_links(&note.id, &body)).unwrap();
+        // Merged into the first in reading order, whatever order they were named in.
+        let (merged, entry) = store.merge_annotations(&["h2".into(), "h1".into()]).unwrap();
+        assert!(entry.is_some());
+        assert_eq!((merged["id"].as_str(), merged["text"].as_str(), merged["comment"].as_str()), (Some("h1"), Some("first … second"), Some("why")));
+        assert_eq!((merged["mergedFrom"].clone(), merged["tags"].clone()), (json!(["h2"]), json!(["h1", "h2"])));
+        assert_eq!(merged["anchor"]["pages"][0]["bounds"].as_array().unwrap().len(), 2);
+        assert_eq!(merged["range"]["end"]["index"], 54);
+        let body = store.note(&note.id).unwrap().unwrap().body;
+        assert!(body.contains("#highlight:h1)") && body.contains("highlight=\"h1\"") && !body.contains("h2"), "{body}");
+        let backlinks = store.item_links("source", &a).unwrap().backlinks;
+        assert!(backlinks.iter().all(|l| l.to.anchor.as_deref() == Some("highlight:h1")), "{backlinks:?}");
+        assert!(store.merge_annotations(&["h1".into()]).is_err());
+        // Undo brings both back and the note as it was.
+        store.undo().unwrap();
+        assert_eq!(store.annotations(&a).unwrap().len(), 3);
+        assert!(store.note(&note.id).unwrap().unwrap().body.contains("highlight=\"h2\""));
+        // Moving takes the links along; copying makes new ids and leaves them.
+        let moved = store.annotations(&a).unwrap().into_iter().filter(|p| p["id"] == "h2").collect::<Vec<_>>();
+        let (ids, _) = store.move_annotations(&b, &moved, false).unwrap();
+        assert_eq!(ids, ["h2"]);
+        assert_eq!((store.annotations(&a).unwrap().len(), store.annotations(&b).unwrap().len()), (2, 1));
+        let body = store.note(&note.id).unwrap().unwrap().body;
+        assert!(body.contains(&format!("key://source/{b}#highlight:h2")) && body.contains(&format!("source=\"{b}\" highlight=\"h2\"")), "{body}");
+        let copied = store.annotations(&a).unwrap().into_iter().filter(|p| p["id"] == "h3").collect::<Vec<_>>();
+        let (ids, _) = store.move_annotations(&b, &copied, true).unwrap();
+        assert!(ids[0] != "h3" && store.annotations(&a).unwrap().len() == 2 && store.annotations(&b).unwrap().len() == 2);
+    }
+}

@@ -262,6 +262,7 @@ const ROW_TABLES: &[(&str, &[&str])] = &[
     ("source_collections", &["source_id", "collection_id"]),
     ("notes", &["id"]),
     ("links", &["id"]),
+    ("annotations", &["id"]),
     ("meta", &["key"]),
     ("property_definitions", &["name"]),
     ("db_databases", &["id"]),
