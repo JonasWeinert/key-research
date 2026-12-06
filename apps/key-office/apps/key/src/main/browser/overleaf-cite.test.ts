@@ -41,6 +41,7 @@ function deps(over: Partial<OverleafCiteDeps> = {}): OverleafCiteDeps & { copied
     remembered,
     scriptsFolder: () => folder,
     pick: async () => [{ id: "s1", locator: "12", label: "page" }, { id: "s2" }],
+    keySources: async (keys) => keys.map((k) => (k === "nobody" ? null : `id-${k}`)),
     cite: async (ids, workspaceId, items) => ({ text: "(Doe, 2020)", keys: ["doe2020", "roe2021"], bibtex: "@article{doe2020,}\n@book{roe2021,}", ids, items, workspace: { id: workspaceId } }),
     bibliography: async (existing, incoming) => ({ text: `${existing}${incoming}` }),
     chosenBibliography: async () => undefined,
@@ -115,6 +116,23 @@ describe("Cite in Overleaf in Key's browser", () => {
     expect(p.ops[2].args).toEqual({ handle: "h", error: "refs.bib is read-only" });
     expect(d.copied).toEqual(["@x{}"]);
     expect(outcome.notice).toBe("Citation inserted. refs.bib is read-only. Its BibTeX entry is on the clipboard: paste it into your .bib file.");
+  });
+
+  it("in a \\cite command: the finder opens on its works, the answer replaces it, Remove citation takes it out", async () => {
+    const save = () => ({ handle: "h", overleaf: { files: ["refs.bib"] }, at: { format: "latex", keys: ["doe", "roe"] } });
+    const pick = vi.fn(async () => [{ id: "id-doe" }, { id: "s3" }]);
+    const p = page({ save, insert: () => ({ ok: true }) });
+    expect(await citeInOverleaf(p, URL_, "w", deps({ pick }))).toEqual({ inserted: true });
+    expect(pick).toHaveBeenCalledWith("w", [{ id: "id-doe" }, { id: "id-roe" }]);
+    expect(p.ops[1]).toMatchObject({ name: "insert", args: { handle: "h", edit: true } });
+    const q = page({ save, remove: () => ({ ok: true, removed: true }) });
+    expect(await citeInOverleaf(q, URL_, "w", deps({ pick: async () => [] }))).toEqual({ inserted: false, removed: true });
+    expect(q.ops.map((o) => o.name)).toEqual(["save", "remove"]);
+    const r = page({ save: () => ({ ...save(), at: { format: "latex", keys: ["doe", "nobody"] } }) });
+    const never = vi.fn();
+    await expect(citeInOverleaf(r, URL_, "w", deps({ pick: never }))).rejects.toThrow(/no work with the key nobody/);
+    expect(never).not.toHaveBeenCalled();
+    expect(r.ops.map((o) => o.name)).toEqual(["save", "cancel"]);
   });
 
   it("says what to do off a TeX file, and off Overleaf", async () => {

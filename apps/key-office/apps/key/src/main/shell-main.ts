@@ -2696,7 +2696,8 @@ async function overleafCite(w: ShellWindow, view: OwnedView) {
         const folder = app.isPackaged ? join(process.resourcesPath, "browser-extension", "chrome") : join(resolve(app.getAppPath(), "../.."), "extensions/key-browser/dist", "chrome");
         return existsSync(join(folder, "overleaf.js")) ? folder : undefined;
       },
-      pick: async (workspaceId) => (await openCiteFinder({ workspaceId, options: { mode: "insert" } })) as CiteItem[] | null,
+      pick: async (workspaceId, initial) => (await openCiteFinder({ workspaceId, options: initial ? { mode: "edit", initial } : { mode: "insert" } })) as CiteItem[] | null,
+      keySources: (keys, workspaceId) => citations.keySources(keys, workspaceId),
       cite: (ids, workspaceId, items) => citations.cite(ids, workspaceId, items),
       bibliography: (existing, incoming, workspaceId) => citations.bibliography(existing, incoming, workspaceId),
       chosenBibliography: async (project) => (await overleafBibliographies())[project],

@@ -1,9 +1,9 @@
 // Cite in Overleaf, in Key's own browser, as the browser extension cites there: the extension's
 // own page code (its shipped scripts: the editor adapters and Overleaf's plumbing, overleaf.js)
 // runs in the page; Key's citation finder picks the works (office.citation.pick, as for Word,
-// LibreOffice and the extension); the \cite command goes in at the cursor and the works'
-// BibTeX into the project's .bib file, merged by Key (library.bibliography.upsert), without a
-// reload. When the .bib cannot be written, its entries go on the clipboard and Key says so.
+// LibreOffice and the extension); the \cite command goes in at the cursor (or replaces the one
+// the cursor is in, which the finder opens on) and the works' BibTeX into the project's .bib
+// file, merged by Key (library.bibliography.upsert), without a reload. When the .bib cannot be written, its entries go on the clipboard and Key says so.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -29,8 +29,11 @@ export interface CiteItem { id: string; [option: string]: unknown }
 export interface OverleafCiteDeps {
   /** The extension's built folder (dist/chrome, or the app's copy of it). */
   scriptsFolder(): string | undefined;
-  /** Key's citation finder over Key: the picked works in order, or null when it was closed. */
-  pick(workspaceId: string): Promise<CiteItem[] | null>;
+  /** Key's citation finder over Key: the picked works in order, null when it was closed, and
+   *  [] when the person removed the citation it was opened on (`initial`, to edit). */
+  pick(workspaceId: string, initial?: CiteItem[]): Promise<CiteItem[] | null>;
+  /** The library works with these citation keys, in order (null: none has the key). */
+  keySources(keys: string[], workspaceId: string): Promise<(string | null)[]>;
   /** The citation as the extension gets it (`/cite`): text, keys, BibTeX, links. */
   cite(ids: string[], workspaceId: string, items: CiteItem[]): Promise<Record<string, unknown>>;
   /** The project's .bib text with the works' entries merged in (`/bibtex`). */
@@ -42,7 +45,7 @@ export interface OverleafCiteDeps {
   chooseBibliography(files: string[]): Promise<string | undefined>;
   copy(text: string): void;
 }
-export interface OverleafCiteResult { inserted: boolean; notice?: string }
+export interface OverleafCiteResult { inserted: boolean; removed?: boolean; notice?: string }
 
 let scripts: { folder: string; code: string } | undefined;
 async function pageScripts(folder: string): Promise<string> {
@@ -69,14 +72,30 @@ export async function citeInOverleaf(page: PageRunner, url: string, workspaceId:
   if (!folder) throw new Error("Key’s browser extension files are missing from this copy of Key");
   if (!(await page.executeJavaScript(`typeof globalThis.KeyBrowser?.adapterOperation === "function"`))) await page.executeJavaScript(await pageScripts(folder));
   // The cursor in the TeX file, kept while the person picks.
-  const saved = await operation<{ handle: string; overleaf?: { files: string[] } }>(page, "save", {});
+  const saved = await operation<{ handle: string; overleaf?: { files: string[] }; at?: { format: string; keys?: string[] } }>(page, "save", {});
   if (!saved.overleaf) {
     await operation(page, "cancel", { handle: saved.handle }).catch(() => undefined);
     throw new Error("Click into your .tex file in Overleaf, then choose Cite again");
   }
   let handed = false;
   try {
-    const items = await deps.pick(workspaceId);
+    // The cursor in a \cite command: the finder opens on its works, by their citation keys, and
+    // the answer replaces the command (its name and notes kept), or Remove citation takes it out.
+    // A key the library does not have stops it, so no work leaves the citation unseen.
+    const keys = saved.at?.format === "latex" ? (saved.at.keys ?? []) : [];
+    let initial: CiteItem[] | undefined;
+    if (keys.length) {
+      const ids = await deps.keySources(keys, workspaceId);
+      const missing = keys.filter((_, i) => !ids[i]);
+      if (missing.length) throw new Error(`This library has no work with the key${missing.length === 1 ? "" : "s"} ${missing.join(", ")}. Add ${missing.length === 1 ? "it" : "them"} to the library, then try again.`);
+      initial = ids.map((id) => ({ id: id! }));
+    }
+    const items = await deps.pick(workspaceId, initial);
+    if (initial && items && !items.length) {
+      handed = true;
+      await operation(page, "remove", { handle: saved.handle });
+      return { inserted: false, removed: true };
+    }
     if (!items?.length) return { inserted: false };
     const files = saved.overleaf.files;
     const remembered = await deps.chosenBibliography(project);
@@ -88,7 +107,7 @@ export async function citeInOverleaf(page: PageRunner, url: string, workspaceId:
     const citation = await deps.cite(items.map((i) => i.id), workspaceId, items);
     handed = true;
     const settings = { plainFormat: "latex", citeCommand: "cite", bibliography: bibliography ?? "" };
-    let answer = await operation<{ pendingBibliography?: boolean; existing?: string; incoming?: string; handle?: string; clipboardText?: string; notice?: string }>(page, "insert", { handle: saved.handle, citation, settings });
+    let answer = await operation<{ pendingBibliography?: boolean; existing?: string; incoming?: string; handle?: string; clipboardText?: string; notice?: string }>(page, "insert", { handle: saved.handle, citation, settings, ...(initial ? { edit: true } : {}) });
     if (answer.pendingBibliography) {
       try {
         const merged = await deps.bibliography(String(answer.existing ?? ""), String(answer.incoming ?? ""), workspaceId);
