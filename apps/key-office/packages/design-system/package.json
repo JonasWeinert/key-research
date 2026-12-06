@@ -10,7 +10,9 @@
     "./fonts.css": "./src/fonts.css",
     "./anchored": "./src/anchored.ts",
     "./truncation": "./src/truncation.ts",
-    "./overflow": "./src/overflow.tsx"
+    "./overflow": "./src/overflow.tsx",
+    "./a11y": "./src/a11y.tsx",
+    "./a11y-core": "./src/a11y-core.ts"
   },
   "peerDependencies": {
     "react": "^19.0.0",

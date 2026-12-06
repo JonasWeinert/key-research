@@ -308,3 +308,4 @@ export function FieldRow({ label, hint, htmlFor, className, children, ...props }
 export { anchorTo, anchorDetailsMenus, liveAnchor, useAnchoredOverlay, type Anchor, type AnchorOptions, type Placement } from "./anchored";
 export { showFullTextOnHover } from "./truncation";
 export { ChipRow, OverflowItem, OverflowMenu, OverflowTabs, OverflowToolbar, PANE_TIERS, paneTier, trackPaneTiers, usePaneTier, type Chip, type OverflowEntry, type OverflowTab, type PaneTier } from "./overflow";
+export { announce, LiveRegions, useRovingTabIndex, useListboxNav, FocusScope, useVirtualA11y, usePrefersReducedMotion, rovingNext, typeahead, virtualA11y, type Orientation } from "./a11y";

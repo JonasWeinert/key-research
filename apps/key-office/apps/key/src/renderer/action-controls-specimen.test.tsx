@@ -9,6 +9,7 @@ import { seam } from "./contributions/seams";
 import type { FillUi } from "../../../../../../plugins/org.key.fill/ui/api";
 import { createActionControlsHost, controlRun, controlWorkspace, controlRecord } from "./action-controls-specimen-model";
 import WorkspaceContent from "./WorkspaceContent";
+import { unnamedControls } from "./a11y/names";
 // Record pages are the databases and library plugins' views.
 import "../../../../../../plugins/org.key.databases/ui/index";
 import "../../../../../../plugins/org.key.library/ui/index";
@@ -40,6 +41,8 @@ it.each(["workspace-general", "workspace-indexing", "fill-gallery", "fill-review
     : <FillSheetOf invoke={host.invoke} workspaceId={specimenWorkspace} targets={[]} runId={surface === "fill-review" ? controlRun.id : undefined} onSaved={noop} onClose={noop} />));
   const text = { "workspace-general": "Works added from a source", "workspace-indexing": "2 PDFs use an older analysis", "fill-gallery": "Start from a recipe", "fill-review": "Memory, sleep and learning", "record-page": "Revision 4", "shell-tabs": "Research questions" }[surface];
   expect(container.textContent).toContain(text);
+  // F10: every control the surface draws has a name a screen reader can say.
+  expect(unnamedControls(container)).toEqual([]);
   expect(host.unexpected).toEqual([]);
   expect(host.calls.every(call => call.workspaceId === specimenWorkspace)).toBe(true);
   if (surface !== "shell-tabs") expect(host.actionCalls.length).toBeGreaterThan(0);
