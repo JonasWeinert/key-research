@@ -46,31 +46,27 @@ const TIMEOUT: Duration = Duration::from_secs(600);
 /// No page done for this long ends the helper.
 const STALL: Duration = Duration::from_secs(300);
 
-/// The layout model's file in the shared models folder (key-models).
-pub const MODEL_FILE: &str = "model_fp32.onnx";
-/// The file an older Key downloaded (fp16, same results, slower on a CPU): used until the
-/// fp32 file is in, so a machine that had the model keeps layout analysis meanwhile.
-const OLDER_MODEL_FILE: &str = "model_fp16.onnx";
+/// The layout model's file in the shared models folder (key-models): PP-DocLayoutV4 int8.
+pub const MODEL_FILE: &str = "model_int8.onnx";
+/// The files an older Key downloaded (PP-DocLayoutV3, fp32 then fp16): used until the V4 file
+/// is in, so a machine that had the model keeps layout analysis meanwhile. The converter reads
+/// both (opendataloader-pdf-rs's `onnx_layout` tells them apart by their outputs).
+const RETIRED_MODEL_FILES: [&str; 2] = ["model_fp32.onnx", "model_fp16.onnx"];
 
 /// The layout model: `KEY_LAYOUT_MODEL` (a developer's own copy), else the downloaded one
 /// in the shared models folder, else a copy a developer put next to the extraction crate
-/// (org.key.pdf's opendataloader-pdf-rs/models, gitignored). None until it has been
-/// downloaded: analysis then runs without it.
+/// (org.key.pdf's opendataloader-pdf-rs/models, gitignored), else an older Key's V3 download.
+/// None until one is there: analysis then runs without it.
 pub fn model_path() -> Option<PathBuf> {
     let developer = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/org.key.pdf/crates/opendataloader-pdf-rs/models").join(MODEL_FILE);
+    let models = key_models::Models::from_env();
     env::var_os("KEY_LAYOUT_MODEL")
         .map(PathBuf::from)
         .into_iter()
-        .chain(key_models::Models::from_env().file(key_models::LAYOUT, MODEL_FILE))
+        .chain(models.file(key_models::LAYOUT, MODEL_FILE))
         .chain([developer])
-        .chain(older_download())
+        .chain(models.retired_layout_file(&RETIRED_MODEL_FILES))
         .find(|path| path.is_file())
-}
-
-/// The fp16 file in an older revision's folder of the layout model, if one is still there.
-fn older_download() -> Option<PathBuf> {
-    let root = key_models::Models::from_env().dir(key_models::LAYOUT).ok()?.parent()?.to_path_buf();
-    std::fs::read_dir(root).ok()?.flatten().map(|entry| entry.path().join(OLDER_MODEL_FILE)).find(|path| path.is_file())
 }
 
 /// The helper writes "phase done total" here per page; the host polls it for progress.
@@ -124,7 +120,12 @@ fn borrowed_threads() -> usize {
     (performance_cores() / 2).clamp(1, 4)
 }
 
-/// The helper's command at `class`: half the cores at most for the document the user opened;
+/// The layout model's page budget for background work (key-index's refinement lane): it reads
+/// the first page, the bibliography and pages with tables or figures, every page of a document
+/// this short; the rules assemble the rest. The document the person opened gets every page.
+const BACKGROUND_MODEL_PAGES: usize = 12;
+
+/// The helper's command at `class`: the performance cores for the document the user opened;
 /// background work clamped to utility QoS, with half the performance cores while the Mac lends
 /// idle capacity and fewer still otherwise (one on small machines).
 fn command(flag: &str, class: Class, class_file: &Path) -> Result<Command, String> {
@@ -140,7 +141,8 @@ fn command(flag: &str, class: Class, class_file: &Path) -> Result<Command, Strin
     };
     command.arg(flag);
     let threads = if foreground(class) {
-        std::thread::available_parallelism().map(|n| (n.get() / 2).clamp(1, 4)).unwrap_or(2)
+        // The efficiency cores slow the layout model down (8 threads beat 12 on an M2 Max).
+        performance_cores().clamp(1, 8)
     } else if borrowing(class) {
         borrowed_threads()
     } else {
@@ -305,6 +307,9 @@ pub fn analyze_with_progress(path: &Path, model: bool, progress: &dyn Fn(&str, u
     command.arg(path).arg(output.path());
     if let Some(model) = &model {
         command.arg("--model").arg(model);
+        if !foreground(class) {
+            command.arg("--model-pages").arg(BACKGROUND_MODEL_PAGES.to_string());
+        }
     }
     command.env(PROGRESS_ENV, progress_file.path());
     let mut last = String::new();

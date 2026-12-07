@@ -22,21 +22,21 @@
       ]
     },
     {
-      "id": "pp-doclayoutv3-fp16",
+      "id": "pp-doclayoutv4-int8",
       "name": "PDF layout model",
-      "title": "PP-DocLayoutV3 (ONNX, fp32)",
-      "purpose": "Finds headings, columns, tables, figures and reading order in PDFs.",
-      "repo": "JonasWeinert/key-pp-doclayoutv3-onnx",
-      "revision": "0f8faf9dcfb77a8fbd255b4657f473f52cf97f1a",
+      "title": "PP-DocLayoutV4 (ONNX, int8)",
+      "purpose": "Finds headings, columns, tables, figures, footnotes, references and reading order in PDFs.",
+      "repo": "JonasWeinert/key-pp-doclayoutv4-int8-onnx",
+      "revision": "7580d3ab1dca2b2e50a0d50db2fff123acb4bfdc",
       "license": "Apache-2.0",
       "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0",
-      "upstream": "https://huggingface.co/PaddlePaddle/PP-DocLayoutV3",
+      "upstream": "https://huggingface.co/PaddlePaddle/PP-DocLayoutV4_safetensors",
       "files": [
         {
-          "path": "model_fp32.onnx",
-          "size": 130502041,
-          "sha256": "1f4d551d8ddedf9f34b9f682573456a78446181d7f8e9ce59c244b7b233da0fb",
-          "upstream": "https://huggingface.co/datasets/embedpdf/embed-pdf-viewer/resolve/0833193a430ce271aa434cf1eecfab19412ac6a0/models/PP-DocLayoutV3-ONNX/model.onnx"
+          "path": "model_int8.onnx",
+          "size": 63312950,
+          "sha256": "1fb0d383267d168e4ce2d7970ad56264517d5538d149d24440f27cdbe01bd186",
+          "upstream": "https://huggingface.co/stefanj0/PP-DocLayoutV4-int8-onnx/resolve/239d33140715256e6b41dc2b990396f4e903e8e8/PP-DocLayoutV4-int8-v2.onnx"
         }
       ]
     },

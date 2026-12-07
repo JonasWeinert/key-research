@@ -4,9 +4,11 @@
 //! down. The host starts and supervises it (crates/key-desktop-host/src/layout_helper.rs, under
 //! key-scheduler's `helper::supervise`) and reads what it writes:
 //!
-//! - `--key-layout-helper INPUT OUTPUT [--model PATH]`: the document's blocks, pages and
-//!   Markdown as key-reflow's `Layout` (JSON), and "phase done total" per page in the file
-//!   `KEY_LAYOUT_PROGRESS` names.
+//! - `--key-layout-helper INPUT OUTPUT [--model PATH [--model-pages N]]`: the document's blocks,
+//!   pages and Markdown as key-reflow's `Layout` (JSON), and "phase done total" per page in the
+//!   file `KEY_LAYOUT_PROGRESS` names. With `--model-pages N` the model reads at most N chosen
+//!   pages (the first, the bibliography's, those with tables or figures; every page of a
+//!   document that short) and the rules assemble the rest; each page records which it was.
 //! - `--key-layout-regions INPUT OUTPUT MODEL PAGES`: the layout model alone on the listed pages
 //!   (one-based, comma-separated), one `FoundRegions` JSON line per page as it is done (reading
 //!   mode's figures and tables).
@@ -111,11 +113,15 @@ pub fn maybe_run() -> Option<i32> {
         (Some(flag), Some(path)) if flag == "--model" => Some(PathBuf::from(path)),
         _ => None,
     };
+    let budget = match (arguments.next(), arguments.next()) {
+        (Some(flag), Some(count)) if flag == "--model-pages" => count.to_string_lossy().parse::<usize>().ok(),
+        _ => None,
+    };
     let (Some(input), Some(output)) = (input, output) else {
-        eprintln!("usage: {FLAG} INPUT OUTPUT [--model PATH]");
+        eprintln!("usage: {FLAG} INPUT OUTPUT [--model PATH [--model-pages N]]");
         return Some(2);
     };
-    Some(at_class(move || run(&input, &output, model)))
+    Some(at_class(move || run(&input, &output, model, budget)))
 }
 
 fn run_regions(input: &Path, output: &Path, model: &Path, pages: &str) -> Result<(), String> {
@@ -143,28 +149,46 @@ fn run_regions(input: &Path, output: &Path, model: &Path, pages: &str) -> Result
     failure.map_or(Ok(()), Err)
 }
 
-fn run(input: &Path, output: &Path, model: Option<PathBuf>) -> Result<(), String> {
+fn run(input: &Path, output: &Path, model: Option<PathBuf>, budget: Option<usize>) -> Result<(), String> {
     if let Some(file) = env::var_os(PROGRESS_ENV) {
         let _ = PROGRESS_FILE.set(PathBuf::from(file));
         opendataloader_pdf::set_progress_hook(write_progress);
     }
     let mut options = ConvertOptions::default();
-    let engine = if model.is_some() { "layout-onnx" } else { "layout" };
     options.onnx_model = model;
+    if let Some(budget) = budget {
+        options.model_pages = opendataloader_pdf::ModelPages::Selected { budget };
+    }
     // Rotated pages are analysed upright, then their geometry is turned back.
     let normalized = tempfile::NamedTempFile::new().map_err(|e| e.to_string())?;
     let rotations = opendataloader_pdf::extract::normalize_page_rotations(input, normalized.path()).map_err(|e| format!("{e:#}"))?;
     let path = if rotations.iter().any(|r| *r != 0) { normalized.path() } else { input };
     let document = opendataloader_pdf::convert(path, &options).map_err(|e| format!("{e:#}"))?;
+    // The engine an analysis records: PDFs read by an older model are re-read once V4 is in.
+    let engine = match document.layout_model.as_deref() {
+        Some("pp-doclayoutv4") => "layout-v4",
+        Some(_) => "layout-onnx",
+        None => "layout",
+    };
     let markdown = opendataloader_pdf::to_markdown(&document);
     let mut blocks = Vec::new();
     let mut pages = Vec::new();
     for page in &document.pages {
         let rotation = rotations.get(page.number.saturating_sub(1)).copied().unwrap_or(0);
         blocks.extend(page_blocks(page, rotation));
-        pages.push(page_geometry(page, rotation));
+        let mut geometry = page_geometry(page, rotation);
+        geometry.model = document.layout_model_pages.contains(&page.number);
+        pages.push(geometry);
     }
-    let layout = Layout { engine: engine.into(), page_count: document.number_of_pages, markdown, blocks, pages };
+    let front = document.front_matter.as_ref().map(|f| key_reflow::FrontMatter {
+        title: f.title.clone(),
+        authors: f.authors.clone(),
+        affiliations: f.affiliations.clone(),
+        corresponding: f.corresponding.clone(),
+        abstract_text: f.abstract_text.clone(),
+        keywords: f.keywords.clone(),
+    });
+    let layout = Layout { engine: engine.into(), page_count: document.number_of_pages, markdown, blocks, pages, front };
     std::fs::write(output, serde_json::to_vec(&layout).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
 }
 
@@ -203,6 +227,7 @@ fn page_geometry(page: &Page, rotation: u16) -> LayoutPage {
         width,
         height,
         images: page.images.iter().copied().chain(figures).map(rect).collect(),
+        model: false,
     }
 }
 

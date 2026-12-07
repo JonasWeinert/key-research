@@ -123,7 +123,10 @@ pub fn manifest() -> &'static [Spec] {
 }
 
 pub const EMBEDDINGS: &str = "embeddinggemma-2-q8";
-pub const LAYOUT: &str = "pp-doclayoutv3-fp16";
+pub const LAYOUT: &str = "pp-doclayoutv4-int8";
+/// The layout model an older Key downloaded (PP-DocLayoutV3). No longer in the manifest: its
+/// folder is used until [`LAYOUT`] is in and removed then ([`Models::remove_retired_layout`]).
+pub const RETIRED_LAYOUT: &str = "pp-doclayoutv3-fp16";
 pub const READER_EMBEDDINGS: &str = "arctic-embed-xs-q";
 /// Speech-to-text (org.key.transcribe): the engine and its models.
 pub const SPEECH_ENGINE: &str = "nemo-speech";
@@ -384,6 +387,21 @@ impl Models {
     /// The folder holding a ready model.
     pub fn path(&self, id: &str) -> Option<PathBuf> {
         self.ready(id).then(|| self.dir(id).ok()).flatten()
+    }
+
+    /// A file of the retired layout model ([`RETIRED_LAYOUT`]) in any of its revision folders,
+    /// the first of `files` found: an older Key's download, used until [`LAYOUT`] is in.
+    pub fn retired_layout_file(&self, files: &[&str]) -> Option<PathBuf> {
+        let entries = fs::read_dir(self.root.join(RETIRED_LAYOUT)).ok()?;
+        let dirs: Vec<PathBuf> = entries.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
+        files.iter().find_map(|file| dirs.iter().map(|dir| dir.join(file)).find(|path| path.is_file()))
+    }
+
+    /// Removes the retired layout model's folder once the current one is ready.
+    pub fn remove_retired_layout(&self) {
+        if self.ready(LAYOUT) {
+            let _ = fs::remove_dir_all(self.root.join(RETIRED_LAYOUT));
+        }
     }
 
     /// One file of a ready model.
@@ -1026,6 +1044,7 @@ mod tests {
             }
         }
         assert!(manifest().iter().any(|s| s.id == LAYOUT));
+        assert!(!manifest().iter().any(|s| s.id == RETIRED_LAYOUT));
         assert!(manifest().iter().any(|s| s.id == EMBEDDINGS));
         assert!(manifest().iter().any(|s| s.id == READER_EMBEDDINGS));
         // The speech engine has a build for every desktop Key runs on, each an archive with its program.

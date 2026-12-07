@@ -43,8 +43,8 @@ key_plugin::register! {
     },
 }
 
-/// The engine a PDF analysed with the layout model records.
-const LAYOUT_ENGINE: &str = "layout-onnx";
+/// The engine a PDF read by the layout model (V4) records; V3 readings count as outdated.
+const LAYOUT_ENGINE: &str = "layout-v4";
 
 /// The search plugin in one workspace host.
 pub struct Search {

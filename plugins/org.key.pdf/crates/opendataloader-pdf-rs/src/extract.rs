@@ -30,6 +30,11 @@ pub struct RawPage {
     pub images: Vec<BBox>,
     pub(crate) internal_links: Vec<InternalLink>,
     pub(crate) marked_objects: Vec<MarkedObjectGeometry>,
+    /// Axis-aligned rectangles: filled or stroked rectangle paths and the
+    /// rectangles objects are clipped to (cell clips of office tables). They
+    /// feed pdf-inspector's rect table detector (`layout::inspector_tables`).
+    #[serde(default)]
+    pub(crate) rects: Vec<BBox>,
 }
 
 static PDFIUM: OnceLock<std::result::Result<Pdfium, String>> = OnceLock::new();
@@ -113,6 +118,7 @@ pub(crate) fn extract_document_streamed(
 ) -> Result<usize> {
     let before = profiler.as_deref().map(Profiler::start);
     let marked_objects = extract_marked_object_geometry(path, password).unwrap_or_default();
+    let content_rects = content_rects(path, password);
     let pdfium = bind_pdfium()?;
     let document = pdfium
         .load_pdf_from_file(path, password)
@@ -138,6 +144,10 @@ pub(crate) fn extract_document_streamed(
         raw_page.marked_objects = marked_objects
             .get(index as usize)
             .cloned()
+            .unwrap_or_default();
+        raw_page.rects = content_rects
+            .get(index as usize)
+            .map(|rects| page_rects(&page, rects))
             .unwrap_or_default();
         let before = profiler.as_deref().map(Profiler::start);
         drop(page);
@@ -263,6 +273,7 @@ fn extract_page(page: &PdfPage<'_>, profiler: &mut Option<&mut Profiler>) -> Res
         images,
         internal_links,
         marked_objects: Vec::new(),
+        rects: Vec::new(),
     })
 }
 
@@ -798,6 +809,268 @@ fn extract_rules(page: &PdfPage<'_>, page_height: f32) -> Vec<Rule> {
     rules
 }
 
+/// The `re` rectangles of every page's content, in PDF user space as
+/// `[x0, y0, x1, y1]` after the current transformation matrix, Form XObjects
+/// included. pdf-inspector's rect table detector reads these: office
+/// producers draw table cells as clip rectangles (`re W n`) plus hairline
+/// fills, so a cell exists only as an `re`, painted or not. PDFium's page
+/// objects carry no such clip, hence the content stream.
+fn content_rects(path: &Path, password: Option<&str>) -> Vec<Vec<[f32; 4]>> {
+    let document = match password {
+        Some(password) => lopdf::Document::load_with_password(path, password),
+        None => lopdf::Document::load(path),
+    };
+    let Ok(document) = document else {
+        return Vec::new();
+    };
+    document
+        .get_pages()
+        .values()
+        .map(|&page_id| {
+            let mut rects = Vec::new();
+            let resources = page_resources(&document, page_id);
+            if let Ok(bytes) = document.get_page_content(page_id) {
+                collect_content_rects(&document, &bytes, resources, IDENTITY, 0, &mut rects);
+            }
+            rects
+        })
+        .collect()
+}
+
+const IDENTITY: [f32; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
+const MAX_CONTENT_RECTS: usize = 20_000;
+
+fn page_resources(document: &lopdf::Document, page_id: lopdf::ObjectId) -> Option<&lopdf::Dictionary> {
+    let (direct, inherited) = document.get_page_resources(page_id).ok()?;
+    direct.or_else(|| {
+        inherited
+            .first()
+            .and_then(|&id| document.get_dictionary(id).ok())
+    })
+}
+
+fn multiply(m: [f32; 6], n: [f32; 6]) -> [f32; 6] {
+    [
+        m[0] * n[0] + m[1] * n[2],
+        m[0] * n[1] + m[1] * n[3],
+        m[2] * n[0] + m[3] * n[2],
+        m[2] * n[1] + m[3] * n[3],
+        m[4] * n[0] + m[5] * n[2] + n[4],
+        m[4] * n[1] + m[5] * n[3] + n[5],
+    ]
+}
+
+fn apply(m: [f32; 6], u: f32, v: f32) -> (f32, f32) {
+    (u * m[0] + v * m[2] + m[4], u * m[1] + v * m[3] + m[5])
+}
+
+/// The rectangle a four-corner subpath outlines (a closing fifth point back
+/// at the start allowed), if its sides are axis-aligned.
+fn drawn_rect(points: &[(f32, f32)]) -> Option<[f32; 4]> {
+    let mut corners = points.to_vec();
+    if corners.len() == 5
+        && (corners[0].0 - corners[4].0).abs() < 0.5
+        && (corners[0].1 - corners[4].1).abs() < 0.5
+    {
+        corners.pop();
+    }
+    if corners.len() != 4 {
+        return None;
+    }
+    let tolerance = 0.5;
+    for index in 0..4 {
+        let (a, b) = (corners[index], corners[(index + 1) % 4]);
+        if (a.0 - b.0).abs() > tolerance && (a.1 - b.1).abs() > tolerance {
+            return None;
+        }
+    }
+    let x0 = corners.iter().map(|c| c.0).fold(f32::INFINITY, f32::min);
+    let x1 = corners.iter().map(|c| c.0).fold(f32::NEG_INFINITY, f32::max);
+    let y0 = corners.iter().map(|c| c.1).fold(f32::INFINITY, f32::min);
+    let y1 = corners.iter().map(|c| c.1).fold(f32::NEG_INFINITY, f32::max);
+    (x0.is_finite() && y0.is_finite() && x1.is_finite() && y1.is_finite()).then_some([x0, y0, x1, y1])
+}
+
+fn number(object: &lopdf::Object) -> Option<f32> {
+    match object {
+        lopdf::Object::Integer(value) => Some(*value as f32),
+        lopdf::Object::Real(value) => Some(*value),
+        _ => None,
+    }
+}
+
+fn collect_content_rects(
+    document: &lopdf::Document,
+    bytes: &[u8],
+    resources: Option<&lopdf::Dictionary>,
+    base: [f32; 6],
+    depth: usize,
+    rects: &mut Vec<[f32; 4]>,
+) {
+    let Ok(content) = lopdf::content::Content::decode(bytes) else {
+        return;
+    };
+    let mut ctm = base;
+    let mut stack: Vec<[f32; 6]> = Vec::new();
+    // Subpaths built with m/l (a rectangle drawn as four lines), in user
+    // space; `None` once a curve makes a subpath no rectangle.
+    let mut subpaths: Vec<Option<Vec<(f32, f32)>>> = Vec::new();
+    let mut clipping = false;
+    for operation in content.operations {
+        if rects.len() >= MAX_CONTENT_RECTS {
+            return;
+        }
+        let operands: Vec<f32> = operation.operands.iter().filter_map(number).collect();
+        match operation.operator.as_str() {
+            "q" => stack.push(ctm),
+            "Q" => ctm = stack.pop().unwrap_or(base),
+            "cm" if operands.len() == 6 => {
+                let m = [operands[0], operands[1], operands[2], operands[3], operands[4], operands[5]];
+                ctm = multiply(m, ctm);
+            }
+            "m" if operands.len() == 2 => {
+                let point = apply(ctm, operands[0], operands[1]);
+                subpaths.push(Some(vec![point]));
+            }
+            "l" if operands.len() == 2 => {
+                let point = apply(ctm, operands[0], operands[1]);
+                if let Some(Some(points)) = subpaths.last_mut() {
+                    points.push(point);
+                }
+            }
+            "c" | "v" | "y" => {
+                if let Some(last) = subpaths.last_mut() {
+                    *last = None;
+                }
+            }
+            "W" | "W*" => clipping = true,
+            "f" | "F" | "f*" | "B" | "B*" | "b" | "b*" | "n" | "S" | "s" => {
+                let keep = operation.operator != "S" && operation.operator != "s"
+                    && (operation.operator != "n" || clipping);
+                if keep {
+                    for points in subpaths.iter().flatten() {
+                        if let Some(rect) = drawn_rect(points) {
+                            rects.push(rect);
+                        }
+                    }
+                }
+                subpaths.clear();
+                clipping = false;
+            }
+            "re" if operands.len() == 4 => {
+                let (x, y, w, h) = (operands[0], operands[1], operands[2], operands[3]);
+                let corners = [(x, y), (x + w, y), (x, y + h), (x + w, y + h)]
+                    .map(|(u, v)| (u * ctm[0] + v * ctm[2] + ctm[4], u * ctm[1] + v * ctm[3] + ctm[5]));
+                let x0 = corners.iter().map(|c| c.0).fold(f32::INFINITY, f32::min);
+                let x1 = corners.iter().map(|c| c.0).fold(f32::NEG_INFINITY, f32::max);
+                let y0 = corners.iter().map(|c| c.1).fold(f32::INFINITY, f32::min);
+                let y1 = corners.iter().map(|c| c.1).fold(f32::NEG_INFINITY, f32::max);
+                if x0.is_finite() && y0.is_finite() && x1.is_finite() && y1.is_finite() {
+                    rects.push([x0, y0, x1, y1]);
+                }
+            }
+            "Do" if depth < 3 => {
+                let Some(name) = operation.operands.first().and_then(|o| o.as_name().ok()) else {
+                    continue;
+                };
+                let Some(stream) = resources
+                    .and_then(|r| r.get(b"XObject").ok())
+                    .and_then(|x| document.dereference(x).ok())
+                    .and_then(|(_, x)| x.as_dict().ok())
+                    .and_then(|x| x.get(name).ok())
+                    .and_then(|x| document.dereference(x).ok())
+                    .and_then(|(_, x)| x.as_stream().ok())
+                else {
+                    continue;
+                };
+                if stream.dict.get(b"Subtype").and_then(|s| s.as_name()).ok() != Some(b"Form".as_slice()) {
+                    continue;
+                }
+                let matrix = stream
+                    .dict
+                    .get(b"Matrix")
+                    .and_then(|m| m.as_array())
+                    .ok()
+                    .map(|m| m.iter().filter_map(number).collect::<Vec<f32>>())
+                    .filter(|m| m.len() == 6)
+                    .map_or(IDENTITY, |m| [m[0], m[1], m[2], m[3], m[4], m[5]]);
+                let form_resources = stream
+                    .dict
+                    .get(b"Resources")
+                    .ok()
+                    .and_then(|r| document.dereference(r).ok())
+                    .and_then(|(_, r)| r.as_dict().ok())
+                    .or(resources);
+                if let Ok(bytes) = stream.decompressed_content().or_else(|_| Ok::<_, ()>(stream.content.clone())) {
+                    collect_content_rects(
+                        document,
+                        &bytes,
+                        form_resources,
+                        multiply(matrix, ctm),
+                        depth + 1,
+                        rects,
+                    );
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// User-space rectangles in the page's top-left frame, through PDFium's own
+/// page transform (crop box and `/Rotate`). Rectangles covering nearly the
+/// whole page (page clips and backgrounds) and repeats are left out.
+fn page_rects(page: &PdfPage<'_>, user_rects: &[[f32; 4]]) -> Vec<BBox> {
+    // Eight device pixels per point keep an eighth of a point of precision.
+    let scale = 8.0;
+    let config = PdfRenderConfig::new().scale_page_by_factor(scale);
+    let width = page.width().value;
+    let height = page.height().value;
+    let mut rects: Vec<BBox> = Vec::new();
+    for rect in user_rects {
+        let corners: Vec<(f32, f32)> = [(rect[0], rect[1]), (rect[2], rect[3])]
+            .iter()
+            .filter_map(|&(x, y)| {
+                page.points_to_pixels(PdfPoints::new(x), PdfPoints::new(y), &config)
+                    .ok()
+                    .map(|(x, y)| (x as f32 / scale, y as f32 / scale))
+            })
+            .collect();
+        if corners.len() != 2 {
+            continue;
+        }
+        let bbox = BBox {
+            x: corners[0].0.min(corners[1].0),
+            y: corners[0].1.min(corners[1].1),
+            width: (corners[0].0 - corners[1].0).abs(),
+            height: (corners[0].1 - corners[1].1).abs(),
+        };
+        let whole_page = bbox.width >= width * 0.9 && bbox.height >= height * 0.9;
+        let duplicate = rects.iter().any(|other| {
+            (other.x - bbox.x).abs() < 0.25
+                && (other.y - bbox.y).abs() < 0.25
+                && (other.width - bbox.width).abs() < 0.25
+                && (other.height - bbox.height).abs() < 0.25
+        });
+        if !whole_page && !duplicate {
+            rects.push(bbox);
+        }
+    }
+    without_page_bands(rects, width, height)
+}
+
+/// Drops full-width bands that tile much of the page: scanned pages drawn as
+/// image strips, each clipped by its own `re`, would otherwise read as a
+/// one-column grid over the page's OCR text.
+fn without_page_bands(rects: Vec<BBox>, width: f32, height: f32) -> Vec<BBox> {
+    let band = |rect: &BBox| rect.width >= width * 0.95;
+    let covered: f32 = rects.iter().filter(|rect| band(rect)).map(|rect| rect.height).sum();
+    if covered < height * 0.5 {
+        return rects;
+    }
+    rects.into_iter().filter(|rect| !band(rect)).collect()
+}
+
 fn parallel_rule_overlap(a: Rule, b: Rule) -> f32 {
     let (a_start, a_end, b_start, b_end) = if a.horizontal() {
         (
@@ -868,5 +1141,36 @@ mod tests {
 
         assert_eq!(lines.len(), 2);
         assert_eq!(texts, ["H", "a"]);
+    }
+
+    #[test]
+    fn image_strips_tiling_the_page_are_not_rects() {
+        let rect = |y: f32, w: f32| BBox { x: 0.0, y, width: w, height: 33.0 };
+        let strips: Vec<BBox> = (0..21).map(|i| rect(i as f32 * 33.0, 446.0)).collect();
+        assert!(without_page_bands(strips, 446.0, 684.0).is_empty());
+        let mixed = vec![rect(0.0, 446.0), rect(100.0, 200.0), rect(133.0, 200.0)];
+        assert_eq!(without_page_bands(mixed, 446.0, 684.0).len(), 3);
+    }
+
+    #[test]
+    fn drawn_rect_accepts_axis_aligned_outlines_only() {
+        let square = [(0.0, 0.0), (10.0, 0.0), (10.0, 5.0), (0.0, 5.0), (0.0, 0.0)];
+        assert_eq!(drawn_rect(&square), Some([0.0, 0.0, 10.0, 5.0]));
+        let slanted = [(0.0, 0.0), (10.0, 2.0), (10.0, 5.0), (0.0, 5.0)];
+        assert_eq!(drawn_rect(&slanted), None);
+        assert_eq!(drawn_rect(&square[..3]), None);
+    }
+
+    #[test]
+    fn content_rects_take_every_re_and_filled_line_rectangles() {
+        let document = lopdf::Document::with_version("1.5");
+        let stream = b"q 2 0 0 2 10 20 cm 0 0 5 5 re f Q 1 1 3 3 re S 0 0 4 4 re W n 0 0 m 6 0 l 6 6 l 0 6 l h f 7 7 m 8 9 l S";
+        let mut rects = Vec::new();
+        collect_content_rects(&document, stream, None, IDENTITY, 0, &mut rects);
+        // Every `re` counts, as upstream; m/l outlines only when filled or clipped.
+        assert_eq!(
+            rects,
+            vec![[10.0, 20.0, 20.0, 30.0], [1.0, 1.0, 4.0, 4.0], [0.0, 0.0, 4.0, 4.0], [0.0, 0.0, 6.0, 6.0]]
+        );
     }
 }

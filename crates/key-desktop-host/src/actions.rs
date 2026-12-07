@@ -719,7 +719,7 @@ pub(crate) mod tests {
                 source.id
             };
             let old = create("old", "pdf", true, "layout");
-            let current = create("current", "pdf", true, "layout-onnx");
+            let current = create("current", "pdf", true, "layout-v4");
             let no_file = create("no-file", "pdf", false, "layout");
             let web = create("web", "web", true, "layout");
             let trashed = create("trashed", "pdf", true, "layout");
@@ -793,7 +793,7 @@ pub(crate) mod tests {
             let args = json!({"id":current});
             let report = run("search.analysis.get", args.clone());
             assert_eq!(report, legacy("store_analysis", args.clone()));
-            assert_eq!(report["analysis"]["engine"], "layout-onnx");
+            assert_eq!(report["analysis"]["engine"], "layout-v4");
             assert_eq!(report["references"].as_array().unwrap().len(), 1);
             assert_eq!(report["citations"].as_array().unwrap().len(), 1);
             assert_eq!(

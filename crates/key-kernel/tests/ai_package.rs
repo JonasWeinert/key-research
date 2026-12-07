@@ -79,7 +79,7 @@ fn ai_is_refused_while_it_is_off_and_restored_when_on() {
     assert_eq!(decide(&mut k, "library.source.get", params(r#"{"id":"s1"}"#)).2, "allow");
     assert_eq!(decide(&mut k, "database.formula.analyze", params(r#"{"formula":"year","name":null}"#)).2, "allow");
     // The on-device models are the kernel's, for search and PDF analysis: never AI providers'.
-    for (action, p) in [("models.list", "{}"), ("models.download", r#"{"id":"embeddinggemma-2-q8"}"#), ("models.remove", r#"{"id":"pp-doclayoutv3-fp16"}"#), ("models.import", r#"{"path":"/tmp/model.gguf"}"#)] {
+    for (action, p) in [("models.list", "{}"), ("models.download", r#"{"id":"embeddinggemma-2-q8"}"#), ("models.remove", r#"{"id":"pp-doclayoutv4-int8"}"#), ("models.import", r#"{"path":"/tmp/model.gguf"}"#)] {
         let (route, owner, verdict) = decide(&mut k, action, params(p));
         assert_eq!((route, owner.as_deref(), verdict.as_str()), (Some(Route::Desktop), Some("org.key.kernel"), "allow"), "{action} while AI is off");
     }

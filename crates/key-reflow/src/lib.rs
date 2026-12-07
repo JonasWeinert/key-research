@@ -11,6 +11,6 @@ mod layout;
 pub mod reflow;
 pub mod reflow_regions;
 pub mod web_reflow;
-pub use layout::{Layout, LayoutBlock, LayoutPage, LayoutSentence};
+pub use layout::{FrontMatter, Layout, LayoutBlock, LayoutPage, LayoutSentence};
 
 pub type Result<T> = std::result::Result<T, String>;

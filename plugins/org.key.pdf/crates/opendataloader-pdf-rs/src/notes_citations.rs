@@ -329,6 +329,17 @@ fn leading_superscript_note_marker(text: &str, lines: &[TextLine]) -> Option<(St
         .then(|| (marker.to_owned(), marker.len()))
 }
 
+/// A note marker at the start of `line` (a number, a symbol, or a superscript span): the label
+/// and where the note's text starts.
+pub(crate) fn note_marker(line: &TextLine) -> Option<(String, usize)> {
+    leading_note_marker(&line.text).or_else(|| leading_superscript_note_marker(&line.text, std::slice::from_ref(line)))
+}
+
+/// A note label as it appears in note ids (`fn-p<page>-<id>`).
+pub(crate) fn note_id(label: &str) -> String {
+    note_id_component(label)
+}
+
 fn note_id_component(label: &str) -> String {
     match label {
         "*" | "∗" | "⁎" => "star".to_owned(),

@@ -327,8 +327,14 @@ impl Store {
                    enrich_attempts = enrich_attempts + 1, enrich_after = ?4 WHERE id = ?1",
                 params![id, status, error, retry_at],
             )
-            .map(|_| ())
-            .map_err(e)
+            .map_err(e)?;
+        // No lookup will fill it: the PDF's first page may.
+        if retry_at.is_none() {
+            if let Err(error) = self.fill_from_first_page(id) {
+                eprintln!("Key: filling {id} from its first page: {error}");
+            }
+        }
+        Ok(())
     }
 
     /// How many sources wait for a lookup, for the status line.
@@ -596,7 +602,12 @@ impl Store {
         graph::sync_cite_links(&tx, id)?;
         graph::relink_citations(&tx, id)?;
         refresh_search(&tx, id)?;
-        tx.commit().map_err(e)
+        tx.commit().map_err(e)?;
+        // What the work's record lacked (often the abstract), the PDF's first page may have.
+        if let Err(error) = self.fill_from_first_page(id) {
+            eprintln!("Key: filling {id} from its first page: {error}");
+        }
+        Ok(())
     }
 
     /// OpenAlex ids of works a source cites whose title is not known yet.

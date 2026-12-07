@@ -6,8 +6,12 @@ use crate::model::{BBox, Block, Page};
 /// formula-like assignment inside pseudocode is still part of the algorithm;
 /// callers can inspect its constituent lines without promoting it to a display
 /// equation.
-pub(crate) fn recognize_algorithms(pages: &mut [Page]) {
+/// On the pages the layout model read, its algorithm regions decide (see `regions.rs`).
+pub(crate) fn recognize_algorithms(pages: &mut [Page], model_pages: &[usize]) {
     for page in pages {
+        if model_pages.contains(&page.number) {
+            continue;
+        }
         let headers = page
             .blocks
             .iter()
@@ -140,7 +144,7 @@ pub(crate) fn recognize_algorithms(pages: &mut [Page]) {
     }
 }
 
-fn algorithm_title(text: &str) -> Option<String> {
+pub(crate) fn algorithm_title(text: &str) -> Option<String> {
     let trimmed = text.trim();
     let lower = trimmed.to_ascii_lowercase();
     let rest = lower.strip_prefix("algorithm ")?;

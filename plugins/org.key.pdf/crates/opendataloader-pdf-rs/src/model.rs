@@ -87,6 +87,24 @@ pub struct ReferenceItem {
     pub lines: Vec<TextLine>,
 }
 
+/// The first page's title, authors, affiliations, corresponding author, abstract and keywords.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FrontMatter {
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub title: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub authors: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub affiliations: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub corresponding: Option<String>,
+    #[serde(rename = "abstract", skip_serializing_if = "Option::is_none", default)]
+    pub abstract_text: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub keywords: Vec<String>,
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct ListItem {
     pub marker: String,
@@ -376,4 +394,13 @@ pub struct Document {
     /// disagree.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub structure: Option<crate::tagged_pdf::PdfStructureReport>,
+    /// What the first page says about the work, when the layout model read it.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub front_matter: Option<FrontMatter>,
+    /// The layout model that read the document's pages ("pp-doclayoutv4" or "pp-doclayoutv3").
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub layout_model: Option<String>,
+    /// The pages (1-based) the layout model's regions assembled; the others are the rules'.
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub layout_model_pages: Vec<usize>,
 }

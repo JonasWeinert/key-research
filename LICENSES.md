@@ -47,7 +47,7 @@ history keeps the removed editors' provenance and licence files.
 | PDFium 148.0.7763.0 (`vendor/pdfium`, bblanchon/pdfium-binaries) | BSD-3-Clause (PDFium) + bundled Abseil, FreeType, ICU, libjpeg-turbo, libpng, OpenJPEG, LCMS, zlib, …; packaging MIT | `vendor/pdfium/LICENSE`, `vendor/pdfium/licenses/*` | yes (`backend/libpdfium.dylib`, `licenses/pdfium/`) |
 | llama.cpp server release `b11982` (downloaded by `scripts/fetch-llama.mjs`) | MIT (The ggml authors) | `LICENSE` inside the release | yes (`backend/llama`) |
 | ONNX Runtime (linked into the host by `ort`) | MIT (Microsoft) | in `THIRD-PARTY-NOTICES.txt` | yes (host) |
-| PP-DocLayoutV3 layout model, ONNX fp16 ([JonasWeinert/key-pp-doclayoutv3-onnx](https://huggingface.co/JonasWeinert/key-pp-doclayoutv3-onnx)) | Apache-2.0 (PaddlePaddle); ONNX export taken unmodified from the embedpdf/embed-pdf-viewer dataset | the repository's `LICENSE` and model card (`tools/models/cards/`) | no: downloaded on first need (`crates/key-models`) |
+| PP-DocLayoutV4 layout model, ONNX int8 ([JonasWeinert/key-pp-doclayoutv4-int8-onnx](https://huggingface.co/JonasWeinert/key-pp-doclayoutv4-int8-onnx)) | Apache-2.0 (PaddlePaddle); int8 ONNX export by stefanj0 (stefanj0/PP-DocLayoutV4-int8-onnx), taken unmodified | the repository's `LICENSE` and model card (`tools/models/cards/`) | no: downloaded on first need (`crates/key-models`) |
 | Snowflake Arctic Embed XS, quantized ONNX ([JonasWeinert/key-arctic-embed-xs-q](https://huggingface.co/JonasWeinert/key-arctic-embed-xs-q)) | Apache-2.0 (Snowflake) | the repository's `LICENSE` and model card | no: downloaded on first need |
 | EmbeddingGemma 2, GGUF Q8_0 ([JonasWeinert/key-embeddinggemma-2-gguf](https://huggingface.co/JonasWeinert/key-embeddinggemma-2-gguf)) | Apache-2.0 (Google); GGUF conversion by ggml-org, unmodified | the repository's `LICENSE` and model card | no: downloaded on first need |
 | CSL styles (61) and locales (63) in `data/citation` | **CC BY-SA 3.0**, unmodified data files | `data/citation/NOTICE`; per-file authors listed in `THIRD-PARTY-NOTICES.txt` | yes, shipped as separate data files (`Resources/citation`), read at run time, not compiled in |
@@ -141,6 +141,7 @@ its `LICENCES/` holds the upstream licence files and the standard texts; `THIRD-
 | Electron and Chromium | MIT; Chromium BSD-style and others | `LICENSES.chromium.html` | yes |
 | Rust crates in the host (≈570) | MIT, Apache-2.0, BSD, ISC, Zlib, Unicode, etc.; dual-licensed crates used under their permissive branch | `THIRD-PARTY-NOTICES.txt` §2 (texts and NOTICE files) | yes |
 | html5ever 0.27 and markup5ever_rcdom 0.3 (Servo project; reading mode for saved web pages parses snapshots with them, `crates/key-index/src/web_reflow.rs`) | MIT OR Apache-2.0 (Key uses MIT) | `THIRD-PARTY-NOTICES.txt` §2 | yes (host) |
+| pdf-inspector 1.27.2 (Firecrawl; the PDF converter calls its table detectors unmodified, `plugins/org.key.pdf/crates/opendataloader-pdf-rs/src/inspector_tables.rs`) | MIT | `THIRD-PARTY-NOTICES.txt` §2; the crate's `THIRD_PARTY_NOTICES.md` | yes (host) |
 | Wasmtime and its Cranelift graph (`key-plugin-host`, through `key-extension-wasm`) | Apache-2.0 WITH LLVM-exception | `THIRD-PARTY-NOTICES.txt` §2 | yes (plugin host) |
 
 ## Risk-of-bias tools (`crates/key-review/rob-tools/`)

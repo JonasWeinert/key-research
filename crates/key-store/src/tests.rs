@@ -1749,3 +1749,57 @@ fn untrimmed_annotation_colours_filter_by_their_palette_id() {
     // 027 already ran and left the colour untrimmed: 030 trims it.
     check(&library(29, &[("spaced", " blue ", Some(" blue ")), ("tabbed", "\tgreen", Some("\tgreen")), ("yellow", " yellow ", Some(" yellow ")), ("plain", "blue", Some("blue"))]));
 }
+
+fn front_layout(title: &str) -> String {
+    json!({
+        "engine": "layout-v4", "pageCount": 1, "markdown": "", "blocks": [],
+        "front": {
+            "title": title,
+            "authors": ["Jane Smith", "Wei Zhang"],
+            "affiliations": ["Department of Economics, University of Oslo"],
+            "abstract": "We study whether cash transfers improve child health.",
+            "keywords": ["cash transfers"]
+        }
+    })
+    .to_string()
+}
+
+#[test]
+fn the_first_page_fills_a_pdf_named_by_its_file_once_no_lookup_is_pending() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let pdf = store.insert_source(input(json!({"kind": "pdf", "title": "smith2020_final", "filePath": "/tmp/smith2020_final.pdf"}))).unwrap();
+    store.set_identification(&pdf.id, &Identification { placeholder: Some("smith2020_final".into()), ..Default::default() }).unwrap();
+    store.set_structure(&pdf.id, "h1", "layout-v4", &front_layout("Cash transfers and child health")).unwrap();
+    store.queue_lookup(&pdf.id).unwrap();
+    assert!(store.fill_from_first_page(&pdf.id).unwrap().is_empty(), "a lookup is pending: it fills better");
+    // The lookup found nothing: the first page fills what is empty.
+    store.enrichment_failed(&pdf.id, "not_found", "no match", None).unwrap();
+    let filled = store.source(&pdf.id).unwrap().unwrap();
+    assert_eq!(filled.title(), "Cash transfers and child health");
+    assert_eq!(filled.creators.iter().filter_map(|c| c.family.clone()).collect::<Vec<_>>(), ["Smith", "Zhang"]);
+    assert_eq!(filled.field("abstract"), Some("We study whether cash transfers improve child health."));
+    assert!(store.fill_from_first_page(&pdf.id).unwrap().is_empty(), "nothing left to fill");
+}
+
+#[test]
+fn the_first_page_of_another_work_fills_nothing_and_known_authors_stay() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let other = store.insert_source(input(json!({"kind": "pdf", "title": "Income and health over the life course", "filePath": "/tmp/a.pdf"}))).unwrap();
+    store.set_structure(&other.id, "h1", "layout-v4", &front_layout("Supplementary material")).unwrap();
+    assert!(store.fill_from_first_page(&other.id).unwrap().is_empty());
+    assert_eq!(store.source(&other.id).unwrap().unwrap().field("abstract"), None);
+
+    let same = store
+        .insert_source(input(json!({"kind": "pdf", "title": "Cash transfers and child health", "filePath": "/tmp/b.pdf", "creators": [{"family": "Smith", "given": "J."}]})))
+        .unwrap();
+    store.set_structure(&same.id, "h2", "layout-v4", &front_layout("Cash Transfers and Child Health.")).unwrap();
+    // A title and an author queue a title lookup; once it finds nothing the page fills.
+    assert!(store.fill_from_first_page(&same.id).unwrap().is_empty());
+    store.enrichment_failed(&same.id, "not_found", "no match", None).unwrap();
+    let same = store.source(&same.id).unwrap().unwrap();
+    assert_eq!(same.field("abstract"), Some("We study whether cash transfers improve child health."));
+    assert_eq!(same.creators.len(), 1, "the library's authors stay");
+    assert_eq!(same.title(), "Cash transfers and child health");
+}

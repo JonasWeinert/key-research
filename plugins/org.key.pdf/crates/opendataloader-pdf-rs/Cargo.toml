@@ -24,6 +24,9 @@ half = { version = "2", optional = true }
 libc = "=0.2.186"
 libloading = "=0.9.0"
 lopdf = "=0.42.0"
+# Table detectors (src/inspector_tables.rs), called unmodified; MIT, see THIRD_PARTY_NOTICES.md.
+# Exact pin: the detectors' behaviour is what the benchmark measured.
+pdf-inspector = { version = "=1.27.2", default-features = false }
 # Pinned to exactly rc.12 (revisit on ort 2.0 final): rc.15 made `Session::builder` take an
 # `&Environment`, so a workspace resolving its own lockfile to a later release candidate fails to
 # build onnx_layout.rs. Every workspace that links this crate resolves its own lockfile.

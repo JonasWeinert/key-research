@@ -198,6 +198,18 @@ pub(crate) fn reconstruct_page_profiled(
     page_width: f32,
     profiler: &mut Option<&mut Profiler>,
 ) -> ReconstructedPage {
+    reconstruct_page_with_rects_profiled(lines, rules, &[], page_width, profiler)
+}
+
+/// `rects` are the page's drawn and clip rectangles (`RawPage::rects`); they
+/// let pdf-inspector's rect detector find office tables whose cells are clips.
+pub(crate) fn reconstruct_page_with_rects_profiled(
+    lines: Vec<TextLine>,
+    rules: &[Rule],
+    rects: &[BBox],
+    page_width: f32,
+    profiler: &mut Option<&mut Profiler>,
+) -> ReconstructedPage {
     let mut consumed = HashSet::new();
     // PDF producers frequently emit one visual border as several adjacent
     // path objects (clipped forms and dashed/overpainted rules are common).
@@ -205,6 +217,18 @@ pub(crate) fn reconstruct_page_profiled(
     // remain deliberately strict, so fraction bars and radical vincula cannot
     // become tables merely because they were joined.
     let joined_rules = join_collinear_rule_fragments(rules);
+    let before = profiler.as_deref().map(Profiler::start);
+    // pdf-inspector's detectors first; ours take what they leave.
+    let found = inspector_tables::inspector_tables(&lines, rules, rects, inspector_detectors());
+    let mut inspector_blocks = Vec::new();
+    for table in found {
+        consumed.extend(table.lines);
+        inspector_blocks.push(table.block);
+    }
+    let joined_rules = rules_outside_tables(joined_rules, &inspector_blocks);
+    if let (Some(profiler), Some(before)) = (profiler.as_deref_mut(), before) {
+        profiler.record("inspector_table_detection", before);
+    }
     let before = profiler.as_deref().map(Profiler::start);
     let mut blocks = ruled_tables(&lines, &joined_rules, &mut consumed);
     blocks = refine_ruled_table_regions(blocks, &lines, &joined_rules, &mut consumed, page_width);
@@ -228,6 +252,7 @@ pub(crate) fn reconstruct_page_profiled(
     // forms can be treated as one region and repeated side-by-side grids can
     // be separated at their whitespace gutters.
     blocks = refine_ruled_table_regions(blocks, &lines, &joined_rules, &mut consumed, page_width);
+    blocks.extend(inspector_blocks);
     if let (Some(profiler), Some(before)) = (profiler.as_deref_mut(), before) {
         profiler.record("borderless_table_detection", before);
     }
@@ -254,6 +279,51 @@ pub(crate) fn reconstruct_page_profiled(
         blocks,
         source_lines: lines,
     }
+}
+
+#[path = "inspector_tables.rs"]
+mod inspector_tables;
+
+/// Which pdf-inspector detectors run. `KEY_INSPECTOR_TABLES` (`off`, `ruled`,
+/// `all`) overrides the default for measurement.
+fn inspector_detectors() -> inspector_tables::Detectors {
+    let setting = std::env::var("KEY_INSPECTOR_TABLES").unwrap_or_default();
+    match setting.as_str() {
+        "off" => inspector_tables::Detectors {
+            ruled: false,
+            heuristic: false,
+        },
+        "ruled" => inspector_tables::Detectors {
+            ruled: true,
+            heuristic: false,
+        },
+        _ => inspector_tables::Detectors {
+            ruled: true,
+            heuristic: true,
+        },
+    }
+}
+
+/// Rules inside tables inspector already built, removed so our grid and
+/// booktabs passes do not rebuild the same table.
+fn rules_outside_tables(rules: Vec<Rule>, tables: &[Block]) -> Vec<Rule> {
+    if tables.is_empty() {
+        return rules;
+    }
+    let regions: Vec<BBox> = tables.iter().map(Block::bbox).collect();
+    rules
+        .into_iter()
+        .filter(|rule| {
+            let centre_x = (rule.x1 + rule.x2) * 0.5;
+            let centre_y = (rule.y1 + rule.y2) * 0.5;
+            !regions.iter().any(|region| {
+                centre_x >= region.x - 6.0
+                    && centre_x <= region.right() + 6.0
+                    && centre_y >= region.y - 24.0
+                    && centre_y <= region.bottom() + 24.0
+            })
+        })
+        .collect()
 }
 
 fn suppress_vector_figure_mini_grids(blocks: &mut [Block]) {
@@ -2489,6 +2559,7 @@ fn text_blocks(mut lines: Vec<(usize, TextLine)>, page_width: f32) -> Vec<Block>
     if lines.is_empty() {
         return Vec::new();
     }
+    join_section_number_lines(&mut lines);
     // PDFium character iteration is not a reliable document order. Use the
     // same XY geometry to establish regions before paragraph joining, then
     // run XY-cut again on the resulting semantic blocks at the end.
@@ -2509,6 +2580,8 @@ fn text_blocks(mut lines: Vec<(usize, TextLine)>, page_width: f32) -> Vec<Block>
         })
         .collect();
     let body_size = weighted_body_size(lines.iter().map(|(_, line)| line));
+    let bold_weight = bold_weight_threshold(lines.iter().map(|(_, line)| line));
+    let contents_page = is_contents_page(&lines);
     let heading_evidence = lines.len() >= 4;
     let heading_sizes = if heading_evidence {
         heading_size_levels(lines.iter().map(|(_, line)| line), body_size)
@@ -2532,9 +2605,18 @@ fn text_blocks(mut lines: Vec<(usize, TextLine)>, page_width: f32) -> Vec<Block>
                     body_size,
                     &heading_sizes,
                     page_width,
+                    has_row_neighbour(&lines, index),
+                    bold_weight,
+                    contents_page,
                 )
             })
-            .flatten();
+            .flatten()
+            .or_else(|| {
+                paragraph
+                    .is_empty()
+                    .then(|| wrapped_heading_tail(blocks.last(), &line, bold_weight))
+                    .flatten()
+            });
         if let Some(level) = heading_level {
             flush_paragraph(&mut blocks, &mut paragraph);
             append_heading_line(&mut blocks, line, level);
@@ -2571,11 +2653,142 @@ fn normalize_font_name(name: &str) -> String {
         .to_ascii_lowercase()
 }
 
+/// Bold faces named in the font, including suffix forms such as `Brill-Bold`,
+/// `MyriadPro-BoldIt`, `Arial,Bold` and `AdvTT28000ce1.B`. Font weights are
+/// unreliable (bold faces report 560, 265 or 0), so the name is evidence too.
 fn font_name_suggests_emphasis(name: &str) -> bool {
-    let name = normalize_font_name(name);
-    ["bold", "semibold", "semi-bold", "demi", "black", "heavy"]
-        .iter()
-        .any(|marker| name.contains(marker))
+    crate::heading_sequences::font_name_is_bold(name)
+}
+
+/// The line's dominant face is bold by name or by weight.
+fn line_is_emphasized(line: &TextLine, bold_weight: u16) -> bool {
+    line.font_weight >= bold_weight || line_font_name(line).is_some_and(font_name_suggests_emphasis)
+}
+
+/// Weight that counts as bold on this page: 600, or well above the body's
+/// weight when the producer reports heavy weights for regular text (828).
+fn bold_weight_threshold<'a>(lines: impl Iterator<Item = &'a TextLine>) -> u16 {
+    let mut weights = Vec::new();
+    for line in lines {
+        let count = line
+            .text
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .count()
+            .clamp(1, 1000);
+        weights.extend(std::iter::repeat_n(line.font_weight, count));
+    }
+    weights.sort_unstable();
+    let body = weights.get(weights.len() / 2).copied().unwrap_or(400);
+    600.max(body.saturating_add(150))
+}
+
+/// Joins a section number set apart from its title on the same baseline
+/// ("7" at x=62, "Variants of sj Observer Models" at x=96). Runs after table
+/// detection, so only non-table lines are seen. Both parts must share one
+/// face that is bold (or set at heading size), and no other line may sit on
+/// that baseline beside them.
+fn join_section_number_lines(lines: &mut Vec<(usize, TextLine)>) {
+    let body = weighted_body_size(lines.iter().map(|(_, line)| line));
+    let bold_weight = bold_weight_threshold(lines.iter().map(|(_, line)| line));
+    let prominent =
+        |line: &TextLine| line_is_emphasized(line, bold_weight) || line.font_size >= body * 1.30;
+    let mut index = 0;
+    while index < lines.len() {
+        let marker = &lines[index].1;
+        if !section_number_token(marker.text.trim()) || !prominent(marker) {
+            index += 1;
+            continue;
+        }
+        let marker_font = line_font_name(marker).map(normalize_font_name);
+        let em = marker.font_size.max(1.0);
+        let same_baseline = |other: &TextLine| {
+            (other.bbox.bottom() - marker.bbox.bottom()).abs() <= em * 0.25
+                && (other.font_size - marker.font_size).abs() <= 0.5
+        };
+        let title = lines.iter().enumerate().find(|(other, (_, line))| {
+            *other != index
+                && same_baseline(line)
+                && line.bbox.x > marker.bbox.right()
+                && line.bbox.x - marker.bbox.right() <= em * 6.0
+                && line
+                    .text
+                    .trim()
+                    .chars()
+                    .next()
+                    .is_some_and(char::is_alphabetic)
+                && line.text.chars().filter(|c| c.is_alphabetic()).count() >= 2
+                && prominent(line)
+                && line_font_name(line).map(normalize_font_name) == marker_font
+        });
+        let Some((title_index, (_, title))) = title else {
+            index += 1;
+            continue;
+        };
+        // Nothing else may share the baseline, except a long body line of
+        // another column at least a gutter (one em) away. A short cell
+        // anywhere on it, or anything closer, means a row rather than a
+        // heading.
+        let window_left = marker.bbox.x - em;
+        let window_right = title.bbox.right() + em;
+        let crowded = lines.iter().enumerate().any(|(other, (_, line))| {
+            other != index
+                && other != title_index
+                && (line.bbox.bottom() - marker.bbox.bottom()).abs() <= em * 0.5
+                && (line.text.trim().chars().count() <= 40
+                    || line.bbox.right() > window_left && line.bbox.x < window_right)
+        });
+        if crowded {
+            index += 1;
+            continue;
+        }
+        let (_, title) = lines.remove(title_index);
+        let marker_index = if title_index < index {
+            index - 1
+        } else {
+            index
+        };
+        let marker = &mut lines[marker_index].1;
+        marker.text = format!("{} {}", marker.text.trim(), title.text.trim());
+        marker.bbox = marker.bbox.union(title.bbox);
+        let marker_chars = marker
+            .spans
+            .iter()
+            .map(|s| s.text.chars().count())
+            .sum::<usize>();
+        let title_chars = title
+            .spans
+            .iter()
+            .map(|s| s.text.chars().count())
+            .sum::<usize>();
+        let total = (marker_chars + title_chars).max(1);
+        marker.font_size = (marker.font_size * marker_chars as f32
+            + title.font_size * title_chars as f32)
+            / total as f32;
+        marker.font_weight = ((marker.font_weight as usize * marker_chars
+            + title.font_weight as usize * title_chars)
+            / total) as u16;
+        marker.spans.extend(title.spans);
+        index = marker_index + 1;
+    }
+}
+
+/// "7", "2.1", "2.1.", "A", "B.1", "IV." standing alone.
+fn section_number_token(text: &str) -> bool {
+    let token = text.trim_end_matches(['.', ')']);
+    if token.is_empty() || token.len() > 8 || token.contains(char::is_whitespace) {
+        return false;
+    }
+    let mut parts = token.split('.');
+    let first = parts.next().unwrap_or_default();
+    let first_ok =
+        (!first.is_empty() && first.len() <= 3 && first.chars().all(|c| c.is_ascii_digit()))
+            || (first.len() == 1 && first.chars().all(|c| c.is_ascii_uppercase()))
+            || (first.len() <= 5 && first.chars().all(|c| matches!(c, 'I' | 'V' | 'X')));
+    first_ok
+        && parts.all(|part| {
+            !part.is_empty() && part.len() <= 3 && part.chars().all(|c| c.is_ascii_digit())
+        })
 }
 
 fn append_heading_line(blocks: &mut Vec<Block>, line: TextLine, level: u8) {
@@ -2586,9 +2799,12 @@ fn append_heading_line(blocks: &mut Vec<Block>, line: TextLine, level: u8) {
             lines,
             ..
         }) if *previous_level == level
-            && lines
-                .last()
-                .is_some_and(|previous| paragraph_continues(previous, &line))
+            && lines.last().is_some_and(|previous| {
+                // "Methods" (Bold) above "Study design" (BoldIt) are two headings.
+                paragraph_continues(previous, &line)
+                    && line_font_name(previous).map(normalize_font_name)
+                        == line_font_name(&line).map(normalize_font_name)
+            })
     );
     if continues_previous {
         let Some(Block::Heading {
@@ -2645,6 +2861,7 @@ fn heading_size_levels<'a>(lines: impl Iterator<Item = &'a TextLine>, body: f32)
     levels
 }
 
+#[allow(clippy::too_many_arguments)]
 fn classify_heading(
     line: &TextLine,
     previous: Option<&TextLine>,
@@ -2653,17 +2870,47 @@ fn classify_heading(
     body: f32,
     levels: &[f32],
     page_width: f32,
+    row_neighbour: bool,
+    bold_weight: u16,
+    contents_page: bool,
 ) -> Option<u8> {
     let text = line.text.trim();
-    let has_alphabetic = text.chars().any(char::is_alphabetic);
+    // Text painted beyond the page edge (spreads cropped to one page) is not
+    // visible and must not open a section.
+    if line.bbox.x >= page_width || line.bbox.right() <= 0.0 {
+        return None;
+    }
+    let has_alphabetic = text.chars().filter(|c| c.is_alphabetic()).count() >= 2;
     if text.is_empty()
         || !has_alphabetic
         || text.chars().count() > 160
         || text.ends_with('.') && text.chars().count() > 80
+        || crate::heading_sequences::is_caption_line(text)
+        || crate::heading_sequences::is_toc_entry_line(text)
+        || crate::heading_sequences::starts_with_bullet_marker(text)
     {
         return None;
     }
     let size_heading = line.font_size >= body * 1.30;
+    let continues_in_same_face =
+        next.is_some_and(|other| continues_in_face(line, other, bold_weight));
+    // A bold title wrapped onto a short second line in the same face
+    // ("... of the child and" / "mother/caregiver"); the tail is attached by
+    // `wrapped_heading_tail`.
+    let wrapped = continues_in_same_face
+        && (text.ends_with('-') || ends_with_connector(text))
+        && next.is_some_and(|other| {
+            other.text.trim().chars().count() <= 60 && !other.text.trim().ends_with(['.', ','])
+        });
+    // A line that breaks off mid-word, mid-list or on a connector runs on
+    // into the next; a body-size line with a cell right beside it is a row.
+    if !size_heading
+        && (text.ends_with(',')
+            || (text.ends_with('-') || ends_with_connector(text)) && !wrapped
+            || row_neighbour)
+    {
+        return None;
+    }
     let chars: Vec<char> = text.chars().collect();
     let alphabetic = chars.iter().filter(|ch| ch.is_alphabetic()).count();
     let uppercase =
@@ -2672,8 +2919,24 @@ fn classify_heading(
         || chars.first().is_some_and(char::is_ascii_digit)
         || chars.get(1) == Some(&'.')
         || uppercase;
+    let emphasized = line_is_emphasized(line, bold_weight);
+    // Bold numbered lines next to other numbered lines are a list, and a
+    // numbered sentence ("2. Record a hypothesis.") is a list item.
+    let numbered_neighbour = previous
+        .into_iter()
+        .chain(next)
+        .any(|other| starts_with_list_number(other.text.trim()));
+    let list_like = starts_with_list_number(text)
+        && (numbered_neighbour || text.ends_with('.') && text.split_whitespace().count() > 3);
+    let starts_capital_or_number = chars
+        .iter()
+        .find(|ch| ch.is_alphanumeric())
+        .is_some_and(|ch| ch.is_uppercase() || ch.is_ascii_digit());
     let bold_short = structural_shape
-        && line.font_weight >= 600
+        && starts_capital_or_number
+        && emphasized
+        && !list_like
+        && !text.ends_with(';')
         && line.font_size >= body * 0.98
         && text.chars().count() <= 80;
     let emphasized_face = line_font_name(line).is_some_and(font_name_suggests_emphasis);
@@ -2702,14 +2965,37 @@ fn classify_heading(
             && (other.font_size - body).abs() <= 1.0
             && other.text.chars().count() >= 25
     });
+    // Sentence case ("Sample size determination") is accepted when the line
+    // is short and does not run on into the next line in the same face.
+    let sentence_case = sentence_case_heading_shape(text.trim_end_matches('-'))
+        && (!continues_in_same_face || wrapped)
+        && !list_like
+        && line_mostly_emphasized(line, bold_weight);
     let same_size_styled = line.font_size >= body * 0.96
         && text.chars().count() <= 100
-        && heading_title_shape(text)
-        && (emphasized_face || line.font_weight >= 600)
+        && (heading_title_shape(text) || sentence_case)
+        && (emphasized_face || line.font_weight >= bold_weight)
         && !followed_by_email
         && (break_before || body_after);
+    // A title clearly larger than the body (1.18x) but under the size gate,
+    // e.g. 16pt light section titles over 13pt body text.
+    let mid_size_titled = !contents_page
+        && line.font_size >= body * 1.18
+        && line.font_size >= 7.0
+        && body_after
+        && text.chars().count() <= 100
+        && (heading_title_shape(text) || sentence_case_heading_shape(text))
+        && !continues_in_same_face
+        && !list_like
+        && !followed_by_email
+        && break_before;
     let width_ok = line.bbox.width < page_width * 0.92;
-    if !(width_ok && (size_heading || bold_short || same_size_styled)) {
+    let contents_title = matches!(
+        text.trim_end_matches(':').trim().to_lowercase().as_str(),
+        "contents" | "table of contents" | "inhalt" | "inhaltsverzeichnis"
+    );
+    let styled = (!contents_page || contents_title) && (bold_short || same_size_styled);
+    if !(width_ok && (size_heading || styled || mid_size_titled)) {
         return None;
     }
     if size_heading {
@@ -2721,6 +3007,172 @@ fn classify_heading(
     } else {
         Some((levels.len() + 1).clamp(1, 6) as u8)
     }
+}
+
+/// The next line carries on the same paragraph in the same face.
+fn continues_in_face(line: &TextLine, next: &TextLine, bold_weight: u16) -> bool {
+    paragraph_continues(line, next)
+        && line_font_name(next).map(normalize_font_name)
+            == line_font_name(line).map(normalize_font_name)
+        && line_mostly_emphasized(next, bold_weight) == line_mostly_emphasized(line, bold_weight)
+}
+
+/// The second line of a wrapped bold heading: the previous block is a
+/// same-size heading whose last line broke off on a connector or hyphen, and
+/// this short line continues it in the same face.
+fn wrapped_heading_tail(previous: Option<&Block>, line: &TextLine, bold_weight: u16) -> Option<u8> {
+    let Some(Block::Heading { level, lines, .. }) = previous else {
+        return None;
+    };
+    let last = lines.last()?;
+    let last_text = last.text.trim();
+    let text = line.text.trim();
+    ((last_text.ends_with('-') || ends_with_connector(last_text))
+        && continues_in_face(last, line, bold_weight)
+        && line_mostly_emphasized(line, bold_weight)
+        && text.chars().count() <= 60
+        && !text.ends_with(['.', ',']))
+    .then_some(*level)
+}
+
+fn ends_with_connector(text: &str) -> bool {
+    const CONTINUATION: &[&str] = &[
+        "a", "an", "and", "as", "at", "by", "for", "from", "in", "of", "on", "or", "the", "to",
+        "with",
+    ];
+    text.split_whitespace().count() > 1
+        && text
+            .split_whitespace()
+            .last()
+            .is_some_and(|word| CONTINUATION.contains(&word.to_ascii_lowercase().as_str()))
+}
+
+/// A short cell starts on the same baseline within three ems after this
+/// line ends: a table row or a form, not a free-standing heading. A line of
+/// the previous column ending just before a heading is ordinary layout, and
+/// so is a long body line of the next column.
+fn has_row_neighbour(lines: &[(usize, TextLine)], index: usize) -> bool {
+    let line = &lines[index].1;
+    let reach = line.font_size.max(1.0) * 3.0;
+    lines.iter().enumerate().any(|(other, (_, candidate))| {
+        let candidate_text = candidate.text.trim();
+        // A bare page number further along the baseline marks a contents
+        // entry ("Legal Framework ........ 6") whatever the distance.
+        let page_number = !candidate_text.is_empty()
+            && candidate_text.len() <= 4
+            && candidate_text.chars().all(|c| c.is_ascii_digit());
+        other != index
+            && candidate_text.chars().count() <= 40
+            && (candidate.bbox.bottom() - line.bbox.bottom()).abs() <= line.font_size * 0.5
+            && candidate.bbox.x >= line.bbox.right() - 1.0
+            && (page_number || candidate.bbox.x < line.bbox.right() + reach)
+    })
+}
+
+/// A table of contents: a "Contents" title, or several lines that end in a
+/// page number set apart on the same baseline. Its entries look like
+/// headings, so only the size rule applies there.
+fn is_contents_page(lines: &[(usize, TextLine)]) -> bool {
+    let marker = lines.iter().any(|(_, line)| {
+        let text = line.text.trim().trim_end_matches(':').trim().to_lowercase();
+        matches!(
+            text.as_str(),
+            "contents" | "table of contents" | "inhalt" | "inhaltsverzeichnis"
+        )
+    });
+    // Right edges of page numbers that close an entry on its baseline; a
+    // contents page aligns five or more of them.
+    let mut number_edges: Vec<f32> = lines
+        .iter()
+        .filter(|(_, line)| line.text.chars().any(char::is_alphabetic))
+        .filter_map(|(_, line)| {
+            lines.iter().find_map(|(_, other)| {
+                let text = other.text.trim();
+                (!text.is_empty()
+                    && text.len() <= 4
+                    && (text.chars().all(|c| c.is_ascii_digit())
+                        || text.chars().all(|c| matches!(c, 'i' | 'v' | 'x')))
+                    && (other.bbox.bottom() - line.bbox.bottom()).abs() <= line.font_size * 0.5
+                    && other.bbox.x > line.bbox.right())
+                .then_some(other.bbox.right())
+            })
+        })
+        .collect();
+    number_edges.sort_by(f32::total_cmp);
+    let aligned = number_edges
+        .iter()
+        .map(|edge| {
+            number_edges
+                .iter()
+                .filter(|other| (*other - edge).abs() <= 3.0)
+                .count()
+        })
+        .max()
+        .unwrap_or(0);
+    marker || aligned >= 5
+}
+
+/// "1." / "2)" / "3.2" opening a line.
+fn starts_with_list_number(text: &str) -> bool {
+    let Some(first) = text.split_whitespace().next() else {
+        return false;
+    };
+    let token = first.trim_end_matches(['.', ')']);
+    first.len() > token.len()
+        && !token.is_empty()
+        && token
+            .split('.')
+            .all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_digit()))
+}
+
+/// Nearly every character of the line is set in a bold face.
+fn line_mostly_emphasized(line: &TextLine, bold_weight: u16) -> bool {
+    let (bold, total) = line
+        .spans
+        .iter()
+        .fold((0usize, 0usize), |(bold, total), span| {
+            let chars = span.text.chars().filter(|c| !c.is_whitespace()).count();
+            let emphasized =
+                span.font_weight >= bold_weight || font_name_suggests_emphasis(&span.font_name);
+            (bold + if emphasized { chars } else { 0 }, total + chars)
+        });
+    total > 0 && bold * 10 >= total * 9
+}
+
+/// A short sentence-case title: optional section number, then a capital,
+/// no closing sentence punctuation, and not a list item or prose fragment.
+fn sentence_case_heading_shape(text: &str) -> bool {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    if words.is_empty()
+        || words.len() > 12
+        || text.chars().count() > 90
+        || text.ends_with(['.', ',', ';'])
+        || text.chars().filter(|c| c.is_alphabetic()).count() < 3
+        || text.contains('@')
+        || text.ends_with('-')
+        || crate::heading_sequences::is_heading_fragment(text)
+    {
+        return false;
+    }
+    let numbered = section_number_token(words[0]) && words.len() > 1;
+    if !numbered && crate::heading_sequences::is_list_item(text) {
+        return false;
+    }
+    let title = if numbered { &words[1..] } else { &words[..] };
+    // A run-in heading ("Demographics of respondents. The overall ...") is
+    // the start of a paragraph.
+    if title
+        .iter()
+        .rev()
+        .skip(1)
+        .any(|word| word.ends_with(['.', ':', ';']))
+    {
+        return false;
+    }
+    title
+        .first()
+        .and_then(|word| word.chars().next())
+        .is_some_and(char::is_uppercase)
 }
 
 fn heading_title_shape(text: &str) -> bool {
@@ -3205,5 +3657,288 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    fn body_lines(start_y: f32, count: usize, font: &str) -> Vec<TextLine> {
+        (0..count)
+            .map(|index| {
+                line_with_font(
+                    "ordinary body prose that runs across the whole column width",
+                    62.0,
+                    start_y + index as f32 * 13.0,
+                    11.0,
+                    400,
+                    font,
+                )
+            })
+            .collect()
+    }
+
+    fn numbered(lines: Vec<TextLine>) -> Vec<(usize, TextLine)> {
+        lines.into_iter().enumerate().collect()
+    }
+
+    fn heading_texts(blocks: &[Block]) -> Vec<String> {
+        blocks
+            .iter()
+            .filter_map(|block| match block {
+                Block::Heading { text, .. } => Some(text.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn accepts_sentence_case_bold_subheading_with_low_reported_weight() {
+        let mut lines = body_lines(10.0, 3, "Brill-Roman");
+        lines.push(line_with_font(
+            "Sample size determination",
+            62.0,
+            60.0,
+            11.0,
+            560,
+            "Brill-Bold",
+        ));
+        lines.extend(body_lines(78.0, 3, "Brill-Roman"));
+        let blocks = text_blocks(numbered(lines), 440.0);
+        assert_eq!(heading_texts(&blocks), ["Sample size determination"]);
+    }
+
+    #[test]
+    fn rejects_sentence_case_line_that_runs_on_in_the_same_bold_face() {
+        let mut lines = body_lines(10.0, 3, "Brill-Roman");
+        lines.push(line_with_font(
+            "Bold lead sentence that keeps",
+            62.0,
+            60.0,
+            11.0,
+            700,
+            "Brill-Bold",
+        ));
+        lines.push(line_with_font(
+            "going into a second bold line.",
+            62.0,
+            73.0,
+            11.0,
+            700,
+            "Brill-Bold",
+        ));
+        lines.extend(body_lines(90.0, 3, "Brill-Roman"));
+        let blocks = text_blocks(numbered(lines), 440.0);
+        assert!(heading_texts(&blocks).is_empty());
+    }
+
+    #[test]
+    fn bold_face_name_suffixes_count_as_emphasis() {
+        for name in [
+            "Brill-Bold",
+            "MyriadPro-BoldIt",
+            "AdvTT28000ce1.B",
+            "Arial,Bold",
+            "CMBX12",
+        ] {
+            assert!(font_name_suggests_emphasis(name), "{name}");
+        }
+        for name in ["Brill-Roman", "AdvTT28000ce1", "CMR10", "Calibri"] {
+            assert!(!font_name_suggests_emphasis(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn numbered_section_at_body_size_in_bold_named_face_is_a_heading() {
+        let mut lines = body_lines(10.0, 3, "AdvTT5235d5a9");
+        lines.push(line_with_font(
+            "1. Introduction",
+            62.0,
+            60.0,
+            11.0,
+            0,
+            "AdvTT28000ce1.B",
+        ));
+        lines.extend(body_lines(78.0, 3, "AdvTT5235d5a9"));
+        let blocks = text_blocks(numbered(lines), 440.0);
+        assert_eq!(heading_texts(&blocks), ["1. Introduction"]);
+    }
+
+    #[test]
+    fn joins_section_number_to_its_title_on_the_same_baseline() {
+        let mut lines = body_lines(10.0, 3, "Brill-Roman");
+        lines.push(line_with_font("7", 62.0, 60.0, 11.0, 560, "Brill-Bold"));
+        lines.push(line_with_font(
+            "Variants of sj Observer Models",
+            96.0,
+            60.0,
+            11.0,
+            560,
+            "Brill-Bold",
+        ));
+        lines.extend(body_lines(85.0, 3, "Brill-Roman"));
+        let blocks = text_blocks(numbered(lines), 440.0);
+        assert_eq!(heading_texts(&blocks), ["7 Variants of sj Observer Models"]);
+    }
+
+    #[test]
+    fn does_not_join_number_and_label_in_a_row_of_cells() {
+        let mut lines = body_lines(10.0, 3, "Brill-Roman");
+        lines.push(line_with_font("7", 62.0, 60.0, 11.0, 700, "Brill-Bold"));
+        lines.push(line_with_font("Total", 96.0, 60.0, 11.0, 700, "Brill-Bold"));
+        lines.push(line_with_font("42", 300.0, 60.0, 11.0, 400, "Brill-Roman"));
+        lines.extend(body_lines(85.0, 3, "Brill-Roman"));
+        let mut lines = numbered(lines);
+        join_section_number_lines(&mut lines);
+        assert!(lines.iter().any(|(_, line)| line.text == "7"));
+        assert!(lines.iter().any(|(_, line)| line.text == "Total"));
+    }
+
+    #[test]
+    fn joins_section_number_beside_a_body_line_of_the_other_column() {
+        let mut lines = numbered(vec![
+            line_with_font("B.2", 306.0, 60.0, 11.0, 700, "NimbusRomNo9L-Medi"),
+            line_with_font(
+                "Mixture of Experts",
+                332.0,
+                60.0,
+                11.0,
+                700,
+                "NimbusRomNo9L-Medi",
+            ),
+            line_with_font(
+                "Apache 2.0 license permits commercial use in products",
+                20.0,
+                61.0,
+                11.0,
+                425,
+                "NimbusRomNo9L-Regu",
+            ),
+        ]);
+        join_section_number_lines(&mut lines);
+        assert!(lines
+            .iter()
+            .any(|(_, line)| line.text == "B.2 Mixture of Experts"));
+    }
+
+    #[test]
+    fn does_not_join_number_in_a_different_face() {
+        let mut lines = numbered(vec![
+            line_with_font("7", 62.0, 60.0, 11.0, 400, "Brill-Roman"),
+            line_with_font(
+                "Variants of Observer Models",
+                96.0,
+                60.0,
+                11.0,
+                700,
+                "Brill-Bold",
+            ),
+        ]);
+        join_section_number_lines(&mut lines);
+        assert_eq!(lines.len(), 2);
+    }
+
+    #[test]
+    fn bold_numbered_list_items_and_contents_entries_are_not_headings() {
+        let mut lines = body_lines(10.0, 3, "Calibri");
+        lines.push(line_with_font(
+            "1. Embodying values",
+            62.0,
+            60.0,
+            11.0,
+            265,
+            "Calibri-Bold",
+        ));
+        lines.push(line_with_font(
+            "2. Embracing complexity",
+            62.0,
+            73.0,
+            11.0,
+            265,
+            "Calibri-Bold",
+        ));
+        lines.extend(body_lines(95.0, 3, "Calibri"));
+        let blocks = text_blocks(numbered(lines), 440.0);
+        assert!(heading_texts(&blocks).is_empty());
+
+        let mut contents = vec![line_with_font(
+            "Table of Contents",
+            62.0,
+            10.0,
+            14.0,
+            680,
+            "Arial-BoldMT",
+        )];
+        for (index, title) in [
+            "Executive Summary",
+            "Legal Framework",
+            "Election Administration",
+            "Civil Society Engagement",
+            "Media Freedom",
+        ]
+        .iter()
+        .enumerate()
+        {
+            let y = 40.0 + index as f32 * 24.0;
+            contents.push(line_with_font(title, 62.0, y, 10.0, 680, "Arial-BoldMT"));
+            contents.push(line_with_font(
+                &(index * 4 + 4).to_string(),
+                360.0,
+                y,
+                10.0,
+                440,
+                "ArialMT",
+            ));
+        }
+        let blocks = text_blocks(numbered(contents), 440.0);
+        assert_eq!(heading_texts(&blocks), ["Table of Contents"]);
+    }
+
+    #[test]
+    fn wrapped_bold_heading_keeps_its_second_line() {
+        let mut lines = body_lines(10.0, 3, "MinionPro-Regular");
+        lines.push(line_with_font(
+            "Association of knowledge on vaccination and",
+            62.0,
+            60.0,
+            11.0,
+            804,
+            "MyriadPro-BoldIt",
+        ));
+        lines.push(line_with_font(
+            "COVID-19 with full vaccination status",
+            62.0,
+            73.0,
+            11.0,
+            804,
+            "MyriadPro-BoldIt",
+        ));
+        lines.extend(body_lines(95.0, 3, "MinionPro-Regular"));
+        let blocks = text_blocks(numbered(lines), 440.0);
+        assert_eq!(
+            heading_texts(&blocks),
+            ["Association of knowledge on vaccination and COVID-19 with full vaccination status"]
+        );
+    }
+
+    #[test]
+    fn captions_and_text_beyond_the_page_edge_are_not_headings() {
+        let mut lines = body_lines(10.0, 3, "Calibri");
+        lines.push(line_with_font(
+            "Figure 4.5. Breakdown of Biomass Fuel",
+            62.0,
+            60.0,
+            11.0,
+            265,
+            "Calibri-Bold",
+        ));
+        lines.extend(body_lines(78.0, 2, "Calibri"));
+        lines.push(line_with_font(
+            "9. Can the dynamics be modified",
+            470.0,
+            120.0,
+            11.0,
+            700,
+            "FSBrabo-Bold",
+        ));
+        lines.extend(body_lines(140.0, 2, "Calibri"));
+        let blocks = text_blocks(numbered(lines), 440.0);
+        assert!(heading_texts(&blocks).is_empty());
     }
 }

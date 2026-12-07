@@ -20,7 +20,7 @@ The package includes:
 - The Key shell and the shared PDF reader.
 - `Resources/backend/key-desktop-host` and PDFium's native library.
 - No machine-learning models. The search model (EmbeddingGemma 2), the PDF
-  layout model (PP-DocLayoutV3) and the reader search model (Arctic Embed XS)
+  layout model (PP-DocLayoutV4 int8) and the reader search model (Arctic Embed XS)
   are downloaded on first need from Key's pinned Hugging Face repositories
   (`JonasWeinert/key-*`, listed with sizes and SHA-256 in
   `crates/key-models/manifest.json`), verified and kept once per machine in

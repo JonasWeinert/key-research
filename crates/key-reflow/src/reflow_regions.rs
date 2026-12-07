@@ -54,9 +54,13 @@ impl PageRegions {
 }
 
 /// Whether reading mode needs the model's regions for a stored structure: one made without the
-/// model has no reliable figure and table regions.
+/// model has no reliable figure and table regions, and V4 may have read only chosen pages.
 pub fn needs_regions(layout: &Layout) -> bool {
-    layout.engine != "layout-onnx"
+    match layout.engine.as_str() {
+        "layout-onnx" => false,
+        "layout-v4" => layout.pages.is_empty() || layout.pages.iter().any(|page| !page.model),
+        _ => true,
+    }
 }
 
 /// The regions the PDF's reading mode uses, from the cache; none (and the cache untouched) when
@@ -366,7 +370,7 @@ mod tests {
             block(0, "paragraph", q(0.1, 0.86, 0.8, 0.03), "Figure 1. Wages over time."),
             block(1, "paragraph", q(0.1, 0.1, 0.8, 0.2), "A second page of discussion."),
         ];
-        Layout { engine: "layout".into(), page_count: 2, markdown: String::new(), blocks, pages: vec![LayoutPage { page: 0, width: 600.0, height: 800.0, images: vec![] }] }
+        Layout { engine: "layout".into(), page_count: 2, markdown: String::new(), blocks, pages: vec![LayoutPage { page: 0, width: 600.0, height: 800.0, images: vec![], model: false }], front: None }
     }
 
     #[test]
@@ -404,7 +408,7 @@ mod tests {
             block(0, "paragraph", q(0.1, 0.62, 0.8, 0.03), "Figure 2. A chart."),
             block(0, "paragraph", q(0.1, 0.7, 0.8, 0.2), "Text below."),
         ];
-        let layout = Layout { engine: "layout".into(), page_count: 1, markdown: String::new(), blocks, pages: vec![] };
+        let layout = Layout { engine: "layout".into(), page_count: 1, markdown: String::new(), blocks, pages: vec![], front: None };
         let mut doc = assemble(&layout);
         let guessed = doc.items.iter().find(|i| i.kind == "figure").expect("a guessed figure").crop.clone().unwrap();
         let model = q(0.15, 0.33, 0.7, 0.27);
@@ -427,7 +431,7 @@ mod tests {
             block(1, "paragraph", q(0.1, 0.65, 0.8, 0.04), "Comparison of the two systems."),
             block(1, "paragraph", q(0.1, 0.75, 0.8, 0.2), "And the discussion goes on."),
         ];
-        let layout = Layout { engine: "layout".into(), page_count: 2, markdown: String::new(), blocks, pages: vec![] };
+        let layout = Layout { engine: "layout".into(), page_count: 2, markdown: String::new(), blocks, pages: vec![], front: None };
         let mut doc = assemble(&layout);
         assert_eq!(doc.items.iter().filter(|i| i.kind == "table").count(), 2);
         let table = q(0.1, 0.19, 0.8, 0.23);
@@ -478,6 +482,12 @@ mod tests {
         assert!(!needs_regions(&modelled));
         assert_eq!(cached_regions(&modelled, &cache, "same"), None);
         assert!(needs_regions(&without_model()));
+        // V4 on chosen pages only: the pages it skipped still need regions.
+        let page = |model: bool| crate::layout::LayoutPage { model, ..Default::default() };
+        let all_read = Layout { engine: "layout-v4".into(), pages: vec![page(true), page(true)], ..without_model() };
+        let some_read = Layout { engine: "layout-v4".into(), pages: vec![page(true), page(false)], ..without_model() };
+        assert!(!needs_regions(&all_read));
+        assert!(needs_regions(&some_read));
         assert!(cached_regions(&without_model(), &cache, "same").is_some());
         assert_eq!(region_of(0, "Table", [60.0, 80.0, 300.0, 100.0], 600.0, 800.0).unwrap().rect, [6554, 6554, 32768, 8192]);
         assert_eq!(region_of(0, "Caption", [0.0, 0.0, 10.0, 10.0], 600.0, 800.0), None);

@@ -1,17 +1,23 @@
 mod algorithms;
 mod document_semantics;
 mod equations;
+#[cfg(feature = "onnx")]
+mod front_matter;
 #[cfg(feature = "xml")]
 pub mod external_xml;
 pub mod extract;
 mod heading_levels;
+mod heading_sequences;
 pub mod layout;
 mod lists;
+pub mod model_order;
 pub mod metrics;
 pub mod model;
 mod notes_citations;
 #[cfg(feature = "onnx")]
 pub mod onnx_layout;
+#[cfg(feature = "onnx")]
+mod regions;
 pub mod reading_order;
 mod sentences;
 pub mod table_evidence;
@@ -43,6 +49,17 @@ pub(crate) fn report_progress(phase: &str, done: usize, total: usize) {
     }
 }
 
+/// Which pages the layout model reads.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ModelPages {
+    /// Every page (a document the person opened).
+    All,
+    /// The pages where the model pays off, chosen from the rules' reading, at most `budget`:
+    /// the first page, the bibliography's pages, then pages with tables or figures
+    /// (`select_model_pages`). The rest keep the rules-only assembly.
+    Selected { budget: usize },
+}
+
 #[derive(Clone, Debug)]
 pub struct ConvertOptions {
     pub password: Option<String>,
@@ -59,9 +76,12 @@ pub struct ConvertOptions {
     pub tree_trust_threshold: f32,
     /// Optional normalized TEI or publisher JATS used as semantic evidence.
     pub xml_input: Option<std::path::PathBuf>,
-    /// Optional PP-DocLayoutV3 model. When present, native ONNX layout
-    /// detections are confidence-gated into the same geometry/tree/XML graph.
+    /// Optional layout model: PP-DocLayoutV4 int8, or the PP-DocLayoutV3 export an older Key
+    /// downloaded. V4 leads the assembly of the pages it reads (`regions.rs`); V3's detections
+    /// are confidence-gated into the rules' result (`onnx_layout::reconcile`).
     pub onnx_model: Option<std::path::PathBuf>,
+    /// Which pages the layout model reads (when there is one).
+    pub model_pages: ModelPages,
     pub table_partition: table_partition::TablePartitionConfig,
 }
 
@@ -76,14 +96,15 @@ impl Default for ConvertOptions {
             tree_trust_threshold: 0.9,
             xml_input: None,
             onnx_model: None,
+            model_pages: ModelPages::All,
             table_partition: table_partition::TablePartitionConfig::default(),
         }
     }
 }
 
 impl ConvertOptions {
-    /// Enable the bundled PP-DocLayoutV3 model. The model is shipped inside
-    /// this crate, so this does not perform a network request.
+    /// Use the layout model a developer put next to this crate (`models/model_int8.onnx`,
+    /// gitignored; Key downloads it on demand). No network request.
     #[cfg(feature = "onnx")]
     pub fn with_bundled_onnx(mut self) -> Result<Self> {
         self.onnx_model = Some(bundled_onnx_model_path());
@@ -114,7 +135,7 @@ impl ConvertOptions {
 pub fn bundled_onnx_model_path() -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("models")
-        .join("model_fp32.onnx")
+        .join("model_int8.onnx")
 }
 
 pub fn convert(path: &Path, options: &ConvertOptions) -> Result<Document> {
@@ -152,20 +173,24 @@ fn convert_internal(
     if options.xml_input.is_some() {
         anyhow::bail!("XML support is not compiled in; enable the `xml` Cargo feature");
     }
-    // The layout model runs first, on its own: its session (most of the helper's memory)
-    // is gone before the page extraction builds its structures, so the two never peak
-    // together (about 0.3 GB less on a long paper; scripts/bench-host.cjs).
+    // With every page to read, the layout model runs first, on its own: its session (most of
+    // the helper's memory) is gone before the page extraction builds its structures, so the two
+    // never peak together (scripts/bench-host.cjs). Selected pages are chosen from the rules'
+    // reading, so the model runs after the extraction there.
     #[cfg(feature = "onnx")]
-    let detections = match options.onnx_model.as_deref() {
-        Some(model_path) => {
+    let mut model_kind: Option<onnx_layout::ModelKind> = None;
+    #[cfg(feature = "onnx")]
+    let mut detections = match (options.onnx_model.as_deref(), &options.model_pages) {
+        (Some(model_path), ModelPages::All) => {
             let before = profiler.as_deref().map(Profiler::start);
-            let found = onnx_layout::detect_document(path, options.password.as_deref(), options.pages.as_deref(), model_path)?;
+            let (found, kind) = onnx_layout::detect_document_with_kind(path, options.password.as_deref(), options.pages.as_deref(), model_path)?;
             if let (Some(profiler), Some(before)) = (profiler.as_deref_mut(), before) {
                 profiler.record("onnx_layout", before);
             }
+            model_kind = kind;
             Some(found)
         }
-        None => None,
+        _ => None,
     };
     let before = profiler.as_deref().map(Profiler::start);
     let mut structure = tagged_pdf::inspect(path, options.password.as_deref()).ok();
@@ -188,7 +213,7 @@ fn convert_internal(
                 return Ok(());
             }
             let reconstructed =
-                layout::reconstruct_page_profiled(raw.lines, &raw.rules, raw.width, profiler);
+                layout::reconstruct_page_with_rects_profiled(raw.lines, &raw.rules, &raw.rects, raw.width, profiler);
             let page_rules = raw.rules.clone();
             let before = profiler.as_deref().map(Profiler::start);
             let mut images = raw.images;
@@ -222,6 +247,49 @@ fn convert_internal(
             Ok(())
         },
     )?;
+    #[cfg(feature = "onnx")]
+    if let (Some(model_path), ModelPages::Selected { budget }) = (options.onnx_model.as_deref(), &options.model_pages) {
+        let selected = select_model_pages(&pages, *budget);
+        let before = profiler.as_deref().map(Profiler::start);
+        let (found, kind) = onnx_layout::detect_document_with_kind(path, options.password.as_deref(), Some(&selected), model_path)?;
+        model_kind = kind;
+        if let (Some(profiler), Some(before)) = (profiler.as_deref_mut(), before) {
+            profiler.record("onnx_layout", before);
+        }
+        detections = Some(found);
+    }
+    // Pages V4 read are assembled from its regions; V3's detections are reconciled later.
+    #[allow(unused_mut)]
+    let mut front_matter: Option<model::FrontMatter> = None;
+    #[cfg(feature = "onnx")]
+    let mut layout_model_pages = Vec::new();
+    #[cfg(not(feature = "onnx"))]
+    let layout_model_pages = Vec::new();
+    #[cfg(feature = "onnx")]
+    let layout_model = model_kind.map(|kind| match kind {
+        onnx_layout::ModelKind::V4 => "pp-doclayoutv4".to_owned(),
+        onnx_layout::ModelKind::V3 => "pp-doclayoutv3".to_owned(),
+    });
+    #[cfg(not(feature = "onnx"))]
+    let layout_model: Option<String> = None;
+    #[cfg(feature = "onnx")]
+    if let Some(found) = detections.as_mut() {
+        let before = profiler.as_deref().map(Profiler::start);
+        for page in &mut pages {
+            let Some(page_detections) = found.get(&page.number) else { continue };
+            if regions::leads(page_detections) {
+                if let Some(front) = regions::assemble(page, page_detections) {
+                    front_matter = Some(front);
+                }
+                layout_model_pages.push(page.number);
+            }
+        }
+        // What is left is V3's, for `reconcile`.
+        found.retain(|_, page_detections| !regions::leads(page_detections));
+        if let (Some(profiler), Some(before)) = (profiler.as_deref_mut(), before) {
+            profiler.record("onnx_region_assembly", before);
+        }
+    }
     let before = profiler.as_deref().map(Profiler::start);
     layout::reconcile_geometry_table_continuations(&mut pages);
     if let (Some(profiler), Some(before)) = (profiler.as_deref_mut(), before) {
@@ -272,12 +340,12 @@ fn convert_internal(
         }
     }
     let before = profiler.as_deref().map(Profiler::start);
-    algorithms::recognize_algorithms(&mut pages);
+    algorithms::recognize_algorithms(&mut pages, &layout_model_pages);
     if let (Some(profiler), Some(before)) = (profiler.as_deref_mut(), before) {
         profiler.record("geometry_algorithm_detection", before);
     }
     let before = profiler.as_deref().map(Profiler::start);
-    equations::recognize_display_equations(&mut pages);
+    equations::recognize_display_equations(&mut pages, &layout_model_pages);
     if let (Some(profiler), Some(before)) = (profiler.as_deref_mut(), before) {
         profiler.record("geometry_equation_detection", before);
     }
@@ -287,7 +355,7 @@ fn convert_internal(
         profiler.record("document_semantics", before);
     }
     let before = profiler.as_deref().map(Profiler::start);
-    lists::recognize_lists(&mut pages);
+    lists::recognize_lists(&mut pages, &layout_model_pages);
     if let (Some(profiler), Some(before)) = (profiler.as_deref_mut(), before) {
         profiler.record("geometry_list_detection", before);
     }
@@ -307,6 +375,7 @@ fn convert_internal(
         profiler.record("sentence_coordinates", before);
     }
     let before = profiler.as_deref().map(Profiler::start);
+    heading_sequences::promote_heading_sequences(&mut pages);
     heading_levels::normalize_heading_levels(&mut pages);
     #[cfg(feature = "xml")]
     if let Some(evidence) = xml_evidence.as_ref() {
@@ -328,7 +397,52 @@ fn convert_internal(
         pages,
         page_labels,
         structure,
+        front_matter,
+        layout_model,
+        layout_model_pages,
     })
+}
+
+/// The pages the layout model reads under [`ModelPages::Selected`]: every page of a document
+/// no longer than `budget`, else at most `budget` in priority order: the first page (title, authors, abstract), the bibliography's pages (from the
+/// last reference heading on), then pages whose rules' reading has tables or figures, fewest
+/// blocks of plain text first. Returned sorted, 1-based.
+pub fn select_model_pages(pages: &[Page], budget: usize) -> Vec<usize> {
+    if pages.len() <= budget {
+        return pages.iter().map(|page| page.number).collect();
+    }
+    let mut chosen = Vec::<usize>::new();
+    let take = |number: usize, chosen: &mut Vec<usize>| {
+        if chosen.len() < budget && !chosen.contains(&number) {
+            chosen.push(number);
+        }
+    };
+    if let Some(first) = pages.first() {
+        take(first.number, &mut chosen);
+    }
+    let reference_page = pages.iter().rposition(|page| {
+        page.blocks.iter().any(|block| match block {
+            Block::Heading { text, .. } => document_semantics::is_reference_heading(text),
+            Block::Paragraph { text, .. } => text.chars().count() <= 40 && document_semantics::is_reference_heading(text),
+            _ => false,
+        })
+    });
+    if let Some(start) = reference_page {
+        for page in &pages[start..] {
+            take(page.number, &mut chosen);
+        }
+    }
+    let mut busy: Vec<(usize, usize)> = pages
+        .iter()
+        .filter(|page| !page.images.is_empty() || page.blocks.iter().any(|b| matches!(b, Block::Table { .. })))
+        .map(|page| (page.blocks.iter().filter(|b| matches!(b, Block::Paragraph { .. })).count(), page.number))
+        .collect();
+    busy.sort();
+    for (_, number) in busy {
+        take(number, &mut chosen);
+    }
+    chosen.sort_unstable();
+    chosen
 }
 
 /// Many academic-paper figures are entirely vector content, so PDFium exposes
@@ -455,6 +569,11 @@ pub fn to_markdown(document: &Document) -> String {
                     if *rows == 0 || *columns == 0 {
                         continue;
                     }
+                    if needs_html_table(cells) {
+                        output.push_str(&html_table(*rows, *columns, cells));
+                        output.push_str("\n\n");
+                        continue;
+                    }
                     let mut grid = vec![vec![String::new(); *columns]; *rows];
                     for cell in cells {
                         if cell.row < *rows && cell.column < *columns {
@@ -538,7 +657,8 @@ pub fn to_markdown(document: &Document) -> String {
         }
     }
     if !notes.is_empty() {
-        output.push_str("\n\n## Notes\n\n");
+        // Note definitions after a rule, not under a heading the document never had.
+        output.push_str("\n\n---\n\n");
         for note in notes {
             output.push_str("[^");
             output.push_str(&note.id);
@@ -574,6 +694,76 @@ fn render_note_references(
         }
     }
     output
+}
+
+/// A pipe table cannot hold merged or multi-line cells, so those tables are written as an HTML
+/// table inside the Markdown.
+fn needs_html_table(cells: &[model::TableCell]) -> bool {
+    cells.iter().any(|cell| {
+        cell.row_span > 1 || cell.column_span > 1 || cell.text.trim().contains(['\n', '\r'])
+    })
+}
+
+fn html_table(rows: usize, columns: usize, cells: &[model::TableCell]) -> String {
+    let mut by_row: Vec<Vec<&model::TableCell>> = vec![Vec::new(); rows];
+    for cell in cells.iter().filter(|cell| cell.row < rows && cell.column < columns) {
+        by_row[cell.row].push(cell);
+    }
+    // A top cell spanning several rows makes all of them header rows.
+    let header_rows = by_row[0]
+        .iter()
+        .map(|cell| cell.row_span)
+        .max()
+        .unwrap_or(1)
+        .clamp(1, rows.saturating_sub(1).max(1));
+    let mut html = String::from("<table>\n");
+    for (index, row) in by_row.iter_mut().enumerate() {
+        row.sort_by_key(|cell| cell.column);
+        let tag = if index < header_rows { "th" } else { "td" };
+        if index == 0 {
+            html.push_str("<thead>\n");
+        } else if index == header_rows {
+            html.push_str("<tbody>\n");
+        }
+        html.push_str("<tr>");
+        for cell in row.iter() {
+            html.push('<');
+            html.push_str(tag);
+            let row_span = cell.row_span.min(rows - cell.row);
+            let column_span = cell.column_span.min(columns - cell.column);
+            if row_span > 1 {
+                html.push_str(&format!(" rowspan=\"{row_span}\""));
+            }
+            if column_span > 1 {
+                html.push_str(&format!(" colspan=\"{column_span}\""));
+            }
+            html.push('>');
+            let lines: Vec<String> = cell
+                .text
+                .lines()
+                .map(str::trim)
+                .filter(|line| !line.is_empty())
+                .map(escape_html_text)
+                .collect();
+            html.push_str(&lines.join("<br>"));
+            html.push_str("</");
+            html.push_str(tag);
+            html.push('>');
+        }
+        html.push_str("</tr>\n");
+        if index + 1 == header_rows {
+            html.push_str("</thead>\n");
+        }
+    }
+    if rows > header_rows {
+        html.push_str("</tbody>\n");
+    }
+    html.push_str("</table>");
+    html
+}
+
+fn escape_html_text(text: &str) -> String {
+    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
 
 fn escape_table_text(text: &str) -> String {
@@ -623,5 +813,33 @@ mod tests {
         assert_eq!(figures.len(), 1);
         assert_eq!(figures[0].y, 6.0);
         assert_eq!(figures[0].bottom(), 596.0);
+    }
+
+    fn cell(row: usize, column: usize, row_span: usize, column_span: usize, text: &str) -> model::TableCell {
+        model::TableCell { row, column, row_span, column_span, text: text.into(), bbox: BBox { x: 0.0, y: 0.0, width: 1.0, height: 1.0 } }
+    }
+
+    #[test]
+    fn plain_grids_stay_pipe_tables() {
+        let cells = vec![cell(0, 0, 1, 1, "a"), cell(0, 1, 1, 1, "b"), cell(1, 0, 1, 1, "1"), cell(1, 1, 1, 1, "2")];
+        assert!(!needs_html_table(&cells));
+    }
+
+    #[test]
+    fn merged_and_multi_line_cells_become_an_html_table() {
+        let cells = vec![
+            cell(0, 0, 2, 1, "Group"),
+            cell(0, 1, 1, 2, "Outcome"),
+            cell(1, 1, 1, 1, "n"),
+            cell(1, 2, 1, 1, "Mean\n(SD)"),
+            cell(2, 0, 1, 1, "A & B"),
+            cell(2, 1, 1, 1, "12"),
+            cell(2, 2, 1, 1, "3 < 4"),
+        ];
+        assert!(needs_html_table(&cells));
+        assert_eq!(
+            html_table(3, 3, &cells),
+            "<table>\n<thead>\n<tr><th rowspan=\"2\">Group</th><th colspan=\"2\">Outcome</th></tr>\n<tr><th>n</th><th>Mean<br>(SD)</th></tr>\n</thead>\n<tbody>\n<tr><td>A &amp; B</td><td>12</td><td>3 &lt; 4</td></tr>\n</tbody>\n</table>"
+        );
     }
 }

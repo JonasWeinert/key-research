@@ -10,7 +10,7 @@ use serde_json::Value as Json;
 #[serde(rename_all = "camelCase")]
 pub struct SourceAnalysis {
     pub source_id: String,
-    /// layout-onnx | layout | pdfium | text
+    /// layout-v4 | layout-onnx (V3) | layout | pdfium | text
     pub engine: String,
     pub analyzed_at: i64,
     /// pending | detecting | resolving | done | none | failed

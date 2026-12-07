@@ -1,95 +1,76 @@
 use crate::model::{BBox, Block, ListItem, Page, TextLine};
 
-pub(crate) fn recognize_lists(pages: &mut [Page]) {
+/// Lists the rules find in paragraphs, on the pages the layout model did not read (there its
+/// regions decide; see `regions.rs`).
+pub(crate) fn recognize_lists(pages: &mut [Page], model_pages: &[usize]) {
     for page in pages {
+        if model_pages.contains(&page.number) {
+            continue;
+        }
         let mut rebuilt = Vec::with_capacity(page.blocks.len());
         for block in std::mem::take(&mut page.blocks) {
             let Block::Paragraph { bbox, text, lines } = block else {
                 rebuilt.push(block);
                 continue;
             };
-            if lines.len() < 2
-                || page
-                    .images
-                    .iter()
-                    .any(|image| containment(bbox, *image) > 0.75)
-            {
+            if page.images.iter().any(|image| containment(bbox, *image) > 0.75) {
                 rebuilt.push(Block::Paragraph { bbox, text, lines });
                 continue;
             }
-            let starts: Vec<(usize, Marker)> = lines
-                .iter()
-                .enumerate()
-                .filter_map(|(index, line)| parse_marker(&line.text).map(|marker| (index, marker)))
-                .collect();
-            if !credible_sequence(&starts, &lines) {
-                rebuilt.push(Block::Paragraph { bbox, text, lines });
-                continue;
-            }
-            let first = starts[0].0;
-            if first > 0 {
-                rebuilt.push(paragraph(lines[..first].to_vec()));
-            }
-            let mut indents: Vec<f32> = starts
-                .iter()
-                .map(|(index, _)| lines[*index].bbox.x)
-                .collect();
-            indents.sort_by(f32::total_cmp);
-            indents.dedup_by(|a, b| (*a - *b).abs() <= 8.0);
-            let mut items = Vec::new();
-            for (position, (start, marker)) in starts.iter().enumerate() {
-                let end = starts
-                    .get(position + 1)
-                    .map(|entry| entry.0)
-                    .unwrap_or(lines.len());
-                let item_lines = lines[*start..end].to_vec();
-                let item_bbox = item_lines
-                    .iter()
-                    .map(|line| line.bbox)
-                    .reduce(BBox::union)
-                    .unwrap();
-                let mut item_text = strip_marker(&item_lines[0].text, marker.bytes).to_owned();
-                for line in item_lines.iter().skip(1) {
-                    join_text(&mut item_text, &line.text);
+            match list_from_lines(&lines) {
+                Some((before, list)) => {
+                    if !before.is_empty() {
+                        rebuilt.push(paragraph(before));
+                    }
+                    rebuilt.push(list);
                 }
-                let level = indents
-                    .iter()
-                    .position(|x| (lines[*start].bbox.x - *x).abs() <= 8.0)
-                    .unwrap_or(0);
-                items.push(ListItem {
-                    marker: marker.text.clone(),
-                    level,
-                    text: item_text.trim().to_owned(),
-                    bbox: item_bbox,
-                    lines: item_lines,
-                });
+                None => rebuilt.push(Block::Paragraph { bbox, text, lines }),
             }
-            let list_bbox = items
-                .iter()
-                .map(|item| item.bbox)
-                .reduce(BBox::union)
-                .unwrap();
-            let ordered =
-                starts.iter().filter(|(_, marker)| marker.ordered).count() * 2 >= starts.len();
-            let list_lines = items
-                .iter()
-                .flat_map(|item| item.lines.clone())
-                .collect::<Vec<_>>();
-            let list_text = items
-                .iter()
-                .map(|item| item.text.as_str())
-                .collect::<Vec<_>>()
-                .join(" ");
-            rebuilt.push(Block::List {
-                bbox: list_bbox,
-                ordered,
-                text: list_text,
-                lines: list_lines,
-                items,
-            });
         }
         page.blocks = rebuilt;
     }
+}
+
+/// Whether a line starts with a list marker (a bullet, "1.", "(a)", "iv)").
+pub(crate) fn starts_with_marker(line: &TextLine) -> bool {
+    parse_marker(&line.text).is_some()
+}
+
+/// The list in `lines`, when at least two lines start a credible run of markers: the lines
+/// before the first marker, and the list from there to the end.
+pub(crate) fn list_from_lines(lines: &[TextLine]) -> Option<(Vec<TextLine>, Block)> {
+    if lines.len() < 2 {
+        return None;
+    }
+    let starts: Vec<(usize, Marker)> = lines
+        .iter()
+        .enumerate()
+        .filter_map(|(index, line)| parse_marker(&line.text).map(|marker| (index, marker)))
+        .collect();
+    if !credible_sequence(&starts, lines) {
+        return None;
+    }
+    let first = starts[0].0;
+    let mut indents: Vec<f32> = starts.iter().map(|(index, _)| lines[*index].bbox.x).collect();
+    indents.sort_by(f32::total_cmp);
+    indents.dedup_by(|a, b| (*a - *b).abs() <= 8.0);
+    let mut items = Vec::new();
+    for (position, (start, marker)) in starts.iter().enumerate() {
+        let end = starts.get(position + 1).map(|entry| entry.0).unwrap_or(lines.len());
+        let item_lines = lines[*start..end].to_vec();
+        let item_bbox = item_lines.iter().map(|line| line.bbox).reduce(BBox::union).unwrap();
+        let mut item_text = strip_marker(&item_lines[0].text, marker.bytes).to_owned();
+        for line in item_lines.iter().skip(1) {
+            join_text(&mut item_text, &line.text);
+        }
+        let level = indents.iter().position(|x| (lines[*start].bbox.x - *x).abs() <= 8.0).unwrap_or(0);
+        items.push(ListItem { marker: marker.text.clone(), level, text: item_text.trim().to_owned(), bbox: item_bbox, lines: item_lines });
+    }
+    let bbox = items.iter().map(|item| item.bbox).reduce(BBox::union).unwrap();
+    let ordered = starts.iter().filter(|(_, marker)| marker.ordered).count() * 2 >= starts.len();
+    let list_lines = items.iter().flat_map(|item| item.lines.clone()).collect::<Vec<_>>();
+    let text = items.iter().map(|item| item.text.as_str()).collect::<Vec<_>>().join(" ");
+    Some((lines[..first].to_vec(), Block::List { bbox, ordered, text, lines: list_lines, items }))
 }
 
 #[derive(Clone, Debug)]

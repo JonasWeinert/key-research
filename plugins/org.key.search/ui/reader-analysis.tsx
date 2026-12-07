@@ -32,6 +32,7 @@ export interface AnalysisReport {
   job?: IndexJob | null;
 }
 const ENGINES: Record<string, string> = {
+  "layout-v4": "Layout analysis with the layout model",
   "layout-onnx": "Layout analysis with the layout model",
   layout: "Layout analysis",
   pdfium: "Plain PDF text",

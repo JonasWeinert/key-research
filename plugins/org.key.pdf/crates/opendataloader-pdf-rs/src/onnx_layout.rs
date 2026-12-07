@@ -1,4 +1,9 @@
-//! Native PP-DocLayoutV3 inference and conservative fusion with the PDF-native result.
+//! Native PP-DocLayout inference (V4 int8, and the V3 export an older Key downloaded) and its
+//! fusion with the PDF-native result.
+//!
+//! V4 gives every box a reading rank (`Detection::order`); pages with V4 results are assembled
+//! region by region (`regions.rs`). V3 has no usable order and is only reconciled into the
+//! rules' blocks (`reconcile`).
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -16,59 +21,94 @@ use crate::model::{BBox, Block, Page, SemanticRegion};
 const INPUT: i64 = 800;
 const MEAN: [f32; 3] = [0.485, 0.456, 0.406];
 const STD: [f32; 3] = [0.229, 0.224, 0.225];
+/// V4 boxes below this score are not kept (per-class thresholds apply on top, `threshold`).
+const V4_FLOOR: f32 = 0.40;
+
+/// The 25 PP-DocLayout classes (V3 and V4 share them), by class id.
+pub const LABELS: [&str; 25] = [
+    "abstract",
+    "algorithm",
+    "aside_text",
+    "chart",
+    "content",
+    "display_formula",
+    "doc_title",
+    "figure_title",
+    "footer",
+    "footer_image",
+    "footnote",
+    "formula_number",
+    "header",
+    "header_image",
+    "image",
+    "inline_formula",
+    "number",
+    "paragraph_title",
+    "reference",
+    "reference_content",
+    "seal",
+    "table",
+    "text",
+    "vertical_text",
+    "vision_footnote",
+];
 
 #[derive(Clone, Debug)]
 pub struct Detection {
     pub class_id: i32,
     pub score: f32,
     pub bbox: BBox,
+    /// The box's reading rank on its page (V4); None for V3, whose order is not used.
+    pub order: Option<u32>,
 }
 
+impl Detection {
+    pub fn label(&self) -> &'static str {
+        usize::try_from(self.class_id).ok().and_then(|i| LABELS.get(i)).copied().unwrap_or("unknown")
+    }
+}
+
+/// Which model a file is, told apart by its inputs and outputs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ModelKind {
+    /// PP-DocLayoutV3, Paddle export: `image`, `im_shape`, `scale_factor` in, an [N, 6+] matrix out.
+    V3,
+    /// PP-DocLayoutV4, Hugging Face export: `pixel_values` in; logits, boxes and order heads out.
+    V4,
+}
+
+/// The model's results for one page (1-based), boxes in points, y down.
+pub type PageDetectionMap = HashMap<usize, Vec<Detection>>;
+
+/// Runs the model on the document's pages (all, or `selected_pages`, 1-based).
 pub fn detect_document(
     path: &Path,
     password: Option<&str>,
     selected_pages: Option<&[usize]>,
     model: &Path,
 ) -> Result<HashMap<usize, Vec<Detection>>> {
-    let mut engine = Engine::open(model)?;
+    detect_document_with_kind(path, password, selected_pages, model).map(|(found, _)| found)
+}
+
+/// `detect_document`, also saying which model the file was (None when no page was read).
+pub fn detect_document_with_kind(
+    path: &Path,
+    password: Option<&str>,
+    selected_pages: Option<&[usize]>,
+    model: &Path,
+) -> Result<(HashMap<usize, Vec<Detection>>, Option<ModelKind>)> {
     let pdfium = bind_pdfium()?;
     let document = pdfium.load_pdf_from_file(path, password)?;
-    let mut result = HashMap::new();
     let count = document.pages().len() as usize;
-    for index in document.pages().as_range() {
-        crate::report_progress("layout-model", index as usize, count);
-        let number = index as usize + 1;
-        if selected_pages.is_some_and(|pages| !pages.contains(&number)) {
-            continue;
-        }
-        let page = document.pages().get(index)?;
-        let width = page.width().value;
-        let height = page.height().value;
-        // 200 DPI, matching the Java main-app detector. The model itself is
-        // 800x800; this preserves small text/rules before downsampling.
-        // Measured against 100 DPI: it saves about 30 MB of the helper's peak but changes the
-        // blocks found on 2 of 5 test papers, so the resolution stays.
-        let bitmap =
-            page.render_with_config(&PdfRenderConfig::new().scale_page_by_factor(200.0 / 72.0))?;
-        let rgba = bitmap.as_rgba_bytes();
-        let detections = engine.infer(&rgba, bitmap.width() as u32, bitmap.height() as u32)?;
-        let sx = width / bitmap.width() as f32;
-        let sy = height / bitmap.height() as f32;
-        result.insert(
-            number,
-            detections
-                .into_iter()
-                .map(|mut detection| {
-                    detection.bbox.x *= sx;
-                    detection.bbox.width *= sx;
-                    detection.bbox.y *= sy;
-                    detection.bbox.height *= sy;
-                    detection
-                })
-                .collect(),
-        );
-    }
-    Ok(result)
+    let pages: Vec<usize> = (1..=count)
+        .filter(|number| selected_pages.is_none_or(|pages| pages.contains(number)))
+        .collect();
+    drop(document);
+    let mut result = HashMap::new();
+    let kind = detect_pages_reporting(path, password, &pages, model, count, |found| {
+        result.insert(found.number, found.detections);
+    })?;
+    Ok((result, kind))
 }
 
 /// One page's detections with its size in points (bboxes are in points, y down).
@@ -81,22 +121,36 @@ pub struct PageDetections {
 }
 
 /// The model on `pages` (1-based) in the order given, one at a time, each handed to `each` as
-/// soon as it is done (reading mode inserts figures and tables as pages come in). Same
-/// rendering and thresholds as `detect_document`.
-pub fn detect_pages(path: &Path, password: Option<&str>, pages: &[usize], model: &Path, mut each: impl FnMut(PageDetections)) -> Result<()> {
+/// soon as it is done (reading mode inserts figures and tables as pages come in).
+pub fn detect_pages(path: &Path, password: Option<&str>, pages: &[usize], model: &Path, each: impl FnMut(PageDetections)) -> Result<()> {
+    detect_pages_reporting(path, password, pages, model, pages.len(), each).map(|_| ())
+}
+
+fn detect_pages_reporting(
+    path: &Path,
+    password: Option<&str>,
+    pages: &[usize],
+    model: &Path,
+    total: usize,
+    mut each: impl FnMut(PageDetections),
+) -> Result<Option<ModelKind>> {
+    if pages.is_empty() {
+        return Ok(None);
+    }
     let mut engine = Engine::open(model)?;
     let pdfium = bind_pdfium()?;
     let document = pdfium.load_pdf_from_file(path, password)?;
     let count = document.pages().len() as usize;
     for (done, &number) in pages.iter().enumerate() {
-        crate::report_progress("layout-model", done, pages.len());
+        crate::report_progress("layout-model", done, total.max(pages.len()));
         if number == 0 || number > count {
             continue;
         }
         let page = document.pages().get((number - 1) as _)?;
         let width = page.width().value;
         let height = page.height().value;
-        let bitmap = page.render_with_config(&PdfRenderConfig::new().scale_page_by_factor(200.0 / 72.0))?;
+        let scale = engine.render_scale(width, height);
+        let bitmap = page.render_with_config(&PdfRenderConfig::new().scale_page_by_factor(scale))?;
         let rgba = bitmap.as_rgba_bytes();
         let detections = engine.infer(&rgba, bitmap.width() as u32, bitmap.height() as u32)?;
         let sx = width / bitmap.width() as f32;
@@ -113,7 +167,7 @@ pub fn detect_pages(path: &Path, password: Option<&str>, pages: &[usize], model:
             .collect();
         each(PageDetections { number, width, height, detections });
     }
-    Ok(())
+    Ok(Some(engine.kind))
 }
 
 /// What a detection is, when it is confident enough to use: "Figure", "Table" or "Caption".
@@ -131,20 +185,37 @@ pub fn accepted_role(detection: &Detection) -> Option<&'static str> {
 
 struct Engine {
     session: Session,
-    image: String,
-    shape: String,
-    scale: String,
+    kind: ModelKind,
+    /// V3: image, im_shape, scale_factor. V4: pixel_values.
+    inputs: Vec<String>,
+}
+
+/// The thread count for a session: `KEY_LAYOUT_THREADS` when set (the host caps background
+/// work), else the performance cores (efficiency cores slow every layout model down: 8 threads
+/// beat all 12 on an M2 Max).
+fn threads() -> Option<usize> {
+    std::env::var("KEY_LAYOUT_THREADS")
+        .ok()
+        .and_then(|t| t.parse::<usize>().ok())
+        .filter(|t| *t > 0)
+        .or_else(performance_cores)
+}
+
+fn performance_cores() -> Option<usize> {
+    if !cfg!(target_os = "macos") {
+        return None;
+    }
+    let out = std::process::Command::new("/usr/sbin/sysctl").args(["-n", "hw.perflevel0.physicalcpu"]).output().ok()?;
+    String::from_utf8(out.stdout).ok()?.trim().parse::<usize>().ok().filter(|n| *n > 0)
 }
 
 impl Engine {
     fn open(path: &Path) -> Result<Self> {
         let mut builder = Session::builder().map_err(ort_error)?;
-        // Keep the distributable converter deterministic and portable. The
-        // Core ML provider currently rejects this graph on some macOS/ORT
-        // combinations during model compilation; CPU EP is available on all
-        // supported desktop targets and is the benchmarked baseline.
+        // CPU only: Core ML gains nothing measurable on these graphs and returns broken results
+        // for the int8 one on the Neural Engine (experiments, 2026-12-07).
         // No CPU arena and no memory-pattern planning: the helper's peak drops from ~1.36 GB
-        // to ~0.98 GB at the same speed (scripts/bench-host.cjs), which matters on 8 GB
+        // to ~0.98 GB at the same speed with V3 (scripts/bench-host.cjs), which matters on 8 GB
         // machines indexing in the background.
         builder = builder
             .with_execution_providers([ort::ep::CPU::default().with_arena_allocator(false).build()])
@@ -154,58 +225,205 @@ impl Engine {
         builder = builder
             .with_optimization_level(GraphOptimizationLevel::Level3)
             .map_err(ort_error)?;
-        // Background callers (library indexing) cap the threads so the machine stays responsive.
-        if let Some(threads) = std::env::var("KEY_LAYOUT_THREADS").ok().and_then(|t| t.parse::<usize>().ok()).filter(|t| *t > 0) {
+        if let Some(threads) = threads() {
             builder = builder.with_intra_threads(threads).map_err(ort_error)?;
         }
         let session = builder
             .commit_from_file(path)
             .map_err(ort_error)
             .with_context(|| format!("load ONNX model {}", path.display()))?;
-        let names: Vec<String> = session
-            .inputs()
-            .iter()
-            .map(|v| v.name().to_owned())
-            .collect();
-        Ok(Self {
-            image: input_name(&names, &["image"], 0),
-            shape: input_name(&names, &["im_shape", "shape"], 1),
-            scale: input_name(&names, &["scale_factor", "scale"], 2),
-            session,
-        })
+        let names: Vec<String> = session.inputs().iter().map(|v| v.name().to_owned()).collect();
+        let outputs: Vec<String> = session.outputs().iter().map(|v| v.name().to_owned()).collect();
+        let v4 = names.iter().any(|n| n.contains("pixel_values"))
+            || outputs.iter().any(|n| n.contains("successor_order") || n.contains("relative_order"));
+        let (kind, inputs) = if v4 {
+            (ModelKind::V4, vec![input_name(&names, &["pixel_values"], 0)])
+        } else {
+            (
+                ModelKind::V3,
+                vec![
+                    input_name(&names, &["image"], 0),
+                    input_name(&names, &["im_shape", "shape"], 1),
+                    input_name(&names, &["scale_factor", "scale"], 2),
+                ],
+            )
+        };
+        Ok(Self { session, kind, inputs })
+    }
+
+    /// The render scale (pixels per point). V3: 200 DPI, as the Java detector (measured against
+    /// 100 DPI it changes the blocks found on 2 of 5 test papers). V4: about 1600 pixels on the
+    /// longest edge, then an area-averaged 800x800 (close to upstream's bicubic resize).
+    fn render_scale(&self, width: f32, height: f32) -> f32 {
+        match self.kind {
+            ModelKind::V3 => 200.0 / 72.0,
+            ModelKind::V4 => (1600.0 / width.max(height).max(1.0)).clamp(1.0, 200.0 / 72.0),
+        }
     }
 
     fn infer(&mut self, rgba: &[u8], width: u32, height: u32) -> Result<Vec<Detection>> {
+        match self.kind {
+            ModelKind::V3 => self.infer_v3(rgba, width, height),
+            ModelKind::V4 => self.infer_v4(rgba, width, height),
+        }
+    }
+
+    fn infer_v3(&mut self, rgba: &[u8], width: u32, height: u32) -> Result<Vec<Detection>> {
         let resized = resize_nearest(rgba, width, height, INPUT as u32, INPUT as u32);
         let chw = normalize(&resized);
         let feeds: Vec<(String, Value)> = vec![
+            (self.inputs[0].clone(), Value::from(Tensor::from_array(([1_i64, 3, INPUT, INPUT], chw)).map_err(ort_error)?)),
+            (self.inputs[1].clone(), Value::from(Tensor::from_array(([1_i64, 2], vec![INPUT as f32, INPUT as f32])).map_err(ort_error)?)),
             (
-                self.image.clone(),
-                Value::from(
-                    Tensor::from_array(([1_i64, 3, INPUT, INPUT], chw)).map_err(ort_error)?,
-                ),
-            ),
-            (
-                self.shape.clone(),
-                Value::from(
-                    Tensor::from_array(([1_i64, 2], vec![INPUT as f32, INPUT as f32]))
-                        .map_err(ort_error)?,
-                ),
-            ),
-            (
-                self.scale.clone(),
-                Value::from(
-                    Tensor::from_array((
-                        [1_i64, 2],
-                        vec![INPUT as f32 / height as f32, INPUT as f32 / width as f32],
-                    ))
-                    .map_err(ort_error)?,
-                ),
+                self.inputs[2].clone(),
+                Value::from(Tensor::from_array(([1_i64, 2], vec![INPUT as f32 / height as f32, INPUT as f32 / width as f32])).map_err(ort_error)?),
             ),
         ];
         let outputs = self.session.run(feeds).map_err(ort_error)?;
         parse_outputs(&outputs, width as f32, height as f32)
     }
+
+    fn infer_v4(&mut self, rgba: &[u8], width: u32, height: u32) -> Result<Vec<Detection>> {
+        let chw = resize_area_unit(rgba, width as usize, height as usize, INPUT as usize);
+        let feeds: Vec<(String, Value)> =
+            vec![(self.inputs[0].clone(), Value::from(Tensor::from_array(([1_i64, 3, INPUT, INPUT], chw)).map_err(ort_error)?))];
+        let outputs = self.session.run(feeds).map_err(ort_error)?;
+        parse_v4(&outputs, width as f32, height as f32)
+    }
+}
+
+fn floats(outputs: &SessionOutputs<'_>, hint: &str) -> Result<(Vec<i64>, Vec<f32>)> {
+    let name = outputs
+        .keys()
+        .find(|k| k.contains(hint))
+        .map(str::to_owned)
+        .with_context(|| format!("the layout model has no {hint} output"))?;
+    let value = &outputs[name.as_str()];
+    if let Ok((shape, data)) = value.try_extract_tensor::<f32>() {
+        return Ok((shape.to_vec(), data.to_vec()));
+    }
+    let (shape, data) = value.try_extract_tensor::<f16>().map_err(ort_error)?;
+    Ok((shape.to_vec(), data.iter().map(|v| f32::from(*v)).collect()))
+}
+
+/// V4 (Hugging Face export): sigmoid scores, top-k over query × class as transformers does, the
+/// best class per query, and the reading order decoded over the kept queries
+/// (`model_order::reading_order`). Boxes come back in source pixels.
+fn parse_v4(outputs: &SessionOutputs<'_>, width: f32, height: f32) -> Result<Vec<Detection>> {
+    let (_, logits) = floats(outputs, "logits")?;
+    let (_, boxes) = floats(outputs, "pred_boxes")?;
+    let (shape, relative) = floats(outputs, "relative")?;
+    let (_, successor) = floats(outputs, "successor")?;
+    let queries = *shape.last().context("order head without a shape")? as usize;
+    if queries == 0 || logits.len() % queries != 0 || boxes.len() < queries * 10 || relative.len() < queries * queries || successor.len() < queries * queries {
+        anyhow::bail!("unexpected PP-DocLayoutV4 output sizes");
+    }
+    let classes = logits.len() / queries;
+    let decoded = decode_v4(&logits, &boxes, &relative, &successor, queries, classes, V4_FLOOR);
+    Ok(decoded
+        .into_iter()
+        .filter_map(|(class_id, score, quad, order)| {
+            let xs = [quad[0], quad[2], quad[4], quad[6]];
+            let ys = [quad[1], quad[3], quad[5], quad[7]];
+            let x1 = xs.iter().copied().fold(f32::INFINITY, f32::min).clamp(0.0, 1.0) * width;
+            let x2 = xs.iter().copied().fold(f32::NEG_INFINITY, f32::max).clamp(0.0, 1.0) * width;
+            let y1 = ys.iter().copied().fold(f32::INFINITY, f32::min).clamp(0.0, 1.0) * height;
+            let y2 = ys.iter().copied().fold(f32::NEG_INFINITY, f32::max).clamp(0.0, 1.0) * height;
+            (x2 > x1 && y2 > y1).then_some(Detection {
+                class_id: class_id as i32,
+                score,
+                bbox: BBox { x: x1, y: y1, width: x2 - x1, height: y2 - y1 },
+                order: Some(order as u32),
+            })
+        })
+        .collect())
+}
+
+/// The kept boxes as (class, score, normalised quad TL TR BR BL, reading rank), in reading
+/// order. One box per query: its best class (a query above the floor under two labels keeps the
+/// higher). Pure, for tests.
+pub(crate) fn decode_v4(
+    logits: &[f32],
+    boxes: &[f32],
+    relative: &[f32],
+    successor: &[f32],
+    queries: usize,
+    classes: usize,
+    floor: f32,
+) -> Vec<(usize, f32, [f32; 8], usize)> {
+    let sigmoid = |x: f32| 1.0 / (1.0 + (-x).exp());
+    let mut best: Vec<(usize, usize, f32)> = (0..queries)
+        .filter_map(|query| {
+            let row = &logits[query * classes..query * classes + classes];
+            let (class_id, logit) = row.iter().copied().enumerate().max_by(|a, b| a.1.total_cmp(&b.1))?;
+            let score = sigmoid(logit);
+            (score >= floor && score.is_finite()).then_some((query, class_id, score))
+        })
+        .collect();
+    best.sort_by_key(|(query, _, _)| *query);
+    let n = best.len();
+    let mut rel = vec![0f32; n * n];
+    let mut suc = vec![0f32; n * n];
+    for (a, (qa, _, _)) in best.iter().enumerate() {
+        for (b, (qb, _, _)) in best.iter().enumerate() {
+            rel[a * n + b] = relative[qa * queries + qb];
+            suc[a * n + b] = successor[qa * queries + qb];
+        }
+    }
+    let ranks = crate::model_order::reading_order(&rel, &suc, n);
+    let mut out: Vec<(usize, f32, [f32; 8], usize)> = best
+        .iter()
+        .enumerate()
+        .map(|(index, (query, class_id, score))| {
+            let b = &boxes[query * 10..query * 10 + 10];
+            let mut quad = [0f32; 8];
+            for k in 0..4 {
+                quad[k * 2] = b[0] + b[2 + k * 2] - 0.5;
+                quad[k * 2 + 1] = b[1] + b[3 + k * 2] - 0.5;
+            }
+            (*class_id, *score, quad, ranks[index])
+        })
+        .collect();
+    out.sort_by_key(|d| d.3);
+    out
+}
+
+/// RGBA to 800x800 CHW floats in [0, 1], aspect not kept, each output pixel the mean of the
+/// source pixels it covers (the page is rendered larger than the input).
+fn resize_area_unit(rgba: &[u8], w: usize, h: usize, n: usize) -> Vec<f32> {
+    let plane = n * n;
+    let mut out = vec![0f32; plane * 3];
+    if w == 0 || h == 0 {
+        return out;
+    }
+    let spans = |size: usize| -> Vec<(usize, usize)> {
+        (0..n)
+            .map(|i| {
+                let a = i * size / n;
+                let b = ((i + 1) * size / n).max(a + 1).min(size);
+                (a.min(size - 1), b)
+            })
+            .collect()
+    };
+    let (xs, ys) = (spans(w), spans(h));
+    for (y, &(y0, y1)) in ys.iter().enumerate() {
+        for (x, &(x0, x1)) in xs.iter().enumerate() {
+            let mut sum = [0u32; 3];
+            for sy in y0..y1 {
+                let row = &rgba[(sy * w + x0) * 4..(sy * w + x1) * 4];
+                for px in row.chunks_exact(4) {
+                    sum[0] += px[0] as u32;
+                    sum[1] += px[1] as u32;
+                    sum[2] += px[2] as u32;
+                }
+            }
+            let count = ((y1 - y0) * (x1 - x0)).max(1) as f32 * 255.0;
+            for c in 0..3 {
+                out[c * plane + y * n + x] = sum[c] as f32 / count;
+            }
+        }
+    }
+    out
 }
 
 fn parse_outputs(outputs: &SessionOutputs<'_>, width: f32, height: f32) -> Result<Vec<Detection>> {
@@ -267,6 +485,7 @@ fn parse_outputs(outputs: &SessionOutputs<'_>, width: f32, height: f32) -> Resul
             result.push(Detection {
                 class_id: row[0].round() as i32,
                 score,
+                order: None,
                 bbox: BBox {
                     x: x1,
                     y: y1,
@@ -329,7 +548,7 @@ pub fn reconcile(pages: &mut [Page], detections: &HashMap<usize, Vec<Detection>>
                     role: role.into(),
                     bbox: d.bbox,
                     confidence: d.score,
-                    source: "onnx:pp-doclayoutv3".into(),
+                    source: "onnx:pp-doclayout".into(),
                     alt_text: None,
                     label: None,
                     caption: None,
@@ -821,6 +1040,40 @@ mod tests {
     }
 
     #[test]
+    fn v4_keeps_each_querys_best_class_above_the_floor_in_reading_order() {
+        // 3 queries, 2 classes (text = 0, title = 1). Query 1 is below the floor.
+        let logits = vec![
+            -4.0, 3.0, // query 0: title
+            -4.0, -4.0, // query 1: nothing
+            2.0, 1.0, // query 2: text
+        ];
+        let mut boxes = vec![0f32; 30];
+        // centre (0.5, 0.2) with corners ±0.1 / ±0.05 for query 0; (0.5, 0.6) for query 2.
+        let quad = |cx: f32, cy: f32| [cx, cy, 0.4, 0.45, 0.6, 0.45, 0.6, 0.55, 0.4, 0.55];
+        boxes[..10].copy_from_slice(&quad(0.5, 0.2));
+        boxes[20..30].copy_from_slice(&quad(0.5, 0.6));
+        // Query 2 is read before query 0.
+        let mut relative = vec![0f32; 9];
+        relative[2 * 3] = 5.0;
+        relative[2] = -5.0;
+        let mut successor = vec![-10f32; 9];
+        successor[2 * 3] = 5.0;
+        let kept = decode_v4(&logits, &boxes, &relative, &successor, 3, 2, 0.4);
+        assert_eq!(kept.iter().map(|k| (k.0, k.3)).collect::<Vec<_>>(), [(0, 0), (1, 1)]);
+        // Corner = centre + offset - 0.5.
+        let (_, _, q, _) = kept[1];
+        assert!((q[0] - 0.4).abs() < 1e-6 && (q[1] - 0.15).abs() < 1e-6, "{q:?}");
+    }
+
+    #[test]
+    fn area_resize_averages_and_scales_to_unit() {
+        // 2x2 white/black checker to 1x1: mean grey.
+        let rgba = [255, 255, 255, 255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255, 255];
+        let out = resize_area_unit(&rgba, 2, 2, 1);
+        assert!(out.iter().all(|v| (*v - 0.5).abs() < 1e-6), "{out:?}");
+    }
+
+    #[test]
     fn overlap_and_thresholds_are_conservative() {
         let a = BBox {
             x: 0.0,
@@ -850,6 +1103,7 @@ mod tests {
                 width: 320.0,
                 height: 220.0,
             },
+            order: None,
         };
         let mut sparse = test_page(vec![table(20, 10, 15)]);
         reconcile_table_regions(&mut sparse, &[&figure]);
@@ -871,6 +1125,7 @@ mod tests {
                 width: 500.0,
                 height: 220.0,
             },
+            order: None,
         };
         let mut page = test_page(vec![table(10, 3, 30)]);
         reconcile_table_regions(&mut page, &[&prior]);

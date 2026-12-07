@@ -942,10 +942,10 @@ mod tests {
             block(2, "paragraph", q(LEFT, 0.1, 0.4, 0.2), &["A last page."]),
         ];
         let pages = vec![
-            LayoutPage { page: 0, width: 600.0, height: 800.0, images: vec![q(LEFT, 0.38, 0.4, 0.11)] },
-            LayoutPage { page: 1, width: 600.0, height: 800.0, images: vec![] },
+            LayoutPage { page: 0, width: 600.0, height: 800.0, images: vec![q(LEFT, 0.38, 0.4, 0.11)], model: false },
+            LayoutPage { page: 1, width: 600.0, height: 800.0, images: vec![], model: false },
         ];
-        Layout { engine: "layout".into(), page_count: 3, markdown: String::new(), blocks, pages }
+        Layout { engine: "layout".into(), page_count: 3, markdown: String::new(), blocks, pages, front: None }
     }
 
     #[test]
@@ -984,13 +984,13 @@ mod tests {
         let prose = "Funding came from the trust. The authors thank the nurses who took part in the study. Data are available on request from the authors. ".repeat(4);
         let inside = q(0.1, 0.1, 0.8, 0.3);
         let blocks = vec![block(0, "table", inside, &[prose.as_str()]), block(0, "paragraph", q(0.1, 0.1, 0.8, 0.29), &[prose.as_str()])];
-        let doc = assemble(&Layout { engine: "layout".into(), page_count: 1, markdown: String::new(), blocks, pages: vec![] });
+        let doc = assemble(&Layout { engine: "layout".into(), page_count: 1, markdown: String::new(), blocks, pages: vec![], front: None });
         assert_eq!(doc.items.iter().map(|i| i.kind.as_str()).collect::<Vec<_>>(), ["paragraph"]);
         let alone = vec![block(0, "table", inside, &[prose.as_str()])];
-        let doc = assemble(&Layout { engine: "layout".into(), page_count: 1, markdown: String::new(), blocks: alone, pages: vec![] });
+        let doc = assemble(&Layout { engine: "layout".into(), page_count: 1, markdown: String::new(), blocks: alone, pages: vec![], front: None });
         assert!(doc.items[0].kind == "paragraph" && doc.items[0].crop.is_none());
         let cells = vec![block(0, "table", inside, &["Year Income 2020 10 2021 12 2022 14"])];
-        assert_eq!(assemble(&Layout { engine: "layout".into(), page_count: 1, markdown: String::new(), blocks: cells, pages: vec![] }).items[0].kind, "table");
+        assert_eq!(assemble(&Layout { engine: "layout".into(), page_count: 1, markdown: String::new(), blocks: cells, pages: vec![], front: None }).items[0].kind, "table");
     }
 
     #[test]
@@ -1000,7 +1000,7 @@ mod tests {
             block(0, "paragraph", q(0.9, 0.1, 0.02, 0.02), &["1"]),
             block(0, "paragraph", q(0.1, 0.15, 0.8, 0.03), &["Further evidence supports it."]),
         ];
-        let doc = assemble(&Layout { engine: "layout".into(), page_count: 1, markdown: String::new(), blocks, pages: vec![] });
+        let doc = assemble(&Layout { engine: "layout".into(), page_count: 1, markdown: String::new(), blocks, pages: vec![], front: None });
         assert_eq!(doc.items.iter().map(|i| i.text.as_str()).collect::<Vec<_>>(), ["Prior work established the first result 1", "Further evidence supports it."]);
     }
 
@@ -1020,10 +1020,10 @@ mod tests {
 
     #[test]
     fn says_when_there_is_nothing_to_read() {
-        let empty = Layout { engine: "layout".into(), page_count: 4, markdown: String::new(), blocks: vec![], pages: vec![] };
+        let empty = Layout { engine: "layout".into(), page_count: 4, markdown: String::new(), blocks: vec![], pages: vec![], front: None };
         assert_eq!(assemble(&empty).quality.level, "empty");
         let maths: Vec<LayoutBlock> = (0..30).map(|i| block(i / 10, "paragraph", q(0.1, 0.1 + (i % 10) as f32 * 0.08, 0.8, 0.05), &["∑ αβ ∫ ∂x/∂y ≤ ∞ ∀ε>0 ∃δ"])).collect();
-        let doc = assemble(&Layout { engine: "layout".into(), page_count: 3, markdown: String::new(), blocks: maths, pages: vec![] });
+        let doc = assemble(&Layout { engine: "layout".into(), page_count: 3, markdown: String::new(), blocks: maths, pages: vec![], front: None });
         assert_eq!(doc.quality.level, "poor");
     }
 

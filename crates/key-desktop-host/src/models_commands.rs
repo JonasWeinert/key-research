@@ -15,8 +15,9 @@ use std::path::PathBuf;
 
 use super::json_output;
 
-/// The engine a PDF analysed with the layout model records.
-const LAYOUT_ENGINE: &str = "layout-onnx";
+/// The engine a PDF analysed with the layout model (V4) records; PDFs read by V3 count as
+/// outdated and are re-read once V4 is in.
+const LAYOUT_ENGINE: &str = "layout-v4";
 
 pub fn models() -> key_models::Models {
     key_models::Models::from_env()
@@ -32,6 +33,8 @@ fn after_ready(store: &Store, indexer: &Indexer, id: &str) -> Option<Box<dyn FnO
     let (store, indexer) = (store.clone(), indexer.clone());
     match id {
         key_models::LAYOUT => Some(Box::new(move || {
+            // The V3 model an older Key downloaded is no longer needed.
+            models().remove_retired_layout();
             if indexer.layout_model() {
                 let _ = store.reanalyze_outdated(LAYOUT_ENGINE);
             }
@@ -51,7 +54,15 @@ pub fn layout_requester(store: Store, indexer: Indexer) -> std::sync::Arc<dyn Fn
 
 /// At start: PDFs that were read without the layout model while it was missing ask for it
 /// again (a download interrupted by quitting continues).
+/// A Mac that has an older Key's V3 layout model fetches V4 in the background (V3 is used
+/// meanwhile, then removed); once V4 is in, a leftover V3 folder goes.
 pub fn resume(store: &Store, indexer: &Indexer) {
+    let store_models = models();
+    store_models.remove_retired_layout();
+    if indexer.layout_model() && !store_models.ready(key_models::LAYOUT) && store_models.retired_layout_file(&["model_fp32.onnx", "model_fp16.onnx"]).is_some() {
+        store_models.request(key_models::LAYOUT, false, after_ready(store, indexer, key_models::LAYOUT));
+        return;
+    }
     if !indexer.layout_model() || crate::layout_helper::model_path().is_some() {
         return;
     }

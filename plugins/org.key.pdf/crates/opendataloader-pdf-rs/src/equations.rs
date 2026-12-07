@@ -2,8 +2,14 @@ use std::collections::HashSet;
 
 use crate::model::{BBox, Block, Page, SemanticRegion, Span};
 
-pub(crate) fn recognize_display_equations(pages: &mut [Page]) {
+/// Display equations the rules find, on the pages the layout model did not read (there its
+/// formula regions decide; see `regions.rs`). Inline equations are found on every page.
+pub(crate) fn recognize_display_equations(pages: &mut [Page], model_pages: &[usize]) {
     for page in pages {
+        if model_pages.contains(&page.number) {
+            recognize_inline_equations(page);
+            continue;
+        }
         let mut anchors: Vec<usize> = page
             .blocks
             .iter()
@@ -481,7 +487,7 @@ fn equation_rows_continue(upper: BBox, lower: BBox) -> bool {
         && gap <= 16.0
         && (upper.center_x() - lower.center_x()).abs() <= 90.0
 }
-fn equation_label(text: &str) -> Option<String> {
+pub(crate) fn equation_label(text: &str) -> Option<String> {
     let value = text.trim();
     let core = value.strip_prefix('(')?.strip_suffix(')')?;
     (!core.is_empty()
@@ -531,7 +537,7 @@ fn is_math_font(name: &str) -> bool {
 /// runs. PDF text order is deliberately ignored: large runs establish local
 /// baselines and smaller runs are attached as superscripts/subscripts by their
 /// geometry. The raw extraction remains alongside this best-effort form.
-fn reconstruct_formula(
+pub(crate) fn reconstruct_formula(
     lines: &[crate::model::TextLine],
     rules: &[crate::model::Rule],
     bbox: BBox,

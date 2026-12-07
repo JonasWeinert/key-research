@@ -23,7 +23,8 @@ const dry = args.includes("--dry-run");
 const ids = args.filter((a) => !a.startsWith("--"));
 const root = process.env.KEY_DEV_MODEL_DIR ?? devCache();
 const manifestPath = join(REPO, "crates/key-models/manifest.json");
-const licence = join(REPO, "apps/key-office/LICENSE");
+// Apache-2.0 text (the models are Apache-2.0; Key itself is MIT).
+const licence = join(REPO, "plugins/org.key.pdf/crates/opendataloader-pdf-rs/LICENSE");
 const run = (command, argv) => {
   console.log(`$ ${command} ${argv.map((a) => (/\s/.test(a) ? JSON.stringify(a) : a)).join(" ")}`);
   return dry ? "" : execFileSync(command, argv, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });

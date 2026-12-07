@@ -36,7 +36,10 @@ Notable components:
   under MIT, with Key's patches under the same terms.
 - opendataloader-pdf (plugins/org.key.pdf/crates/opendataloader-pdf-rs, a Rust port of version 2.0 or later),
   Apache License 2.0.
-- PP-DocLayoutV3 and Snowflake Arctic Embed XS models, Apache License 2.0.
+- pdf-inspector (Firecrawl), whose table detectors the PDF converter calls unmodified,
+  MIT License.
+- PP-DocLayoutV4 (int8 ONNX export by stefanj0) and Snowflake Arctic Embed XS models, Apache
+  License 2.0.
 - Systematic reviews' conduct checks and AI audit (crates/key-review conduct.rs,
   ai_audit.rs) state in Key's own words what these standards expect and link to them;
   no standard's text is reproduced: Cochrane MECIR conduct standards (© Cochrane), the

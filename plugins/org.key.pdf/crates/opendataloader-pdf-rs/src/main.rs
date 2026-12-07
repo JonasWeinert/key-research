@@ -22,7 +22,7 @@ enum Format {
 enum Mode {
     /// PDF geometry + semantic tree + optional scientific XML.
     Final,
-    /// The same final fusion with native PP-DocLayoutV3 ONNX visual evidence.
+    /// The same pipeline with the layout model (V4 leads the pages it reads; V3 is fused).
     FinalOnnx,
 }
 
@@ -47,9 +47,14 @@ struct Args {
     /// Final extraction pipeline, with or without ONNX visual layout evidence.
     #[arg(long, value_enum, default_value_t = Mode::Final)]
     mode: Mode,
-    /// PP-DocLayoutV3 ONNX file. With final-onnx, omission uses the bundled model.
+    /// Layout model file (PP-DocLayoutV4 int8, or a PP-DocLayoutV3 export). With final-onnx,
+    /// omission uses the model next to this crate (models/model_int8.onnx).
     #[arg(long, value_name = "FILE", env = "OPENDATALOADER_ONNX_MODEL")]
     onnx_model: Option<PathBuf>,
+    /// With final-onnx: the model reads at most this many chosen pages (first page,
+    /// bibliography, tables and figures) instead of every page.
+    #[arg(long, value_name = "PAGES")]
+    model_page_budget: Option<usize>,
     /// Minimum tree/MCID trust score for direct semantic table creation.
     #[arg(long, default_value_t = 0.9)]
     tree_trust_threshold: f32,
@@ -142,6 +147,10 @@ fn main() -> Result<()> {
         tree_trust_threshold: args.tree_trust_threshold.clamp(0.0, 1.0),
         xml_input: args.xml_input,
         onnx_model,
+        model_pages: match args.model_page_budget {
+            Some(budget) => opendataloader_pdf::ModelPages::Selected { budget },
+            None => opendataloader_pdf::ModelPages::All,
+        },
         table_partition: opendataloader_pdf::table_partition::TablePartitionConfig {
             enabled: !args.disable_table_partition_normalization,
             sequence_merge_gap_em: args.table_sequence_merge_gap_em.clamp(0.05, 2.0),

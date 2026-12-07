@@ -670,7 +670,7 @@ mod tests {
                 "Abbott, C. (1990). Boats and barter in early river\ntrade. Journal of Old Markets 12, 1-20.\nBell, D., & Cole, E. (2001). Water, soil and the size\nof towns. Rural History Review 4, 33-51.\nDunn, F. (2015). Railways and the decline of river\nports. Transport Past 9, 100-118.\nEvans, G. (2019). Mapping navigable rivers from\nhistorical charts. Cartography Quarterly 30, 5-22.",
             ),
         ];
-        Layout { engine: "layout".into(), page_count: 2, markdown: String::new(), blocks, pages: Vec::new() }
+        Layout { engine: "layout".into(), page_count: 2, markdown: String::new(), blocks, pages: Vec::new(), front: None }
     }
 
     fn texts(layout: &Layout) -> Vec<String> {

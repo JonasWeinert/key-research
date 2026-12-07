@@ -20,6 +20,33 @@ struct EdgeCandidate {
 pub(crate) fn recognize_document_semantics(pages: &mut [Page]) {
     recognize_headers_footers_and_page_numbers(pages);
     recognize_reference_lists(pages);
+    link_reference_lists_across_pages(pages);
+}
+
+/// Lists on consecutive pages are one list: the first says it continues, the next that it
+/// continues one (region-led pages make their lists before the rules' pass).
+fn link_reference_lists_across_pages(pages: &mut [Page]) {
+    let with_list: Vec<usize> = (0..pages.len())
+        .filter(|&i| pages[i].blocks.iter().any(|b| matches!(b, Block::ReferenceList { .. })))
+        .collect();
+    for pair in with_list.windows(2) {
+        if pages[pair[0]].number + 1 != pages[pair[1]].number {
+            continue;
+        }
+        if let Some(Block::ReferenceList { continues_on_next, .. }) =
+            pages[pair[0]].blocks.iter_mut().rev().find(|b| matches!(b, Block::ReferenceList { .. }))
+        {
+            *continues_on_next = true;
+        }
+        if let Some(Block::ReferenceList { continued_from_previous, items, .. }) =
+            pages[pair[1]].blocks.iter_mut().find(|b| matches!(b, Block::ReferenceList { .. }))
+        {
+            *continued_from_previous = true;
+            if let Some(first) = items.first_mut().filter(|item| item.label.is_none()) {
+                first.continued = true;
+            }
+        }
+    }
 }
 
 fn recognize_headers_footers_and_page_numbers(pages: &mut [Page]) {
@@ -262,6 +289,12 @@ fn recognize_reference_lists(pages: &mut [Page]) {
         if first >= last {
             continue;
         }
+        // A page assembled from the layout model already has its entries.
+        if pages[page_index].blocks.iter().any(|block| matches!(block, Block::ReferenceList { .. })) {
+            previous_page_had_items = true;
+            list_pages.push(page_index);
+            continue;
+        }
         let eligible: Vec<usize> = (first..last)
             .filter(|index| matches!(pages[page_index].blocks[*index], Block::Paragraph { .. }))
             .collect();
@@ -363,7 +396,7 @@ fn find_reference_heading(pages: &[Page]) -> Option<(usize, usize, u8)> {
         .next_back()
 }
 
-fn is_reference_heading(text: &str) -> bool {
+pub(crate) fn is_reference_heading(text: &str) -> bool {
     let trimmed = text
         .trim()
         .trim_matches(|character: char| !character.is_alphanumeric());
@@ -418,6 +451,11 @@ fn find_reference_end(
 }
 
 fn split_reference_block(bbox: BBox, text: &str, lines: &[TextLine]) -> Vec<ReferenceItem> {
+    // Numbered entries each start a line: split at those lines, so every entry keeps its own
+    // lines (a block holding entries 10–31 is 22 entries, not one).
+    if let Some(items) = split_numbered_lines(lines) {
+        return items;
+    }
     let markers = bracketed_markers(text);
     if markers.is_empty() {
         return split_unnumbered_hanging_indent(bbox, text, lines);
@@ -444,6 +482,104 @@ fn split_reference_block(bbox: BBox, text: &str, lines: &[TextLine]) -> Vec<Refe
         ));
     }
     result
+}
+
+/// One reference entry from its lines (a V4 `reference_content` box): its leading label
+/// ("[12]", "(12)", "12." or "12"), the text after it, its box and lines.
+pub(crate) fn reference_entry(lines: &[TextLine]) -> ReferenceItem {
+    let (bbox, text) = join_lines(lines);
+    let (label, content) = match leading_label(&text) {
+        Some((label, start)) => (Some(label), text[start..].trim().to_owned()),
+        None => (None, text.trim().to_owned()),
+    };
+    reference_item(label, content, bbox, lines.to_vec())
+}
+
+/// The lines' box and text, joined as a paragraph is.
+fn join_lines(lines: &[TextLine]) -> (BBox, String) {
+    let bbox = lines
+        .iter()
+        .map(|line| line.bbox)
+        .reduce(BBox::union)
+        .unwrap_or(BBox { x: 0.0, y: 0.0, width: 0.0, height: 0.0 });
+    let mut text = String::new();
+    for line in lines {
+        let next = line.text.trim();
+        if next.is_empty() {
+            continue;
+        }
+        if text.ends_with('-') && next.chars().next().is_some_and(char::is_lowercase) {
+            text.pop();
+        } else if !text.is_empty() {
+            text.push(' ');
+        }
+        text.push_str(next);
+    }
+    (bbox, text)
+}
+
+/// A label at the very start of an entry: "[12]", "(12)", "12." / "12)" / "12]", or a bare
+/// number followed by a space.
+fn leading_label(text: &str) -> Option<(String, usize)> {
+    let trimmed = text.trim_start();
+    let offset = text.len() - trimmed.len();
+    let bytes = trimmed.as_bytes();
+    if let Some(&open @ (b'[' | b'(')) = bytes.first() {
+        let close = if open == b'[' { b']' } else { b')' };
+        let digits = bytes[1..].iter().take_while(|b| b.is_ascii_digit()).count();
+        if digits > 0 && bytes.get(1 + digits) == Some(&close) {
+            let value = trimmed[1..1 + digits].parse::<usize>().ok()?;
+            return (value <= 999).then(|| (trimmed[1..1 + digits].to_owned(), offset + digits + 2));
+        }
+        return None;
+    }
+    let (label, start) = leading_numeric_marker(text)?;
+    if start < text.len() && text.as_bytes()[start - 1].is_ascii_digit() && !text[start..].starts_with(char::is_whitespace) {
+        return None;
+    }
+    Some((label, start))
+}
+
+/// Splits a block's lines at lines that start with an increasing numeric label at the block's
+/// left margin. None unless at least two such lines are found.
+fn split_numbered_lines(lines: &[TextLine]) -> Option<Vec<ReferenceItem>> {
+    if lines.len() < 2 {
+        return None;
+    }
+    let margin = lines.iter().map(|line| line.bbox.x).fold(f32::INFINITY, f32::min);
+    let mut starts = Vec::<(usize, String, usize)>::new();
+    let mut last_value = 0usize;
+    for (index, line) in lines.iter().enumerate() {
+        if line.bbox.x > margin + line.font_size.max(6.0) * 1.5 {
+            continue;
+        }
+        let Some((label, start)) = leading_label(&line.text) else { continue };
+        let Ok(value) = label.parse::<usize>() else { continue };
+        if value <= last_value || value > last_value + 50 && !starts.is_empty() {
+            continue;
+        }
+        last_value = value;
+        starts.push((index, label, start));
+    }
+    if starts.len() < 2 {
+        return None;
+    }
+    let mut items = Vec::new();
+    if starts[0].0 > 0 {
+        let (bbox, text) = join_lines(&lines[..starts[0].0]);
+        items.push(reference_item(None, text, bbox, lines[..starts[0].0].to_vec()));
+    }
+    for (k, (index, label, start)) in starts.iter().enumerate() {
+        let end = starts.get(k + 1).map_or(lines.len(), |next| next.0);
+        let group = &lines[*index..end];
+        let (bbox, mut text) = join_lines(group);
+        let first = group[0].text.trim_start();
+        let skip = group[0].text.len() - first.len();
+        let cut = start.saturating_sub(skip).min(text.len());
+        text = text[cut..].trim().to_owned();
+        items.push(reference_item(Some(label.clone()), text, bbox, group.to_vec()));
+    }
+    Some(items)
 }
 
 fn bracketed_markers(text: &str) -> Vec<(usize, usize, String)> {

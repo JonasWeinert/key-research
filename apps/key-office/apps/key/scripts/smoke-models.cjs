@@ -12,7 +12,7 @@ const path = require("node:path");
 const assert = require("node:assert/strict");
 const { manifest, devCache, isReady, mockHub } = require("../../../../../tools/models/models.cjs");
 
-const LAYOUT = "pp-doclayoutv3-fp16";
+const LAYOUT = "pp-doclayoutv4-int8";
 
 (async () => {
   const spec = manifest().find((m) => m.id === LAYOUT);
@@ -76,7 +76,7 @@ const LAYOUT = "pp-doclayoutv3-fp16";
     await row.getByText("Not downloaded").waitFor();
     await settings.getByText("On-device models").waitFor();
     assert.ok(await row.getByRole("link", { name: "Apache-2.0" }).count());
-    assert.match(await row.getByRole("link", { name: "Source" }).getAttribute("href"), /huggingface\.co\/JonasWeinert\/key-pp-doclayoutv3-onnx/);
+    assert.match(await row.getByRole("link", { name: "Source" }).getAttribute("href"), /huggingface\.co\/JonasWeinert\/key-pp-doclayoutv4-int8-onnx/);
     await page.waitForTimeout(300);
     await shot(page, "1-models-missing");
 

@@ -102,7 +102,7 @@ const specimenModels = {
   root: "/fixture/Models", autoDownload: true, ownSourcesOnly: false, diskBytes: 309855456,
   models: [
     specimenModel("embeddinggemma-2-q8", "Search model", "EmbeddingGemma 2 (GGUF, Q8_0)", "Finds passages by meaning when you search.", 309855456, "ready"),
-    specimenModel("pp-doclayoutv3-fp16", "PDF layout model", "PP-DocLayoutV3 (ONNX, fp32)", "Finds headings, columns, tables, figures and reading order in PDFs.", 130502041, "missing"),
+    specimenModel("pp-doclayoutv4-int8", "PDF layout model", "PP-DocLayoutV4 (ONNX, int8)", "Finds headings, columns, tables, figures, footnotes, references and reading order in PDFs.", 63312950, "missing"),
   ],
 };
 

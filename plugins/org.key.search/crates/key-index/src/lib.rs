@@ -1073,6 +1073,7 @@ impl Indexer {
         let same_references = before.is_some_and(|b| reference_text(&b.blocks) == reference_text(&layout.blocks));
         self.store.replace_chunks(id, &chunks)?;
         self.store.set_structure(id, &hash, &layout.engine, &serde_json::to_string(&layout).map_err(|e| e.to_string())?)?;
+        self.fill_from_first_page(id);
         if let Err(error) = html_align::apply_html_hint(&self.store, id) {
             eprintln!("Key: the web page could not be aligned to the PDF of {id}: {error}");
         }
@@ -1383,6 +1384,7 @@ impl Indexer {
             }
             // The publisher's page Find PDF landed on, waiting for this PDF: its structure folds in.
             if source.kind == "pdf" {
+                self.fill_from_first_page(id);
                 if let Err(error) = html_align::apply_html_hint(&self.store, id) {
                     eprintln!("Key: the web page could not be aligned to the PDF of {id}: {error}");
                 }
@@ -1557,6 +1559,14 @@ impl Indexer {
             self.store.queue_backfill_lookup(id)?;
         }
         Ok(())
+    }
+
+    /// Empty fields the PDF's first page can fill, once no lookup is pending
+    /// (`Store::fill_from_first_page`).
+    fn fill_from_first_page(&self, id: &str) {
+        if let Err(error) = self.store.fill_from_first_page(id) {
+            eprintln!("Key: filling {id} from its first page: {error}");
+        }
     }
 
     /// The first heading layout analysis found on the first page is the best title to
@@ -2124,7 +2134,7 @@ mod tests {
             if model {
                 blocks.push(block("table", "Year Income 2020 10"));
             }
-            Ok(Some(Layout { engine: if model { "layout-onnx" } else { "layout" }.into(), page_count: 1, markdown: "# Paper".into(), blocks, pages: Vec::new() }))
+            Ok(Some(Layout { engine: if model { "layout-v4" } else { "layout" }.into(), page_count: 1, markdown: "# Paper".into(), blocks, pages: Vec::new(), front: None }))
         }
         fn layout_model_ready(&self) -> bool {
             true
@@ -2223,7 +2233,7 @@ mod tests {
         // The refinement: the model runs, the kept passage keeps its vector, the new one waits for its own.
         indexer.refine(&source.id, &pdf).unwrap();
         assert_eq!(*pdf.0.lock().unwrap(), [false, true]);
-        assert_eq!(store.structure(&source.id).unwrap().unwrap().engine, "layout-onnx");
+        assert_eq!(store.structure(&source.id).unwrap().unwrap().engine, "layout-v4");
         assert!(store.sources_to_refine(10).unwrap().is_empty() && !store.needs_refinement(&source.id).unwrap());
         let vectors = store.chunk_vectors_by_text(&source.id).unwrap();
         assert_eq!(vectors.len(), 1);
@@ -2231,7 +2241,7 @@ mod tests {
         let waiting: Vec<String> = store.chunks_without_vectors(10).unwrap().into_iter().map(|(_, _, t)| t).collect();
         assert_eq!(waiting, ["Year Income 2020 10"]);
         let analysis = store.analysis(&source.id).unwrap().unwrap();
-        assert_eq!((analysis.engine.as_str(), analysis.references_status.as_str()), ("layout-onnx", "done"), "the same bibliography keeps its references");
+        assert_eq!((analysis.engine.as_str(), analysis.references_status.as_str()), ("layout-v4", "done"), "the same bibliography keeps its references");
         assert_eq!(store.source(&source.id).unwrap().unwrap().index_status, "ready");
         // What the person opens gets the model at once.
         let opened = add_pdf(&store, dir.path(), "Opened");

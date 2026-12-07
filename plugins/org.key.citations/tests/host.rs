@@ -10,6 +10,17 @@ mod tests {
     use crate::actions::tests::with_workspace_action_host;
     use serde_json::{Value, json};
 
+    /// A render with each citation's group id (new on every render) replaced by its position.
+    fn without_groups(render: Value) -> Value {
+        let mut text = render.to_string();
+        for (i, citation) in render["citations"].as_array().into_iter().flatten().enumerate() {
+            if let Some(group) = citation["group"].as_str().filter(|g| !g.is_empty()) {
+                text = text.replace(group, &format!("group-{i}"));
+            }
+        }
+        serde_json::from_str(&text).unwrap()
+    }
+
     #[test]
     fn actions_bibliography_and_keys_match_the_legacy_commands() {
         with_workspace_action_host(false, |_, legacy, reply| {
@@ -81,12 +92,12 @@ mod tests {
             let citations = json!([{"items":[{"id":id,"locator":"4"}]}]);
             // Without links the handler sees no workspace and builds none; with links, the action's.
             let plain = run("library.cite.render", json!({"citations":citations,"bibliography":true}));
-            assert_eq!(plain, legacy("store_cite_render", json!({"citations":citations,"bibliography":true})));
+            assert_eq!(without_groups(plain.clone()), without_groups(legacy("store_cite_render", json!({"citations":citations,"bibliography":true}))));
             assert_eq!(plain["hrefs"], json!([]));
             let linked = run("library.cite.render", json!({"citations":citations,"links":true}));
-            assert_eq!(linked, legacy("store_cite_render", json!({"citations":citations,"workspaceId":"one"})));
+            assert_eq!(without_groups(linked.clone()), without_groups(legacy("store_cite_render", json!({"citations":citations,"workspaceId":"one"}))));
             assert_eq!(linked["hrefs"].as_array().unwrap().len(), 1);
-            assert_eq!(run("library.cite.render", json!({"ids":[id]})), legacy("store_cite_render", json!({"ids":[id]})));
+            assert_eq!(without_groups(run("library.cite.render", json!({"ids":[id]}))), without_groups(legacy("store_cite_render", json!({"ids":[id]}))));
             assert_eq!(run("library.cite.attribution", json!({"id":id,"page":"4"})), legacy("store_cite_attribution", json!({"id":id,"page":"4"})));
             assert_eq!(run("library.cite.items", json!({"ids":[id]})), legacy("store_cite_items", json!({"ids":[id]})));
             assert_eq!(run("library.cite.styles", json!({})), legacy("store_cite_styles", json!({})));

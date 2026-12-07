@@ -8,7 +8,7 @@ keeps it once per machine in `~/Library/Application Support/Key/models/<id>/<rev
 | Model | Repository | Files |
 | --- | --- | --- |
 | `embeddinggemma-2-q8`: search | `JonasWeinert/key-embeddinggemma-2-gguf` | `embeddinggemma-2-Q8_0.gguf` (310 MB) |
-| `pp-doclayoutv3-fp16`: PDF layout | `JonasWeinert/key-pp-doclayoutv3-onnx` | `model_fp32.onnx` (131 MB) |
+| `pp-doclayoutv4-int8`: PDF layout | `JonasWeinert/key-pp-doclayoutv4-int8-onnx` | `model_int8.onnx` (63 MB) |
 | `arctic-embed-xs-q`: reader search | `JonasWeinert/key-arctic-embed-xs-q` | `onnx/model_quantized.onnx`, `tokenizer.json`, `config.json`, `tokenizer_config.json`, `special_tokens_map.json` (24 MB) |
 | `parakeet-tdt-0.6b-v3-q8`: transcription, 25 European languages (CC-BY-4.0) | `JonasWeinert/key-parakeet-tdt-0.6b-v3-gguf` | `parakeet-tdt-0.6b-v3.q8_0.gguf` (714 MB) |
 | `nemotron-3.5-asr-0.6b-q8`: transcription, 40 languages (OpenMDW-1.1) | `JonasWeinert/key-nemotron-3.5-asr-0.6b-gguf` | `nemotron-3.5-asr-streaming-0.6b.q8_0.gguf` (742 MB) |

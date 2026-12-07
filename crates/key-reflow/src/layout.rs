@@ -46,13 +46,17 @@ pub struct LayoutPage {
     /// Picture regions, [x, y, width, height] on the 0..65535 page scale.
     #[serde(default)]
     pub images: Vec<[u16; 4]>,
+    /// The layout model (PP-DocLayoutV4) assembled this page; otherwise the rules did.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub model: bool,
 }
 
 /// A document as layout analysis sees it.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Layout {
-    /// layout-onnx when the layout model ran, layout for geometry and structure only.
+    /// layout-v4 when PP-DocLayoutV4 ran, layout-onnx for the older V3 model, layout for geometry
+    /// and structure only.
     pub engine: String,
     pub page_count: usize,
     pub markdown: String,
@@ -60,4 +64,25 @@ pub struct Layout {
     /// Page sizes and pictures (reading mode); empty for older analyses.
     #[serde(default)]
     pub pages: Vec<LayoutPage>,
+    /// What the first page says about the work, when the layout model read it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub front: Option<FrontMatter>,
+}
+
+/// The first page's title, authors, affiliations, corresponding author, abstract and keywords.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FrontMatter {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub authors: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub affiliations: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub corresponding: Option<String>,
+    #[serde(default, rename = "abstract", skip_serializing_if = "Option::is_none")]
+    pub abstract_text: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keywords: Vec<String>,
 }

@@ -55,6 +55,92 @@ impl Store {
     }
 }
 
+/// The first page's front matter (key-reflow's `FrontMatter`) in a stored structure.
+#[derive(Clone, Debug, Default, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Front {
+    #[serde(default)]
+    title: Option<String>,
+    #[serde(default)]
+    authors: Vec<String>,
+    #[serde(default)]
+    affiliations: Vec<String>,
+    #[serde(default)]
+    corresponding: Option<String>,
+    #[serde(default, rename = "abstract")]
+    abstract_text: Option<String>,
+    #[serde(default)]
+    keywords: Vec<String>,
+}
+
+/// How alike the first page's title must be to the library's before the page may fill its
+/// other fields: a lower score says the PDF's first page is another work (a cover sheet, a
+/// supplement) or the title came from a lookup of something else.
+const SAME_WORK: f64 = 0.8;
+
+impl Store {
+    /// Fills a source's empty fields from its PDF's first page as layout analysis read it:
+    /// the title when the source still has the file's name, the authors when it has none, the
+    /// abstract when it has none. Waits while a metadata lookup is queued or running (a lookup
+    /// fills better), checks the page's title against the library's, and leaves fields the
+    /// person edited alone. Answers the fields it filled.
+    pub fn fill_from_first_page(&self, id: &str) -> Result<Vec<String>> {
+        let Some(stored) = self.structure(id)? else { return Ok(Vec::new()) };
+        let Some(front) = serde_json::from_str::<serde_json::Value>(&stored.layout)
+            .ok()
+            .and_then(|layout| layout.get("front").cloned())
+            .and_then(|front| serde_json::from_value::<Front>(front).ok())
+        else {
+            return Ok(Vec::new());
+        };
+        let Some(page_title) = front.title.as_deref().map(str::trim).filter(|t| !t.is_empty()) else { return Ok(Vec::new()) };
+        let lookup: Option<(Option<String>, Option<i64>)> = self
+            .read()?
+            .query_row("SELECT enrich_status, enrich_after FROM sources WHERE id = ? AND trashed_at IS NULL", [id], |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()
+            .map_err(e)?;
+        let Some((status, retry_at)) = lookup else { return Ok(Vec::new()) };
+        let waiting = matches!(status.as_deref(), Some("pending" | "requested" | "backfill")) || (status.as_deref() == Some("failed") && retry_at.is_some());
+        if waiting {
+            return Ok(Vec::new());
+        }
+        let Some(source) = self.source(id)? else { return Ok(Vec::new()) };
+        let placeholder = self.identification(id)?.and_then(|r| r.placeholder);
+        let title = source.title().trim();
+        let named_by_file = title.is_empty() || placeholder.as_deref().is_some_and(|p| crate::graph::name_key(p) == crate::graph::name_key(title));
+        if !named_by_file && crate::identify::title_similarity(page_title, title) < SAME_WORK {
+            return Ok(Vec::new());
+        }
+        let edited = self.edited_fields(id)?;
+        let free = |field: &str| !edited.iter().any(|f| f == field);
+        let mut candidate = crate::ingest::Candidate::default();
+        if named_by_file && free("title") && crate::identify::plausible_title(page_title, placeholder.as_deref()).is_some() {
+            candidate.fields.insert("title".into(), serde_json::Value::from(page_title));
+        }
+        if source.field("abstract").is_none_or(|a| a.trim().is_empty()) && free("abstract") {
+            if let Some(text) = front.abstract_text.as_deref().map(str::trim).filter(|a| !a.is_empty()) {
+                candidate.fields.insert("abstract".into(), serde_json::Value::from(text));
+            }
+        }
+        if source.creators.is_empty() && free("creators") {
+            candidate.authors = front.authors.clone();
+        }
+        if candidate.fields.is_empty() && candidate.authors.is_empty() {
+            return Ok(Vec::new());
+        }
+        // Kept with the origin record only: Key has no fields for these.
+        candidate.keywords = front.keywords.clone();
+        if !front.affiliations.is_empty() {
+            candidate.fields.insert("affiliations".into(), serde_json::Value::from(front.affiliations.clone()));
+        }
+        if let Some(corresponding) = &front.corresponding {
+            candidate.fields.insert("correspondingAuthor".into(), serde_json::Value::from(corresponding.as_str()));
+        }
+        let origin = serde_json::json!({ "kind": "pdf", "label": "the PDF's first page" });
+        Ok(self.reconcile(id, &candidate, &origin, &[])?.changed)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
