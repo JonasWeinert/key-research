@@ -5,7 +5,8 @@ import { menubarEntries, menubarTemplate, menubarTree, TITLED, type MenubarEntry
 import { testMode, testWindowOptions } from "./test-mode";
 import { routeDatabaseHistory } from "./database-edit-menu";
 import { startupMark } from "./startup-marks";
-import { KeyTray, trayBitmap } from "./tray";
+import { KeyTray, trayBitmap, type TrayFrame } from "./tray";
+import { TrayPanel } from "./tray-panel";
 import {
   app,
   BrowserWindow,
@@ -43,7 +44,8 @@ import { dismissOnBlur, dismissOnMove, relayDismiss } from "./dismiss-relay";
 import { WebSearch } from "./web-search";
 import { publicSettings, type KeyedServices } from "./services";
 import { onWebProvidersChanged, pushHostKeys, startKeyedServices } from "./services/setup";
-import type { Registry, WorkspaceInfo } from "./workspaces";
+import type { FindAllResult, Registry, WorkspaceInfo } from "./workspaces";
+import { addIdentifier, type AddDeps } from "./add-identifier";
 import type { KernelEarly, KernelServices, ShellEntry, ShellHooks } from "./kernel-services";
 import type { ActionCatalogueService } from "./actions";
 import type { MainPlugins } from "./app-plugins";
@@ -2767,8 +2769,8 @@ function openCiteFinder(request: CiteFinderRequest): Promise<unknown[] | null> {
   });
 }
 /** Saves a capture to the focused window's workspace: a link joins the Inbox, text becomes a note. */
-async function saveCapture(text: string) {
-  const workspaceId = focusedShell()?.workspaceId || knownWorkspaces[0]?.id;
+async function saveCapture(text: string, target?: string) {
+  const workspaceId = target || focusedShell()?.workspaceId || knownWorkspaces[0]?.id;
   if (!workspaceId || !text.trim()) return;
   const value = text.trim();
   if (/^https?:\/\/\S+$/i.test(value)) {
@@ -3505,6 +3507,30 @@ async function openRef(from: ShellWindow, ref: unknown): Promise<void> {
   if (registry.isHidden(workspaceId)) throw Error("Workspace is not registered");
   await openFromLauncher(workspaceId, { open: show });
 }
+/** A tab recipe opened from outside any workspace window (the launcher, the menu bar): in its
+ *  workspace's window, which opens (its saved tabs first) when it is not open. */
+async function openTabRef(ref: unknown): Promise<void> {
+  if (!isTabRef(ref)) throw Error("Key can't open this tab recipe");
+  const workspaceId = refWorkspace(ref);
+  const open = liveShells().find((s) => s.workspaceId === workspaceId) ?? (workspaceId ? undefined : focusedShell());
+  if (open) {
+    open.window.show();
+    return openRef(open, ref);
+  }
+  if (!workspaceId) throw Error("Open a workspace first");
+  await openFromLauncher(workspaceId, { open: (w) => openRef(w, ref) });
+}
+/** The tabs a workspace's window had, as recipes, the shown tab of each group first. */
+function savedTabRefs(tabs: SavedTabs | undefined): TabRef[] {
+  if (!tabs) return [];
+  return tabs.groups.flatMap((g) => [g.tabs[g.active], ...g.tabs.filter((_, i) => i !== g.active)]).filter((t): t is SavedTab => !!t).map((t) => t.view as TabRef);
+}
+/** The launcher's and the menu bar's Add (main/add-identifier.ts). */
+const addIdentifierDeps: AddDeps = {
+  invoke: (command, args, workspaceId) => registry.invoke(command, args, workspaceId),
+  action: (name, params) => actionCatalogue.run(name, params),
+  findPdf: () => appSettings.get().findPdfOnAdd === true,
+};
 /** A saved tab's view, with its reader's panel when it had one open. */
 async function restoredTab(saved: SavedTab): Promise<WorkspaceTab | undefined> {
   const view = await restoredView(saved.view);
@@ -3678,12 +3704,12 @@ function refreshMenu() {
 /** S6: Key's icon in the menu bar or notification area (Settings › General), while it is on. */
 let keyTray: KeyTray | undefined;
 /** The icon: the logo's mark, a template image on a Mac (tinted by the system), the logo's teal elsewhere. */
-function trayIcon() {
+function trayIcon(frame?: TrayFrame) {
   const image = nativeImage.createEmpty();
   const mac = process.platform === "darwin";
   const size = 16;
   const rgb = mac ? ([0, 0, 0] as const) : ([0x17, 0x78, 0x78] as const);
-  for (const scale of [1, 2]) image.addRepresentation({ scaleFactor: scale, width: size * scale, height: size * scale, buffer: trayBitmap(size * scale, rgb) });
+  for (const scale of [1, 2]) image.addRepresentation({ scaleFactor: scale, width: size * scale, height: size * scale, buffer: trayBitmap(size * scale, rgb, frame) });
   if (mac) image.setTemplateImage(true);
   return image;
 }
@@ -3701,17 +3727,63 @@ function startTray() {
       },
       recent: () => launcher?.recentItems(8) ?? [],
       showWorkspaces: () => launcher?.show(),
-      show: () => {
-        const front = liveShells().length ? focusedShell() : undefined;
-        if (!front) return void launcher?.show();
-        front.window.show();
-        front.window.focus();
-      },
+      show: showKey,
+      settings: () => openKeySettings(),
+      // macOS: a click opens the menu bar panel (main/tray-panel.ts), a right-click this menu.
+      ...(process.platform === "darwin" ? { panel: (bounds: Electron.Rectangle) => (trayPanel ??= startTrayPanel()).toggle(bounds) } : {}),
       quit: () => app.quit(),
     },
     { createTray: (image) => new Tray(image as Electron.NativeImage), image: trayIcon, menu: (template) => Menu.buildFromTemplate(template) },
   );
   keyTray.sync(appSettings.get().menuBarExtra === true);
+  if (process.platform === "darwin") trayPanel ??= startTrayPanel();
+}
+/** Brings Key forward: its front window (shown again if minimised there), else the workspaces window. */
+function showKey() {
+  const front = liveShells().length ? focusedShell() : undefined;
+  if (!front) return void launcher?.show();
+  front.window.show();
+  front.window.focus();
+}
+/** Settings, from the menu bar: in the front window, else in the workspaces window. */
+function openKeySettings() {
+  app.focus({ steal: true });
+  const front = liveShells().length ? focusedShell() : undefined;
+  if (!front) return void launcher?.request("settings");
+  front.window.show();
+  front.window.focus();
+  emitTo(front, "open-settings");
+}
+/** The menu bar panel and the icon's states (main/tray-panel.ts). */
+let trayPanel: TrayPanel | undefined;
+function startTrayPanel() {
+  return new TrayPanel({
+    run: (name, params) => actionCatalogue.run(name, params),
+    workspaces: async () => (await registry.list()).map((w) => ({ id: w.id, name: w.name })),
+    lastWorkspace: () => (liveShells().length ? focusedShell()?.workspaceId : undefined) ?? windowState.recent.find((r) => knownWorkspaces.some((k) => k.id === r)) ?? knownWorkspaces[0]?.id,
+    isRunning: (id) => registry.isRunning(id),
+    openSource: async (workspaceId, sourceId, title) => {
+      await openTabRef({ type: "content", section: "source", workspaceId, sourceId, title });
+      app.focus({ steal: true });
+    },
+    add: async (workspaceId, text) => {
+      const outcome = await addIdentifier(addIdentifierDeps, workspaceId, text);
+      emit("library-changed");
+      return outcome;
+    },
+    saveNote: (workspaceId, text) => saveCapture(text, workspaceId),
+    openKey: () => {
+      app.focus({ steal: true });
+      showKey();
+    },
+    settings: () => openKeySettings(),
+    quit: () => app.quit(),
+    zotero: () => ({ on: appSettings.get().zoteroSync === true && appPlugins.isActive("org.key.zotero"), syncing: zoteroSyncing }),
+    active: () => !!keyTray?.shown,
+    onState: (state) => keyTray?.setState(state),
+    load: (win) => (process.env.ELECTRON_RENDERER_URL ? void win.loadURL(`${process.env.ELECTRON_RENDERER_URL}#tray`) : void win.loadFile(join(renderer, "index.html"), { hash: "tray" })),
+    webPreferences: WINDOW_OPTIONS.webPreferences,
+  });
 }
 function baseMenu() {
   // The workspaces window, in front or alone, has a menu of its own: nothing here acts on a
@@ -4172,6 +4244,15 @@ async function start(services: KernelServices): Promise<unknown> {
     zoteroWorkspace,
     info: () => appInfo(workspaceParent),
     menuChanged: () => refreshMenu(),
+    find: (text, first) => actionCatalogue.run<FindAllResult>("library.find.all", { text, first: first ?? null, kinds: ["source", "note"], titlesOnly: true, limit: 8 }),
+    addIdentifier: (workspaceId, text) => addIdentifier(addIdentifierDeps, workspaceId, text),
+    openTab: openTabRef,
+    quickCapture: () => quickCapture(),
+    recentTabs: (workspaceId) => {
+      const live = liveShells().find((s) => s.workspaceId === workspaceId);
+      const tabs = live ? live.state.groups.flatMap((g) => g.tabs).map((t) => savedView(t.id)).filter((v): v is TabRef => !!v) : savedTabRefs(windowState.windows.find((s) => s.workspaceId === workspaceId)?.tabs ?? windowState.layouts[workspaceId]);
+      return tabs.filter((t) => t.type !== "home" && "title" in t && !!t.title);
+    },
   });
   launcher.serve();
   startTray();

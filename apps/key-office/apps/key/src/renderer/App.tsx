@@ -48,6 +48,8 @@ import { dragPassedOn, onDragEnded } from "./drag-tracking";
 import { withShortcut } from "./contributions/shortcuts";
 // The help point: plugins' help topics in the palette and the Help menu, and their sheet.
 import "./contributions/help";
+// Key's own Help: the Help tab, the status bar's Help button, What's new and the lesson cards.
+import { setHelpPlace } from "./help";
 import { LiveRegions } from "./a11y";
 // Loaded on first use: most sessions never open these.
 const SettingsView = lazyComponent(() => import("./SettingsView").then((m) => m.default));
@@ -516,6 +518,8 @@ export default function App() {
   const inboxPassed = useMemo(() => dragPassedOn(() => setInboxDrop(false)), []);
   // The shared item layer acts in this window's workspace and focused pane.
   useEffect(() => setShellContext({ invoke, workspaceId, viewId: tabs.activeViewId }), [invoke, workspaceId, tabs.activeViewId]);
+  // What the Help button's lessons are for: the focused tab's section (or view kind) and view.
+  useEffect(() => setHelpPlace({ section: activeView?.content?.section ?? activeView?.kind ?? "home", view: activeView?.content?.view }), [activeView?.id, activeView?.content?.section, activeView?.kind]);
   // Switching a group's tab (by keyboard, menu or code) closes menus and popovers.
   const shownTabs = tabs.groups.map((g) => g.activeTabId).join();
   useEffect(() => dismissAll("switch"), [shownTabs]);

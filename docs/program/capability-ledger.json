@@ -2034,6 +2034,7 @@
       "ereader-import-koreader": "org.key.ereader",
       "ereader-import-koreader-into": "org.key.ereader",
       "ereader-send-to-device": "org.key.ereader",
+      "help": "org.key.shell",
       "highlights": "org.key.library",
       "history": "org.key.library",
       "ideas": "org.key.ideas",

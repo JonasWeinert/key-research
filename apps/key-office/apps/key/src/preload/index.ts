@@ -104,6 +104,8 @@ contextBridge.exposeInMainWorld("key", {
   pathForFile: (file: File) => webUtils.getPathForFile(file),
   startFileDrag: (paths: string[]) => ipcRenderer.send("key:start-file-drag", paths),
   captureSave: (text: string) => ipcRenderer.invoke("key:capture-save", text),
+  // The menu bar panel (main/tray-panel.ts): its state, searches, copies, adds and closing.
+  trayPanel: (op: string, payload?: unknown) => ipcRenderer.invoke("key:tray-panel", op, payload),
   // The citation finder's own window (office.citation.pick): what it is asked, and its answer.
   citeFinderRequest: () => ipcRenderer.invoke("key:cite-finder-request"),
   citeFinderDone: (items: unknown[] | null) => ipcRenderer.invoke("key:cite-finder-done", items),
@@ -222,6 +224,8 @@ contextBridge.exposeInMainWorld("key", {
         "access-needs-you", "find-pdf-state", "find-pdf-stage",
         "add-from-source",
         "full-screen",
+        // The menu bar panel came up again (main/tray-panel.ts).
+        "tray-panel-shown",
         "open-item-link",
         "library-sources-changed",
         "tips-changed",

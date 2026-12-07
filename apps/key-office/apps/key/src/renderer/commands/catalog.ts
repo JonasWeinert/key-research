@@ -40,6 +40,8 @@ export const COMMAND_DEFAULTS: Record<string, Partial<CommandSpec>> = {
   "workspace-settings": { category: "Settings", keys: platformKeys("Mod+Alt+,"), allowInInput: true },
   shortcuts: { category: "Settings", keys: platformKeys("Mod+/"), allowInInput: true },
   "all-tabs": { category: "Navigate", keys: platformKeys("Ctrl+Tab"), allowInInput: true },
+  // Key Help leads the Help menu, before the plugins' topics.
+  help: { category: "Help", allowInInput: true },
 };
 /** Converts existing callbacks into specs; callbacks remain explicit and reusable in wave B.
  *  Default keys come from the shell's table above and from plugins' manifests. */

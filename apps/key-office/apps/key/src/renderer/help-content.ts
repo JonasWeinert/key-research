@@ -58,7 +58,7 @@ const term = (name: string, text: string): TermEntry => ({ kind: "term", term: n
 export const HELP = {
   // ── Settings: General ────────────────────────────────────────────────────────────────
   "settings.general.appearance": hint("Light, dark, or follow your Mac. PDFs, notes and web pages keep their own colours."),
-  "settings.general.tips": hint("Short tips point out features that are easy to miss, once each. Show again brings back the ones you closed."),
+  "settings.general.tips": hint("Tips and What's new appear once each, one a session, never while you read or type. Show again brings back tips you closed."),
   "settings.general.glossary": hint("Words Key uses, in plain terms."),
 
   "settings.scope.app": explain(

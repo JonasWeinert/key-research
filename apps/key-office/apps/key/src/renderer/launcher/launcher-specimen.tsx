@@ -29,6 +29,14 @@ const state: LauncherState = {
   openAtLaunch: "workspaces",
   theme: "system",
   pendingFiles: [],
+  recentTabs:
+    query.get("state") === "welcome"
+      ? []
+      : [
+          { workspaceId: "w1", ref: { type: "pdf", workspaceId: "w1", hash: "a", title: "Walker 2017 – Why We Sleep, chapter 6" } },
+          { workspaceId: "w1", ref: { type: "content", section: "note", workspaceId: "w1", noteId: "n1", title: "Chapter 3 draft" } },
+          { workspaceId: "w2", ref: { type: "content", section: "search", workspaceId: "w2", title: "Search: memory consolidation" } },
+        ],
 };
 // Anything but reading the state is an unexpected call; the capture fails on it.
 const unexpected: string[] = [];
@@ -36,6 +44,14 @@ const unexpected: string[] = [];
 (window as unknown as { key: unknown }).key = {
   launcher: async (action: string) => {
     if (action === "state") return state;
+    if (action === "find")
+      return {
+        titles: [
+          { kind: "source", id: "s1", title: "Sleep and memory consolidation", byline: "Diekelmann & Born · 2010", workspaceId: "w2", workspaceName: "Sleep and memory review" },
+          { kind: "note", id: "n2", title: "Memory: open questions", workspaceId: "w1", workspaceName: "Thesis" },
+        ],
+        text: [],
+      };
     unexpected.push(action);
     throw new Error(`Unexpected launcher call: ${action}`);
   },

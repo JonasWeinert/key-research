@@ -29,7 +29,7 @@ async function capture() {
   const browser = await launchBrowser();
   try {
     for (const theme of ['light', 'dark']) for (const [surface, state] of Object.entries(states)) {
-      const context = await browser.newContext({ viewport: { width: 860, height: 540 }, deviceScaleFactor: 1, reducedMotion: 'reduce', colorScheme: theme, locale: 'en-GB', timezoneId: 'UTC', serviceWorkers: 'block' });
+      const context = await browser.newContext({ viewport: { width: 940, height: 600 }, deviceScaleFactor: 1, reducedMotion: 'reduce', colorScheme: theme, locale: 'en-GB', timezoneId: 'UTC', serviceWorkers: 'block' });
       try {
         const page = await context.newPage(), errors = [];
         page.setDefaultTimeout(20000);
@@ -42,10 +42,10 @@ async function capture() {
           await page.locator('.kx-launcher-list .kx-launcher-row').nth(3).waitFor();
           if ((await page.locator('.kx-launcher-row[aria-selected="true"]').count()) !== 1) throw Error(`${surface}: one row must be selected`);
         } else await page.locator('.kx-launcher-welcome').waitFor();
-        await page.getByText('Version 1.0.0').waitFor();
+        if (state === 'list') await page.getByText('Version 1.0.0').waitFor();
         await page.evaluate(() => document.fonts.ready);
         await page.waitForFunction(() => !document.getAnimations().some((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity));
-        await page.mouse.move(855, 535);
+        await page.mouse.move(935, 595);
         const unexpected = await page.evaluate(() => window.launcherSpecimen.unexpected);
         if (unexpected.length || errors.length) throw Error(`${surface}: unexpected calls ${JSON.stringify(unexpected)}, page errors ${JSON.stringify(errors)}`);
         await page.screenshot({ path: path.join(output, `${surface}-${theme}.png`), animations: 'disabled' });

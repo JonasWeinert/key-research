@@ -1,5 +1,6 @@
 // What the workspaces window reads and asks of main (main/launcher.ts).
 import { plainError } from "../../shared/plain-error";
+import type { TabRef } from "../../shared/tab-ref";
 export interface LauncherWorkspace {
   id: string;
   name: string;
@@ -20,6 +21,12 @@ export interface LauncherState {
   openAtLaunch: OpenAtLaunch;
   theme: Theme;
   pendingFiles: string[];
+  /** Tabs open in the most recent workspaces, newest workspace first. */
+  recentTabs: RecentTab[];
+}
+export interface RecentTab {
+  workspaceId: string;
+  ref: TabRef;
 }
 export type FolderKind = "none" | "empty" | "workspace" | "folder" | "file";
 

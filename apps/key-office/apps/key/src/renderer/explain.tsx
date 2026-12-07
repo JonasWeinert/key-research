@@ -310,6 +310,19 @@ const TIP_SIDE: Record<string, string> = { bottom: "below", top: "above", right:
 // One tip on screen at a time: the first to ask holds it.
 let showing: string | null = null;
 
+// In-context cards appear on their own at most once a session (this window's life), and never
+// while the person reads or types: Help (renderer/help) says when they are busy, which card may
+// still show, and which lesson a tip's "Show me" opens.
+let sessionCard: string | null = null;
+/** Takes this session's one card for `id`; false when another card had it. */
+export const claimSessionCard = (id: string) => {
+  if (sessionCard && sessionCard !== id) return false;
+  sessionCard = id;
+  return true;
+};
+let tipHelp: { busy?: () => boolean; lesson?: (tip: string) => (() => void) | undefined } = {};
+export const setTipHelp = (next: typeof tipHelp) => void (tipHelp = next);
+
 /** A coach mark beside `anchor` (a ref or a selector), shown once per feature until dismissed.
  *  It never blocks: it sits beside the feature, and using the feature also dismisses it. */
 export function FirstUseTip({ help, anchor, when = true, side = "below", delay = 900 }: { help: TipId; anchor: RefObject<Element | null> | string; when?: boolean; side?: "below" | "above" | "right"; delay?: number }) {
@@ -323,8 +336,11 @@ export function FirstUseTip({ help, anchor, when = true, side = "below", delay =
   const target = () => (typeof anchor === "string" ? document.querySelector(anchor) : anchor.current);
   useEffect(() => {
     if (!eligible) return;
-    const timer = setTimeout(() => {
+    let timer = setTimeout(function attempt() {
       if (showing && showing !== help) return;
+      // Reading or typing: try again once the person pauses.
+      if (tipHelp.busy?.()) return void (timer = setTimeout(attempt, 2000));
+      if (!claimSessionCard(help)) return;
       showing = help;
       setReady(true);
     }, delay);
@@ -381,6 +397,7 @@ export function FirstUseTip({ help, anchor, when = true, side = "below", delay =
     },
   });
   if (!eligible || !ready || !element) return null;
+  const showMe = tipHelp.lesson?.(help);
   return createPortal(
     <div
       ref={ref}
@@ -402,6 +419,18 @@ export function FirstUseTip({ help, anchor, when = true, side = "below", delay =
         <strong id={titleId}>{entry.title}</strong>
         <p>{entry.body}</p>
       </div>
+      {showMe && (
+        <button
+          type="button"
+          className="kx-tip-done"
+          onClick={() => {
+            dismiss();
+            showMe();
+          }}
+        >
+          Show me
+        </button>
+      )}
       <button type="button" className="kx-tip-done" onClick={dismiss}>
         Got it
       </button>

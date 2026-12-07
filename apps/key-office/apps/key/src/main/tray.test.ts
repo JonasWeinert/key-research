@@ -9,6 +9,7 @@ const host = (platform: NodeJS.Platform = "darwin"): TrayHost => ({
   search: vi.fn(),
   recent: () => [{ label: "Thesis" }, { label: "Reading group" }],
   showWorkspaces: vi.fn(),
+  settings: vi.fn(),
   show: vi.fn(),
   quit: vi.fn(),
 });
@@ -17,7 +18,7 @@ describe("the menu bar extra", () => {
   it("offers Quick Capture, Search, the recent workspaces and the workspaces window", () => {
     const h = host();
     const menu = trayMenu(h);
-    expect(menu.filter((i) => i.label).map((i) => i.label)).toEqual(["Quick Capture", "Search Everything…", "Thesis", "Reading group", "Workspaces…", "Quit Key"]);
+    expect(menu.filter((i) => i.label).map((i) => i.label)).toEqual(["Quick Capture", "Search Everything…", "Thesis", "Reading group", "Workspaces…", "Settings…", "Quit Key"]);
     menu.find((i) => i.label === "Search Everything…")!.click!({} as never, undefined, {} as never);
     expect(h.search).toHaveBeenCalled();
     expect(trayMenu(host("win32")).at(-1)?.label).toBe("Exit Key");

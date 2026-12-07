@@ -28,6 +28,7 @@ import Palette, { type Command } from "./Palette";
 import { useSearchPopup } from "./contributions/search";
 import type { DraggedItem } from "./item-link";
 import { notesChanged } from "./note-events";
+import { openHelp } from "./help/nav";
 
 type Open = { mode: "open" } | { mode: "search"; text?: string } | { mode: "commands" } | { mode: "send"; items: DraggedItem[] };
 
@@ -156,6 +157,8 @@ export default function CommandCenter({
       { id: "quick-open", label: "Open quickly…", icon: "quickOpen", run: () => run("quick-open") },
       { id: "palette", label: "Commands…", icon: "command", run: () => run("palette") },
       { id: "search", label: "Search everything…", icon: "search", run: () => run("search") },
+      // Key Help (the Help menu and the palette): the Help tab.
+      { id: "help", label: "Key Help", icon: "help", keywords: "help lessons guides tutorial what's new tour", run: () => openHelp() },
       { id: "look-up", label: "Look up selection", icon: "search", keywords: "find define selected text", run: () => run("look-up") },
       { id: "copy-link", label: "Copy link", icon: "link", run: () => run("copy-link") },
       { id: "copy-citation", label: "Copy reference", icon: "cite", run: () => run("copy-citation") },
@@ -184,6 +187,8 @@ export default function CommandCenter({
       if (typeof name !== "string") return;
       // Preserve the non-command startup intent used by the workspace window.
       if (name === "import-zotero") return run(name);
+      // From the launcher: Help, or one lesson (`help:<lesson>`).
+      if (name === "help" || name.startsWith("help:")) return openHelp(name.slice(5) || undefined);
       void commandRegistry.execute(name, context()).catch(error => toast(String(error)));
     };
     const local = (e: Event) => execute((e as CustomEvent).detail);

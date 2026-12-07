@@ -7,7 +7,9 @@ import { nativeServices } from "./native-services";
 import { access, mkdir, open, readFile, readdir, rename, stat } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
-import type { Registry, WorkspaceInfo } from "./workspaces";
+import type { FindAllResult, Registry, WorkspaceInfo } from "./workspaces";
+import type { AddOutcome } from "./add-identifier";
+import type { TabRef } from "../shared/tab-ref";
 import type { AppSettingsStore, OpenAtLaunch, Theme } from "./app-settings";
 
 /** Automated runs open a workspace window directly, as before, unless they ask for the launcher. */
@@ -45,6 +47,15 @@ export interface LauncherOptions {
   info: () => Promise<{ version: string; workspaceParent: string; zoteroFound: boolean; notices: string | null }>;
   /** The app menu should be rebuilt (the launcher came forward or went away). */
   menuChanged: () => void;
+  /** Sources and notes by title, in every workspace (`library.find.all`). */
+  find: (text: string, first?: string) => Promise<FindAllResult>;
+  /** Adds a source from a DOI, another identifier or a link (main/add-identifier.ts). */
+  addIdentifier: (workspaceId: string, text: string) => Promise<AddOutcome>;
+  /** Opens a tab recipe in its workspace's window. */
+  openTab: (ref: unknown) => Promise<void>;
+  quickCapture: () => void;
+  /** The tabs the workspace's window has or had, as recipes. */
+  recentTabs: (workspaceId: string) => TabRef[];
 }
 
 /** Moves a workspace's folder; only within one disk, so nothing is copied half-way. */
@@ -135,10 +146,10 @@ export class Launcher {
       return w;
     }
     const window = (this.window = new BrowserWindow({
-      width: 860,
-      height: 540,
-      minWidth: 720,
-      minHeight: 460,
+      width: 940,
+      height: 600,
+      minWidth: 760,
+      minHeight: 500,
       show: false,
       center: true,
       title: "Key — Workspaces",
@@ -183,7 +194,13 @@ export class Launcher {
     };
     workspaces.sort((a, b) => (b.lastOpened ?? 0) - (a.lastOpened ?? 0) || rank(a) - rank(b));
     const settings = this.o.settings().get();
-    return { workspaces, info: await this.o.info(), openAtLaunch: settings.openAtLaunch, theme: settings.theme, pendingFiles: this.pendingFiles.map((p) => basename(p)) };
+    // Where you stopped: the tabs of the most recent workspaces, a few each.
+    const recentTabs = workspaces
+      .filter((w) => !w.missing)
+      .slice(0, 3)
+      .flatMap((w) => this.o.recentTabs(w.id).slice(0, 3).map((ref) => ({ workspaceId: w.id, ref })))
+      .slice(0, 5);
+    return { workspaces, recentTabs, info: await this.o.info(), openAtLaunch: settings.openAtLaunch, theme: settings.theme, pendingFiles: this.pendingFiles.map((p) => basename(p)) };
   }
 
   /** Recent workspaces for File › Open Workspace and the Dock menu. */
@@ -377,6 +394,28 @@ export class Launcher {
         const error = await shell.openPath(notices);
         if (error) throw Error(error);
         return;
+      }
+      case "find":
+        return this.o.find(String(p?.text ?? ""), this.o.recent()[0]);
+      case "add-identifier": {
+        const w = this.find(String(p?.id));
+        if (!(await exists(w.root))) throw Error("The workspace’s folder is missing. Locate it first.");
+        const outcome = await this.o.addIdentifier(w.id, String(p?.text ?? ""));
+        this.changed();
+        return outcome;
+      }
+      case "open-tab":
+        await this.o.openTab(p?.ref);
+        if (p?.newWindow !== true) this.close();
+        return;
+      case "quick-capture":
+        this.o.quickCapture();
+        return;
+      case "command": {
+        // A command for the most recent workspace's window (search, help …), opening it if needed.
+        const id = this.o.recent().find((r) => this.lastKnown.some((k) => k.id === r)) ?? this.lastKnown[0]?.id;
+        if (!id) throw Error("Create a workspace first");
+        return this.open(id, { command: String(p?.command ?? "") });
       }
       case "discard-files":
         this.pendingFiles = [];
