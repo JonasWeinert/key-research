@@ -21,9 +21,9 @@
   box-sizing: border-box;
   width: max-content;
   min-width: 0;
-  padding: 4px;
+  padding: 4px 5px;
   overflow: hidden;
-  border-radius: var(--kx-radius-md, 8px);
+  border-radius: var(--kx-radius-lg, 10px);
   color: var(--ksm-text);
   background: color-mix(in srgb, var(--ksm-bg) 94%, transparent);
   box-shadow: var(--kx-shadow-pop, 0 0 0 0.5px var(--ksm-line), 0 8px 28px -8px color-mix(in srgb, CanvasText 30%, transparent));
@@ -91,13 +91,13 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 2px;
-  min-height: 28px;
+  min-height: 30px;
 }
 .ksm-swatch {
   flex: 0 0 auto;
-  width: 18px;
-  height: 18px;
-  margin: 0 2px;
+  width: 16px;
+  height: 16px;
+  margin: 0 3px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -129,10 +129,10 @@
   justify-content: center;
   gap: 4px;
   min-width: 28px;
-  height: 26px;
+  height: 28px;
   padding: 0 6px;
   border: 0;
-  border-radius: var(--kx-radius-sm, 6px);
+  border-radius: var(--kx-radius-pill, 999px);
   color: var(--ksm-text-2);
   background: transparent;
   white-space: nowrap;
@@ -142,9 +142,10 @@
   background: var(--ksm-fill);
 }
 .ksm .ksm-tool[data-text] {
-  padding: 0 8px 0 6px;
-  color: var(--ksm-accent);
-  font-weight: 550;
+  padding: 0 10px 0 8px;
+  color: var(--ksm-text);
+  font-size: var(--kx-font-size-small, 12px);
+  font-weight: 500;
 }
 .ksm .ksm-tool[data-danger] {
   color: var(--ksm-not-met);

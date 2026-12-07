@@ -1755,6 +1755,17 @@ function fixedOrigin(host: Element | null | undefined): { x: number; y: number }
   return { x: r.left, y: r.top };
 }
 
+/** Puts back boxes above `el` that clip without scrolling (overflow hidden) but were scrolled
+ *  by focus moving into it: the shell's own frame must never shift. */
+function unscrollClipped(el: Element | null) {
+  for (let node = el?.parentElement; node; node = node.parentElement) {
+    if (!node.scrollTop && !node.scrollLeft) continue;
+    const style = getComputedStyle(node);
+    if (/hidden|clip/.test(style.overflowY) && node.scrollTop) node.scrollTop = 0;
+    if (/hidden|clip/.test(style.overflowX) && node.scrollLeft) node.scrollLeft = 0;
+  }
+}
+
 interface LiveAnchoredCardProps
   extends Omit<ComponentPropsWithoutRef<'div'>, 'style'> {
   resolveAnchor: () => DOMRect | undefined;
@@ -1832,11 +1843,20 @@ function LiveAnchoredCard({
     <div
       {...props}
       ref={cardRef}
+      onFocusCapture={event => {
+        props.onFocusCapture?.(event);
+        const card = event.currentTarget;
+        requestAnimationFrame(() => unscrollClipped(card));
+      }}
+      // Before it is measured it waits unseen at the reader's corner, not off-screen: an editor
+      // focused far outside would make the browser scroll the shell's clipped boxes to reach it,
+      // leaving the app blank but for the reader.
       style={
         position ?? {
-          left: -10_000,
-          top: -10_000,
-          visibility: 'hidden',
+          left: 0,
+          top: 0,
+          opacity: 0,
+          pointerEvents: 'none',
         }
       }
     >
@@ -2880,7 +2900,8 @@ function PdfJsBenchmarkApp({
         updated,
       ]);
       overlayRef.current?.clearBrowserSelection();
-      if (selection) setAnnotationInfo(false);
+      // A new mark opens as a mark does when clicked: its own panel (colour, kind, note, delete).
+      if (selection) setAnnotationInfo(true);
       setSelection(null);
       setActiveAnnotation(updated);
       requestAnimationFrame(() => {

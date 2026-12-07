@@ -62,16 +62,17 @@
   align-items: center;
   gap: 2px;
   max-width: 100%;
-  height: var(--kx-row-h-table);
-  padding: 0 4px 0 12px;
+  height: 36px;
+  padding: 0 4px 0 14px;
+  border-radius: 999px;
   white-space: nowrap;
 }
 .key-pdf-toolbar-divider {
   flex: none;
   width: 1px;
-  height: 16px;
-  margin: 0 4px;
-  background: color-mix(in srgb, var(--key-ui-text) 12%, transparent);
+  height: 14px;
+  margin: 0 6px;
+  background: var(--key-ui-border, var(--kx-line));
 }
 .key-pdf-seg {
   display: inline-flex;
@@ -88,9 +89,9 @@
   height: 28px;
   padding: 0 6px;
   border: 0;
-  border-radius: var(--kx-radius-md);
+  border-radius: 999px;
   background: transparent;
-  color: var(--key-ui-muted);
+  color: var(--key-ui-muted, var(--kx-text-2));
   font: inherit;
   white-space: nowrap;
   transition:
@@ -109,8 +110,8 @@
   background: color-mix(in srgb, var(--key-ui-text) 11%, transparent);
 }
 .key-pdf-tool[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--key-ui-focus) 15%, transparent);
-  color: var(--key-ui-focus);
+  background: color-mix(in srgb, var(--key-ui-focus, var(--kx-accent)) 14%, transparent);
+  color: var(--key-ui-focus, var(--kx-accent));
 }
 .key-pdf-tool:focus-visible,
 .key-pdf-details:focus-visible,

@@ -456,3 +456,74 @@
 .key-pdf-reader .key-panel-shell {
   top: 50px;
 }
+
+/* The comment card, last so it wins over the reader's older layers: the app's popover material,
+   the passage as a quiet three-line lead-in, the note field, and small native buttons. */
+.key-pdf-reader .pdfjs-comment-anchor-card {
+  border: 0;
+  border-radius: var(--key-ui-radius, 12px);
+  background: var(--key-ui-bg, var(--kx-bg-raised));
+  box-shadow: var(--key-ui-shadow, var(--kx-shadow-pop));
+  color: var(--key-ui-text, var(--kx-text));
+}
+.key-pdf-reader .pdfjs-comment-anchor-card.expanded {
+  width: min(340px, calc(100vw - 24px));
+  min-height: 0;
+  max-height: min(380px, calc(100vh - 80px));
+}
+.key-pdf-reader .pdfjs-comment-anchor-card .pdfjs-comment-editor {
+  gap: var(--key-ui-space-2, 8px);
+  padding: var(--key-ui-space-3, 12px);
+  overflow: hidden;
+}
+.key-pdf-reader .pdfjs-comment-anchor-card .pdfjs-comment-editor blockquote {
+  display: -webkit-box;
+  flex: none;
+  max-height: none;
+  margin: 0;
+  padding: 0 0 0 var(--key-ui-space-2, 8px);
+  overflow: hidden;
+  border: 0;
+  border-left: 2px solid var(--key-ui-primary, var(--kx-accent));
+  border-radius: 0;
+  background: transparent;
+  color: var(--key-ui-muted, var(--kx-text-2));
+  font: var(--key-ui-text-sm, 13px)/1.4 var(--kx-reading-serif, Georgia, serif);
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+.key-pdf-reader .pdfjs-comment-anchor-card .pdfjs-comment-editor .markdown-editor-surface {
+  min-height: 72px;
+  max-height: 200px;
+  border: 1px solid var(--key-ui-border, var(--kx-field-border));
+  border-radius: var(--key-ui-radius-sm, 8px);
+  background: var(--key-ui-bg, var(--kx-field-bg));
+}
+.key-pdf-reader .pdfjs-comment-anchor-card .pdfjs-comment-editor .markdown-editor-surface:focus-within {
+  border-color: var(--key-ui-focus, var(--kx-field-focus));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--key-ui-focus, var(--kx-field-focus)) 18%, transparent);
+}
+.key-pdf-reader .pdfjs-comment-anchor-card .pdfjs-comment-actions {
+  gap: var(--key-ui-space-2, 8px);
+  flex-wrap: nowrap;
+}
+.key-pdf-reader .pdfjs-comment-anchor-card .pdfjs-comment-actions button {
+  min-height: 28px;
+  height: 28px;
+  padding: 0 var(--key-ui-space-3, 12px);
+  border: 0;
+  border-radius: var(--key-ui-radius-sm, 8px);
+  background: var(--key-ui-hover, var(--kx-fill));
+  color: var(--key-ui-text, var(--kx-text));
+  font: 500 var(--key-ui-text-sm, 13px)/1 var(--key-ui-font, var(--kx-font));
+}
+.key-pdf-reader .pdfjs-comment-anchor-card .pdfjs-comment-actions button:hover {
+  background: var(--key-ui-selected, var(--kx-fill-2));
+}
+.key-pdf-reader .pdfjs-comment-anchor-card .pdfjs-comment-actions button.primary {
+  background: var(--key-ui-primary, var(--kx-accent));
+  color: var(--key-ui-primary-ink, var(--kx-accent-ink));
+}
+.key-pdf-reader .pdfjs-comment-anchor-card .pdfjs-comment-actions button.primary:hover {
+  background: color-mix(in srgb, var(--key-ui-primary, var(--kx-accent)) 88%, var(--key-ui-text, var(--kx-text)));
+}
