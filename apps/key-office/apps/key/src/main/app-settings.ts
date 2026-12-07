@@ -108,7 +108,7 @@ function linkPlacement(value: unknown): Record<string, 'here' | 'tab' | 'split'>
     if (/^[a-z][a-z0-9.-]{0,63}$/.test(id) && (where === 'here' || where === 'tab' || where === 'split')) out[id] = where
   return out
 }
-const DEFAULTS: AppSettings = { keyboard: DEFAULT_KEYBOARD, webEngines: { order: [], fallback: 'next', scholarly: false }, theme: 'system', onboarded: false, layoutModel: true, modelsAutoDownload: true, modelsOwnSourcesOnly: false, zoteroSync: false, openalex: true, openalexMailto: '', openalexApiKey: '', webProviders: {}, addFromSource: 'ask', citationStyle: 'apa', citationLocale: 'en-US', citationHost: '', findPdfOnAdd: false, openAtLaunch: 'workspaces', newTabPosition: 'next', linkPlacement: {}, menuBarExtra: false, signInBrowser: 'default', tips: { seen: [], off: false }, readingMode: { pdf: false, web: false }, reader: DEFAULT_READER, spelling: DEFAULT_SPELLING, access: DEFAULT_ACCESS }
+const DEFAULTS: AppSettings = { keyboard: DEFAULT_KEYBOARD, webEngines: { order: [], fallback: 'next', scholarly: false }, theme: 'system', onboarded: false, layoutModel: true, modelsAutoDownload: true, modelsOwnSourcesOnly: false, zoteroSync: false, openalex: true, openalexMailto: '', openalexApiKey: '', webProviders: {}, addFromSource: 'ask', citationStyle: 'apa', citationLocale: 'en-US', citationHost: '', findPdfOnAdd: false, openAtLaunch: 'workspaces', newTabPosition: 'next', linkPlacement: {}, menuBarExtra: true, signInBrowser: 'default', tips: { seen: [], off: false }, readingMode: { pdf: false, web: false }, reader: DEFAULT_READER, spelling: DEFAULT_SPELLING, access: DEFAULT_ACCESS }
 
 export class AppSettingsStore {
   private value: AppSettings = { ...DEFAULTS }
@@ -158,7 +158,7 @@ function sanitize(input: AppSettings): AppSettings {
     openAtLaunch: (['workspaces', 'restore', 'last'] as const).includes(input.openAtLaunch) ? input.openAtLaunch : 'workspaces',
     newTabPosition: input.newTabPosition === 'end' ? 'end' : 'next',
     linkPlacement: linkPlacement(input.linkPlacement),
-    menuBarExtra: input.menuBarExtra === true,
+    menuBarExtra: input.menuBarExtra !== false,
     signInBrowser: SIGN_IN_BROWSERS.includes(input.signInBrowser) ? input.signInBrowser : 'default',
     citationLocale: typeof input.citationLocale === 'string' && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$/.test(input.citationLocale) ? input.citationLocale : 'en-US',
     tips: tips(input.tips),

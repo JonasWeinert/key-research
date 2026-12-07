@@ -24,11 +24,13 @@ html:has(.kx-tray) body {
 }
 .kx-tray-field {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 9px;
-  height: 44px;
+  gap: 6px 9px;
+  min-height: 44px;
   flex: none;
-  padding: 0 12px;
+  padding: 8px 12px;
+  box-sizing: border-box;
   border-bottom: 0.5px solid var(--kx-line-strong);
   color: var(--kx-text-2);
 }
@@ -340,4 +342,42 @@ button.kx-tray-row:hover,
   margin: 4px 0;
   border: 0;
   border-top: 0.5px solid var(--kx-line-strong);
+}
+
+/* Identifiers in the field: the Add sheet's tokens (token.css, add-sheet.css). */
+.kx-tray-field .kx-add-token {
+  max-width: 100%;
+}
+.kx-tray .kx-tray-field input,
+.kx-tray .kx-tray-field input:is(:focus, :focus-visible) {
+  flex-basis: 120px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  background: none;
+}
+.kx-tray-addbar .kx-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--kx-text);
+}
+.kx-tray-body .kx-tray-ids {
+  margin: 8px 2px 0;
+  padding: 4px 0;
+  list-style: none;
+}
+.kx-tray-ids li {
+  padding: 6px 8px 6px 10px;
+}
+.kx-tray-ids li small {
+  white-space: normal;
+  line-height: 1.35;
+}
+.kx-tray-field[data-flagged] input {
+  text-decoration: underline wavy color-mix(in srgb, var(--kx-amber) 70%, transparent);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
 }

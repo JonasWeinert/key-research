@@ -429,7 +429,7 @@ function General({
         </Row>
         <Row
           label={`Show Key in the ${trayPlace}`}
-          detail={`Quick Capture, Search and your recent workspaces from the ${trayPlace}. Key keeps running there when you close its windows${mac ? "" : ", and minimised windows wait there"}.`}
+          detail={mac ? "Search your libraries, copy a citation, add a source from its DOI or link and see what Key is doing, from the menu bar. Key keeps running there when you close its windows." : `Quick Capture, Search and your recent workspaces from the ${trayPlace}. Key keeps running there when you close its windows, and minimised windows wait there.`}
         >
           <input type="checkbox" className="kx-switch" aria-label={`Show Key in the ${trayPlace}`} checked={settings.menuBarExtra === true} onChange={(e) => onSettings({ menuBarExtra: e.target.checked })} />
         </Row>

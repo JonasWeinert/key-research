@@ -28,7 +28,9 @@ export interface TrayPanelHost {
   isRunning(workspaceId: string): boolean;
   /** Opens the source in its workspace's window, opening the window when needed. */
   openSource(workspaceId: string, sourceId: string, title: string): Promise<void>;
-  add(workspaceId: string, text: string): Promise<AddOutcome>;
+  add(workspaceId: string, text: string, options: { kind?: string; findPdf?: boolean }): Promise<AddOutcome>;
+  /** A workspace host's command (`web_read_identifiers`, `web_find_pdf`). */
+  invoke<T>(command: string, args: Record<string, unknown>, workspaceId: string): Promise<T>;
   saveNote(workspaceId: string, text: string): Promise<void>;
   /** The front window, else the workspaces window. */
   openKey(): void;
@@ -401,7 +403,17 @@ export class TrayPanel {
         await this.host.openSource(workspaceId, String(p.sourceId ?? ""), String(p.title ?? ""));
         return null;
       case "add":
-        return this.host.add(workspaceId || this.target || "", text);
+        return this.host.add(workspaceId || this.target || "", text, { kind: typeof p.kind === "string" ? p.kind : undefined, findPdf: p.findPdf === true ? true : p.findPdf === false ? false : undefined });
+      // What pasted text is, read as the Add sheet reads it.
+      case "read": {
+        const ws = workspaceId || this.target || "";
+        if (!ws || !text.trim()) return [];
+        return this.host.invoke("web_read_identifiers", { text }, ws);
+      }
+      // Find PDF for a source just added, the library's usual way (open access, then the
+      // connected browser), with no window opened.
+      case "find-pdf":
+        return this.host.invoke("web_find_pdf", { id: String(p.sourceId ?? ""), title: String(p.title ?? ""), through: "one" }, workspaceId || this.target || "");
       case "note":
         await this.host.saveNote(workspaceId || this.target || "", text);
         return null;

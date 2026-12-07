@@ -8,6 +8,8 @@ import { ActionMark, Waiting } from "./motion";
 import { identifierKind } from "../shared/identifier-kind";
 import type { PanelSource, PanelState } from "../main/tray-panel";
 import type { AddOutcome } from "../main/add-identifier";
+import "./token.css";
+import "./add-sheet.css";
 import "./tray-panel.css";
 
 type Bridge = {
@@ -23,6 +25,64 @@ const kindIcon = (kind?: string): IconName => KIND_ICON[kind ?? ""] ?? "doc";
 
 type Notice = { text: string; mark?: "copied" | "saved"; error?: boolean };
 
+// Identifiers in the field, read and shown as the Add sheet shows them
+// (plugins/org.key.library/ui/add-identifiers.tsx): each one a token, looked up and added, then
+// its full text looked for, with its progress in the panel.
+type IdKind = "doi" | "arxiv" | "pmid" | "pmcid" | "isbn" | "url";
+type TokState = "ready" | "looking" | "finding" | "added" | "exists" | "notFound" | "invalid" | "failed";
+interface Tok {
+  id: number;
+  kind: IdKind;
+  value: string;
+  state: TokState;
+  workspaceId?: string;
+  sourceId?: string;
+  title?: string;
+  message?: string;
+  /** What Find PDF said, once it ran. */
+  fullText?: string;
+  pdf?: boolean;
+}
+interface FindPdfResult {
+  status: "attached" | "hasFile" | "browser" | "notFound";
+  savedPage?: boolean;
+  via?: string;
+  browser?: string;
+  browserRoute?: { reason: string; message: string };
+}
+const KIND: Record<IdKind, { label: string; icon: IconName }> = {
+  doi: { label: "DOI", icon: "doi" },
+  arxiv: { label: "arXiv", icon: "doi" },
+  pmid: { label: "PMID", icon: "doi" },
+  pmcid: { label: "PMCID", icon: "doi" },
+  isbn: { label: "ISBN", icon: "isbn" },
+  url: { label: "Link", icon: "link" },
+};
+const STATUS: Record<Exclude<TokState, "ready">, { label: string; icon: IconName; tone: string }> = {
+  looking: { label: "Looking it up…", icon: "sync", tone: "busy" },
+  finding: { label: "Finding the full text…", icon: "fullText", tone: "busy" },
+  added: { label: "Added", icon: "check", tone: "ok" },
+  exists: { label: "Already in the library", icon: "books", tone: "info" },
+  notFound: { label: "Not found", icon: "notFound", tone: "muted" },
+  invalid: { label: "Not an identifier", icon: "warning", tone: "muted" },
+  failed: { label: "Couldn’t look it up", icon: "warning", tone: "warn" },
+};
+const busyState = (t: Tok) => t.state === "looking" || t.state === "finding";
+const isLink = (text: string) => /^https?:\/\/\S+$/i.test(text.trim());
+const queryText = (t: Pick<Tok, "kind" | "value">) => (t.kind === "arxiv" ? `arXiv:${t.value}` : t.kind === "pmid" ? `PMID ${t.value}` : t.kind === "isbn" ? `ISBN ${t.value}` : t.value);
+const sameTok = (a: Pick<Tok, "kind" | "value">, b: Pick<Tok, "kind" | "value">) => a.kind === b.kind && a.value.toLowerCase() === b.value.toLowerCase();
+function fullTextMessage(r: FindPdfResult) {
+  if (r.status === "attached") return r.via === "browser" ? `PDF found through ${r.browser ?? "your browser"}` : "Open-access PDF found";
+  if (r.status === "hasFile") return "Has its file already";
+  if (r.status === "browser" && r.browserRoute?.reason === "not-connected") return "No free PDF. Connect your browser in Settings › Library access to fetch it there.";
+  if (r.status === "browser" && r.savedPage) return "No PDF. The publisher's page is kept as the full text.";
+  if (r.status === "browser") return r.browserRoute?.message || "No PDF came from the publisher's page. Open the source in Key to try there.";
+  return "No PDF found";
+}
+const FIND_PDF_KEY = "key.tray.findPdf";
+/** Lookups at once, as in the Add sheet. */
+const AT_ONCE = 2;
+
 export default function TrayPanel() {
   const [state, setState] = useState<PanelState>();
   const [query, setQuery] = useState("");
@@ -31,8 +91,13 @@ export default function TrayPanel() {
   const [selected, setSelected] = useState(0);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>();
-  const [added, setAdded] = useState<AddOutcome & { workspaceId: string }>();
   const [more, setMore] = useState(false);
+  const [tokens, setTokens] = useState<Tok[]>([]);
+  const tokensRef = useRef(tokens);
+  tokensRef.current = tokens;
+  const [flagged, setFlagged] = useState(false);
+  const [findPdf, setFindPdf] = useState(() => localStorage.getItem(FIND_PDF_KEY) !== "0");
+  const nextId = useRef(1);
   const field = useRef<HTMLInputElement>(null);
   const root = useRef<HTMLElement>(null);
 
@@ -41,10 +106,13 @@ export default function TrayPanel() {
     load();
     // Each time the panel comes up: a fresh field and fresh state.
     return bridge().on("tray-panel-shown", () => {
+      // Adds still running stay, with their progress.
+      if (tokensRef.current.some(busyState)) return void load();
+      setTokens([]);
+      setFlagged(false);
       setQuery("");
       setResults([]);
       setNotice(undefined);
-      setAdded(undefined);
       setMore(false);
       setSelected(0);
       load();
@@ -64,12 +132,12 @@ export default function TrayPanel() {
   }, []);
 
   const q = query.trim();
-  const identifier = identifierKind(q);
+  const adding = tokens.length > 0;
+  const identifier = adding ? null : identifierKind(q);
   // Search from two characters, once typing pauses.
   useEffect(() => {
     setSelected(0);
-    setAdded(undefined);
-    if (identifier || q.length < 2) {
+    if (adding || identifier || q.length < 2) {
       setResults([]);
       setSearching(false);
       return;
@@ -85,7 +153,7 @@ export default function TrayPanel() {
       current = false;
       clearTimeout(timer);
     };
-  }, [q, identifier]);
+  }, [q, identifier, adding]);
 
   const workspaceName = state?.workspaces.find((w) => w.id === state.workspaceId)?.name ?? "";
   const done = (n: Notice, close = true) => {
@@ -98,14 +166,67 @@ export default function TrayPanel() {
       (e) => done({ text: message(e), error: true }, false),
     );
   const open = (s: PanelSource) => void call("open", s).catch((e) => done({ text: message(e), error: true }, false));
-  const add = () => {
+  const patch = (id: number, change: Partial<Tok>) => {
+    tokensRef.current = tokensRef.current.map((t) => (t.id === id ? { ...t, ...change } : t));
+    setTokens(tokensRef.current);
+  };
+  /** Reads `text` as the Add sheet does: recognised pieces become tokens, the rest stays typed.
+   *  With `whole`, nothing changes unless all of it is recognised. */
+  const read = async (text: string, whole = false) => {
+    if (!text.trim()) return tokensRef.current;
+    const pasted = await call<{ text: string; identifier: { kind: IdKind; value: string } | null }[]>("read", { workspaceId: state?.workspaceId, text }).catch(() => []);
+    const found: Pick<Tok, "kind" | "value">[] = [];
+    const rest: string[] = [];
+    for (const p of pasted ?? []) {
+      if (p.identifier) found.push(p.identifier);
+      else if (isLink(p.text)) found.push({ kind: "url", value: p.text.trim() });
+      else rest.push(p.text);
+    }
+    if (!found.length || (whole && rest.length)) return tokensRef.current;
+    const fresh: Tok[] = [];
+    for (const f of found) if (![...tokensRef.current, ...fresh].some((t) => sameTok(t, f))) fresh.push({ id: nextId.current++, ...f, state: "ready" });
+    tokensRef.current = [...tokensRef.current, ...fresh];
+    setTokens(tokensRef.current);
+    setQuery(rest.join(" "));
+    setFlagged(rest.length > 0);
+    return tokensRef.current;
+  };
+  // A DOI or link typed (not pasted) becomes a token once typing pauses.
+  useEffect(() => {
+    if (!identifier) return;
+    const timer = setTimeout(() => void read(query), 450);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [identifier, query]);
+
+  const addOne = async (t: Tok, workspaceId: string) => {
+    patch(t.id, { state: "looking", workspaceId, message: undefined });
+    try {
+      const out = await call<AddOutcome>("add", { workspaceId, text: queryText(t), kind: t.kind, findPdf: false });
+      patch(t.id, { state: out.status, sourceId: out.sourceId, title: out.title, message: out.message, pdf: out.pdf });
+      if (out.status === "added" && out.sourceId && findPdf && !out.pdf) {
+        patch(t.id, { state: "finding" });
+        const r = await call<FindPdfResult>("find-pdf", { workspaceId, sourceId: out.sourceId, title: out.title ?? "" }).catch((e) => ({ status: "notFound", error: message(e) }) as FindPdfResult);
+        patch(t.id, { state: "added", pdf: r.status === "attached", fullText: fullTextMessage(r) });
+      }
+    } catch (e) {
+      patch(t.id, { state: "failed", message: message(e) });
+    }
+  };
+  const add = async () => {
     if (busy || !state?.workspaceId) return;
-    setBusy(true);
-    setNotice(undefined);
     const workspaceId = state.workspaceId;
-    void call<AddOutcome>("add", { workspaceId, text: q })
-      .then((outcome) => setAdded({ ...outcome, workspaceId }), (e) => setAdded({ status: "failed", message: message(e), workspaceId }))
-      .finally(() => setBusy(false));
+    setNotice(undefined);
+    const all = query.trim() ? await read(query) : tokensRef.current;
+    const waiting = all.filter((t) => t.state === "ready" || t.state === "failed");
+    if (!waiting.length) return;
+    setBusy(true);
+    let next = 0;
+    const worker = async () => {
+      while (next < waiting.length) await addOne(waiting[next++], workspaceId);
+    };
+    await Promise.all(Array.from({ length: Math.min(AT_ONCE, waiting.length) }, worker));
+    setBusy(false);
   };
   const saveNote = () => {
     if (busy || !q || !state?.workspaceId) return;
@@ -117,13 +238,14 @@ export default function TrayPanel() {
   const chooseWorkspace = (workspaceId: string) => void call<PanelState>("workspace", { workspaceId }).then(setState, () => {});
 
   // Rows the arrow keys move through: the sources shown, then "Save as a note" while searching.
-  const sources = q ? results : (state?.recent ?? []);
-  const noteRow = !!q && !identifier && !searching;
+  const sources = adding ? [] : q ? results : (state?.recent ?? []);
+  const noteRow = !adding && !!q && !identifier && !searching;
   const rowCount = sources.length + (noteRow ? 1 : 0);
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") {
       e.preventDefault();
       if (more) setMore(false);
+      else if (adding && !tokens.some(busyState)) (setTokens([]), setQuery(""), setFlagged(false));
       else if (query) setQuery("");
       else void call("hide");
     } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -131,7 +253,7 @@ export default function TrayPanel() {
       if (rowCount) setSelected((i) => (i + (e.key === "ArrowDown" ? 1 : -1) + rowCount) % rowCount);
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (identifier) return add();
+      if (adding || identifier) return void add();
       const s = sources[selected];
       if (s) return e.metaKey || e.ctrlKey ? open(s) : copy(s, "in-text");
       if (noteRow && selected === sources.length) saveNote();
@@ -160,45 +282,59 @@ export default function TrayPanel() {
   );
 
   let body: React.ReactNode;
-  if (identifier) {
+  if (adding || identifier) {
+    const ready = tokens.filter((t) => t.state === "ready" || t.state === "failed").length;
+    const done = tokens.filter((t) => t.state !== "ready");
     body = (
       <>
-        <h6>Add to your library</h6>
-        <div className="kx-tray-add">
-          <Icon name={identifier === "url" ? "globe" : identifier === "isbn" ? "isbn" : "doi"} />
-          <span className="kx-tray-text">
-            <b>{q}</b>
-            <small>
-              {identifier === "url"
-                ? "Key looks for the work behind this link. Without one, it keeps the page as a web source."
-                : "Key looks up the work and adds it. No window opens."}
-            </small>
-          </span>
-        </div>
-        {added ? (
-          <p className={`kx-tray-result${added.status === "added" || added.status === "exists" ? "" : " is-error"}`} role="status">
-            {added.status === "added" && <ActionMark kind="collected" />}
-            <span>
-              {added.status === "added"
-                ? `Added to ${workspaceName}${added.title ? `: ${added.title}` : ""}.`
-                : added.status === "exists"
-                  ? `Already in ${workspaceName}${added.title ? `: ${added.title}` : ""}.`
-                  : added.message || "Key could not add this."}
-            </span>
-            {added.sourceId && (added.status === "added" || added.status === "exists") && (
-              <button type="button" className="kx-tray-btn" onClick={() => open({ workspaceId: added.workspaceId, sourceId: added.sourceId!, title: added.title ?? q })}>
-                Open
-              </button>
-            )}
+        <h6>Add to {workspaceName || "your library"}</h6>
+        {!adding ? (
+          <p className="kx-tray-empty">
+            <Waiting kind="details" size={14} label="Reading" /> Reading…
           </p>
         ) : (
-          <div className="kx-tray-addbar">
-            <span>To {workspaceName || "your library"}. Pick another workspace below.</span>
-            <button type="button" className="kx-tray-btn is-primary" disabled={busy || !state?.workspaceId} onClick={add}>
-              {busy ? <Waiting kind="details" size={14} label="Adding" /> : null}
-              Add <kbd>↩</kbd>
-            </button>
-          </div>
+          <>
+            {flagged && !!q && <p className="kx-tray-empty">“{q}” isn't a DOI, PMID, PMCID, arXiv ID, ISBN or link. Edit it or remove it.</p>}
+            <div className="kx-tray-addbar">
+              <label className="kx-check">
+                <input
+                  type="checkbox"
+                  checked={findPdf}
+                  onChange={(e) => {
+                    setFindPdf(e.target.checked);
+                    localStorage.setItem(FIND_PDF_KEY, e.target.checked ? "1" : "0");
+                  }}
+                />
+                Find the full text
+              </label>
+              <span />
+              <button type="button" className="kx-tray-btn is-primary" disabled={busy || !ready || !state?.workspaceId} onClick={() => void add()}>
+                {busy ? "Adding…" : ready > 1 ? `Add ${ready}` : "Add"}
+                {!busy && <kbd>↩</kbd>}
+              </button>
+            </div>
+            {!!done.length && (
+              <ul className="kx-identifier-results kx-tray-ids" aria-live="polite">
+                {done.map((t) => {
+                  const st = STATUS[t.state as Exclude<TokState, "ready">];
+                  return (
+                    <li key={t.id} data-status={t.state} data-tone={st.tone}>
+                      {busyState(t) ? <Waiting kind={t.state === "finding" ? "reading" : "details"} size={13} label={st.label} /> : <Icon name={st.icon} size={13} />}
+                      <span className="kx-tray-text">
+                        <b>{t.title || t.value}</b>
+                        <small>{[`${KIND[t.kind].label} ${t.value}`, busyState(t) ? st.label : t.message || st.label, t.fullText ?? (t.state === "added" && t.pdf ? "with PDF" : "")].filter(Boolean).join(" · ")}</small>
+                      </span>
+                      {t.sourceId && (t.state === "added" || t.state === "exists") && (
+                        <button type="button" className="kx-tray-btn" onClick={() => open({ workspaceId: t.workspaceId ?? state?.workspaceId ?? "", sourceId: t.sourceId!, title: t.title ?? t.value })}>
+                          Show
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </>
         )}
       </>
     );
@@ -283,9 +419,53 @@ export default function TrayPanel() {
 
   return (
     <main className="kx-tray" ref={root} onKeyDown={onKey}>
-      <label className="kx-tray-field">
-        <Icon name="search" />
-        <input ref={field} autoFocus value={query} placeholder="Search, or paste a DOI or link" aria-label="Search, or paste a DOI or link" onChange={(e) => setQuery(e.target.value)} />
+      <label className="kx-tray-field kx-add-ids-field" data-flagged={(flagged && !!q) || undefined}>
+        <Icon name={adding ? "addToLibrary" : "search"} />
+        {tokens.map((t) => {
+          const kind = KIND[t.kind];
+          const st = t.state === "ready" ? undefined : STATUS[t.state];
+          return (
+            <span key={t.id} className="kx-token kx-add-token" data-kind={t.kind} data-state={t.state} data-tone={st?.tone} title={[`${kind.label} ${t.value}`, st?.label, t.title].filter(Boolean).join(" · ")}>
+              {busyState(t) ? <Waiting kind="details" size={10} className="kx-add-spinner" /> : <Icon name={st?.icon ?? kind.icon} size={11} />}
+              <span className="kx-token-scope">{kind.label}</span>
+              <span className="kx-token-value">{t.kind === "url" ? t.value.replace(/^https?:\/\/(www\.)?/i, "") : t.value}</span>
+              <button type="button" aria-label={`Remove ${kind.label} ${t.value}`} disabled={busyState(t)} onClick={() => (setTokens(tokens.filter((o) => o !== t)), field.current?.focus())}>
+                <Icon name="close" size={8} />
+              </button>
+            </span>
+          );
+        })}
+        <input
+          ref={field}
+          autoFocus
+          value={query}
+          placeholder={adding ? "Add another" : "Search, or paste a DOI or link"}
+          aria-label="Search, or paste a DOI or link"
+          onChange={(e) => {
+            const value = e.target.value;
+            setQuery(value);
+            setFlagged(false);
+            if (/[,;\n]\s*$/.test(value)) void read(value);
+            else if ((adding || identifierKind(value.trim())) && /\S\s$/.test(value)) void read(value, true);
+          }}
+          onPaste={(e) => {
+            const text = e.clipboardData.getData("text");
+            if (!text.trim()) return;
+            const el = e.currentTarget;
+            const joined = `${query.slice(0, el.selectionStart ?? query.length)}${text}${query.slice(el.selectionEnd ?? query.length)}`;
+            // Only identifiers become tokens; other pasted text stays a search.
+            if (!adding && !identifierKind(text.trim()) && !/^(PMID|PMC|arXiv|ISBN|10\.)/i.test(text.trim()) && !/[\n,;]/.test(text.trim())) return;
+            e.preventDefault();
+            setQuery(joined);
+            void read(joined);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Backspace" && !query && tokens.length && e.currentTarget.selectionStart === 0) {
+              const last = tokens[tokens.length - 1];
+              if (!busyState(last)) (e.preventDefault(), setTokens(tokens.slice(0, -1)));
+            }
+          }}
+        />
         <kbd>⌃⌥Space</kbd>
       </label>
       <div className="kx-tray-body">{body}</div>

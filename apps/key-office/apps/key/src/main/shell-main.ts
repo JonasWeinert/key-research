@@ -3766,10 +3766,15 @@ function startTrayPanel() {
       await openTabRef({ type: "content", section: "source", workspaceId, sourceId, title });
       app.focus({ steal: true });
     },
-    add: async (workspaceId, text) => {
-      const outcome = await addIdentifier(addIdentifierDeps, workspaceId, text);
+    add: async (workspaceId, text, options) => {
+      const outcome = await addIdentifier(addIdentifierDeps, workspaceId, text, options);
       emit("library-changed");
       return outcome;
+    },
+    invoke: async (command, args, workspaceId) => {
+      const out = await registry.invoke<any>(command, args, workspaceId);
+      if (command === "web_find_pdf" && (out?.status === "attached" || out?.savedPage)) emit("library-changed");
+      return out;
     },
     saveNote: (workspaceId, text) => saveCapture(text, workspaceId),
     openKey: () => {

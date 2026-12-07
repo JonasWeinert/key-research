@@ -1,0 +1,43 @@
+/* A token in a field: a recognised filter in the library's search, an identifier in the Add
+   sheet and the menu bar panel. */
+.kx-token {
+  display: inline-flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+  max-width: min(240px, 100%);
+  height: 20px;
+  padding: 0 2px 0 6px;
+  border-radius: var(--kx-radius-sm);
+  background: var(--kx-accent-soft);
+  color: var(--kx-accent);
+  font-size: var(--kx-font-size-caption);
+  line-height: 1;
+}
+.kx-token-scope {
+  color: color-mix(in srgb, var(--kx-accent) 75%, var(--kx-text-2));
+  white-space: nowrap;
+}
+.kx-token-value {
+  overflow: hidden;
+  color: var(--kx-text);
+  font-weight: 550;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.kx-token button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--kx-radius-xs);
+  background: transparent;
+  color: inherit;
+}
+.kx-token button:hover {
+  background: color-mix(in srgb, var(--kx-accent) 18%, transparent);
+}

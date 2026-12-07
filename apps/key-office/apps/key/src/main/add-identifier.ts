@@ -24,8 +24,11 @@ export interface AddDeps {
   findPdf(): boolean;
 }
 
-export async function addIdentifier(deps: AddDeps, workspaceId: string, raw: string): Promise<AddOutcome> {
-  const kind = identifierKind(raw);
+/** `kind`: what the host read the text as (`web_read_identifiers`), when it was read already:
+ *  then `raw` is the text the host reads back (a PMID as "PMID 123"). `findPdf` overrides the
+ *  setting (the menu bar runs Find PDF itself, after the add, to show it). */
+export async function addIdentifier(deps: AddDeps, workspaceId: string, raw: string, options: { kind?: string; findPdf?: boolean } = {}): Promise<AddOutcome> {
+  const kind = options.kind ?? identifierKind(raw);
   if (!kind) return { status: "invalid", message: "Paste a DOI, an arXiv id, an ISBN or a link." };
   let text = raw.trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, "");
   if (kind === "url") {
@@ -41,6 +44,6 @@ export async function addIdentifier(deps: AddDeps, workspaceId: string, raw: str
     }
     text = found.doi;
   }
-  const outcome = (await deps.invoke<AddOutcome[]>("web_add_identifiers", { text, collectionId: null, findPdf: deps.findPdf() }, workspaceId))?.[0];
+  const outcome = (await deps.invoke<AddOutcome[]>("web_add_identifiers", { text, collectionId: null, findPdf: options.findPdf ?? deps.findPdf() }, workspaceId))?.[0];
   return outcome ?? { status: "notFound", message: "Nothing was found for this identifier." };
 }
