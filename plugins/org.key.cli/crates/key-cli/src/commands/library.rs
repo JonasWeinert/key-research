@@ -1,8 +1,8 @@
 //! Library commands: search, add, open, cite, bib, collections, tags and notes.
 
 use crate::cli::{
-    Add, BibCommand, Cite, CiteFormat, CollectionsCommand, NotesCommand, Open, Search, SearchMode,
-    TagsCommand,
+    Add, BibCommand, Cite, CiteFormat, CollectionsCommand, NotesCommand, Open, Read, Search,
+    SearchMode, TagsCommand,
 };
 use crate::error::{Class, CliError, Result};
 use crate::output::{Output, Style, truncate};
@@ -754,6 +754,104 @@ fn read_item(ctx: &mut Ctx, action: &str, id: &str) -> Result<Value> {
 /// An id Key made (24 hex digits, or a UUID): never sent to search, which always finds something.
 fn looks_like_id(text: &str) -> bool {
     text.len() >= 16 && text.chars().all(|c| c.is_ascii_hexdigit() || c == '-')
+}
+
+/// The source an id, or words matching its title, author or text, name.
+fn find_source(ctx: &mut Ctx, words: &[String]) -> Result<(String, String)> {
+    let text = words.join(" ");
+    if words.len() == 1 && !text.contains(' ') {
+        let source = read_item(ctx, "library.source.get", &text)?;
+        if source.is_object() {
+            let id = source["id"].as_str().unwrap_or(&text).to_string();
+            return Ok((id, source["title"].as_str().unwrap_or_default().to_string()));
+        }
+        if looks_like_id(&text) {
+            return Err(CliError::not_found("unknown_id", format!("No source `{text}`")));
+        }
+    }
+    let result = ctx.call(
+        "library.source.search",
+        json!({"text": text, "mode": "keyword", "limit": 1, "passagesPerSource": 0}),
+    )?;
+    let hit = result["hits"].as_array().and_then(|h| h.first()).cloned().ok_or_else(|| {
+        CliError::not_found("no_match", format!("Nothing in the library matches `{text}`"))
+    })?;
+    let id = hit["sourceId"].as_str().or_else(|| hit["source"]["id"].as_str()).unwrap_or_default().to_string();
+    if id.is_empty() {
+        return Err(CliError::failure("The source has no id"));
+    }
+    let title = hit["title"].as_str().or_else(|| hit["source"]["title"].as_str()).unwrap_or_default().to_string();
+    Ok((id, title))
+}
+
+/// `key read <source> [--pages 2-5]`: the source's text as Key read it, page by page.
+pub fn read(ctx: &mut Ctx, args: Read) -> Result<()> {
+    let (id, title) = find_source(ctx, &args.target)?;
+    let (from, to) = match args.pages.as_deref().map(str::trim) {
+        None | Some("") => (None, None),
+        Some(range) => {
+            let mut parts = range.splitn(2, ['-', '–']);
+            let number = |part: Option<&str>| -> Result<Option<i64>> {
+                match part.map(str::trim).filter(|p| !p.is_empty()) {
+                    None => Ok(None),
+                    Some(p) => p.parse::<i64>().map(Some).map_err(|_| CliError::usage(format!("Pages are numbers, such as 3 or 2-5, not `{range}`"))),
+                }
+            };
+            let from = number(parts.next())?;
+            let to = if range.contains(['-', '–']) { number(parts.next())? } else { from };
+            (from, to)
+        }
+    };
+    let result = ctx.call("library.source.text", json!({"id": id, "fromPage": from, "toPage": to}))?;
+    ctx.out.json(&result);
+    if !ctx.out.human() {
+        return Ok(());
+    }
+    let shown = result["title"].as_str().filter(|t| !t.is_empty()).unwrap_or(&title).to_string();
+    ctx.out.line(ctx.out.paint(Style::Bold, &shown));
+    if let Some(note) = result["note"].as_str() {
+        ctx.out.note(note);
+    }
+    for page in result["pages"].as_array().into_iter().flatten() {
+        ctx.out.line("");
+        ctx.out.line(ctx.out.paint(Style::Dim, &format!("— p. {} —", page["page"])));
+        ctx.out.line(page["text"].as_str().unwrap_or_default());
+    }
+    if let Some(next) = result["nextPage"].as_i64() {
+        ctx.out.line("");
+        ctx.out.note(format!("More from p. {next}: key read {id} --pages {next}-"));
+    }
+    Ok(())
+}
+
+/// `key context`: the windows of the workspace and what each shows.
+pub fn context(ctx: &mut Ctx) -> Result<()> {
+    let result = ctx.call_bare("ui.context", json!({}))?;
+    ctx.out.json(&result);
+    if !ctx.out.human() {
+        return Ok(());
+    }
+    let windows = result["windows"].as_array().cloned().unwrap_or_default();
+    if windows.is_empty() {
+        ctx.out.line("No Key window is open in this workspace.");
+        return Ok(());
+    }
+    for window in windows {
+        let focused = if window["focused"].as_bool().unwrap_or(false) { " (in front)" } else { "" };
+        ctx.out.line(ctx.out.paint(Style::Bold, &format!("Window {}{focused}", window["windowId"])));
+        for tab in window["tabs"].as_array().into_iter().flatten() {
+            let active = window["activeTabId"] == tab["tabId"];
+            let title = tab["title"].as_str().filter(|t| !t.is_empty()).unwrap_or("Untitled");
+            // The item a tab shows, as `key read` and `key open` take it.
+            let item = tab["views"].as_array().into_iter().flatten().find_map(|view| {
+                let item = &view["item"];
+                Some(format!("{} {}", item["kind"].as_str()?, item["id"].as_str()?))
+            });
+            let item = item.map(|i| ctx.out.paint(Style::Dim, &format!("  {i}"))).unwrap_or_default();
+            ctx.out.line(format!("  {} {title}{item}", if active { "•" } else { " " }));
+        }
+    }
+    Ok(())
 }
 
 /// The item an id names: a source, note, canvas or record, in that order.

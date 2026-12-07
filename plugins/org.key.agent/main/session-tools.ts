@@ -41,7 +41,7 @@ async function titlesOf(actions: ApiActions, clientId: string, workspaceId: stri
   const one = async (id: string) => {
     for (const name of TITLE_READS) {
       const reply = await Promise.race([
-        actions.run(clientId, workspaceId, name, { id }).catch(() => null),
+        actions.run(clientId, workspaceId, name, { workspaceId, id }).catch(() => null),
         new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
       ]);
       const result = reply && reply.ok ? (reply.result as Record<string, unknown> | null) : null;
@@ -98,23 +98,28 @@ function reporting(gate: AgentCatalogueSource, threadId: string, service: AgentS
 
 /** Key's tools for one session: a B2 caller limited to the session's workspace, narrowed by
  *  the gate to the current view, with every write asked on the thread's approval card. */
-export function toolsOpener(sessions: () => ApiSessions | undefined, core: AgentCore, service: AgentService, neverShare: () => NeverShare = () => ({ tags: [], collections: [] })): AgentToolsOpener {
+export function toolsOpener(sessions: () => ApiSessions | undefined, core: AgentCore, service: AgentService, neverShare: () => NeverShare = () => ({ tags: [], collections: [] }), tools: "core" | "all" = "core"): AgentToolsOpener {
   return async (threadId, workspaceId, title, folder) => {
     const seam = sessions();
     if (!seam) return null;
     await core.invoke("grant.set", { sessionId: threadId, grant: { workspaceId, actions: ["*"], allowMutations: true } });
     let gate: AgentToolGate | undefined;
+    // The caller's own actions, for the titles of the items the thread's context names.
+    let lookup: ((ids: string[]) => Promise<{ id: string; title: string }[]>) | null = null;
     const session = await seam.open({
       name: title,
       workspaceId,
       // The thread's working folder, which the user chose, is the caller's only file grant.
       folder,
+      // The agent has Key's brief in its own prompt.
+      instructions: null,
+      tools,
       // Settings › Local API & command line › Stop ends the thread too.
       stop: async () => { await service.stop(threadId); },
       // The gate passes B2's own specs and replies through, filtered: B2's shapes, typed structurally here.
       // The card lists the items a call touches by title; unticked ones are left out of the call.
       // Never-shared items are left out of reads and refused by name before the gate asks.
-      wrap: (actions, clientId) => reporting(withholding(gate = new AgentToolGate(actions, core, (id) => (id === clientId ? threadId : null), async (approval, signal) => {
+      wrap: (actions, clientId) => (lookup = (ids) => titlesOf(actions, clientId, workspaceId, ids), reporting(withholding(gate = new AgentToolGate(actions, core, (id) => (id === clientId ? threadId : null), async (approval, signal) => {
         const listed = itemsOf(approval.arguments);
         const items = listed ? await titlesOf(actions, clientId, workspaceId, listed.ids) : undefined;
         const answer = await service.requestDecision(threadId, { ...approvalCard(approval), ...(items && listed ? { items, itemsKey: listed.key } : {}) }, signal);
@@ -125,7 +130,7 @@ export function toolsOpener(sessions: () => ApiSessions | undefined, core: Agent
         if (keep.length === listed.ids.length) return "allowOnce";
         const narrowed: AgentNarrowed = { decision: "allowOnce", input: { ...approval.arguments, [listed.key]: keep }, skipped: listed.ids.filter((id) => !keep.includes(id)) };
         return narrowed;
-      }), actions as unknown as AgentCatalogueSource, neverShare), threadId, service) as unknown as ApiActions,
+      }), actions as unknown as AgentCatalogueSource, neverShare), threadId, service) as unknown as ApiActions),
       // B2's question before a destructive call: answered by the card for the call the gate
       // is running, otherwise asked on the card.
       confirm: async (spec, params, signal) =>
@@ -134,6 +139,7 @@ export function toolsOpener(sessions: () => ApiSessions | undefined, core: Agent
     // Library writes the session makes are journaled under `agent:<clientId>` (the kernel's
     // journal actor); the thread records the caller so its Changes can find them.
     await service.noteClient(threadId, session.clientId, workspaceId).catch(() => undefined);
-    return session;
+    service.setTitleLookup(threadId, lookup);
+    return { ...session, close: async () => { service.setTitleLookup(threadId, null); await session.close(); } };
   };
 }

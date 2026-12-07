@@ -1304,6 +1304,33 @@ impl Store {
             .map_err(e)
     }
 
+    /// A source's text page by page from its stored passages, for pages `from..=to` (0-based),
+    /// and how many pages its passages reach. Pages with no passage are left out.
+    pub fn page_texts(&self, source_id: &str, from: i64, to: i64) -> Result<(Vec<(i64, String)>, i64)> {
+        let db = self.read()?;
+        let pages: i64 = db
+            .query_row("SELECT COALESCE(MAX(page) + 1, 0) FROM chunks WHERE source_id = ? AND page IS NOT NULL", [source_id], |r| r.get(0))
+            .map_err(e)?;
+        let mut statement = db
+            .prepare_cached("SELECT page, text FROM chunks WHERE source_id = ?1 AND page BETWEEN ?2 AND ?3 ORDER BY page, seq")
+            .map_err(e)?;
+        let rows = statement
+            .query_map(rusqlite::params![source_id, from, to], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))
+            .map_err(e)?;
+        let mut out: Vec<(i64, String)> = Vec::new();
+        for row in rows {
+            let (page, text) = row.map_err(e)?;
+            match out.last_mut() {
+                Some((last, joined)) if *last == page => {
+                    joined.push_str("\n\n");
+                    joined.push_str(&text);
+                }
+                _ => out.push((page, text)),
+            }
+        }
+        Ok((out, pages))
+    }
+
     /// V8: a source's passages in reading order, for finding what a citation's locator names
     /// (a figure or table by its caption, the n-th paragraph): page, layout kind, where it
     /// starts on the page (0..1) and the start of its text.

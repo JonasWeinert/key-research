@@ -93,6 +93,9 @@ key add 10.1000/xyz --no-lookup                   # no metadata lookup; Key enri
 
 key open 9f1c2e…                                  # by id: a source, note, canvas or record
 key open walker sleep 2017 --read                 # best keyword match, in the reader
+key read 9f1c2e… --pages 2-4                       # a source's text as Key read it, page by page
+key read walker sleep 2017                         # by words; from the first page, as much as fits
+key context                                        # Key's windows and the item each tab shows
 
 key cite 9f1c… 2b7a… --style apa                  # bibliography as text
 key cite 9f1c… 2b7a… --inline                     # one in-text citation: (Walker, 2017; …)
@@ -175,8 +178,14 @@ answer for Key. Open/save dialogs and drag-out always ask in Key.
 
 ```sh
 key mcp                       # MCP over stdio, with this command line's token and workspace
+key mcp --all-tools           # list every action as a tool, not the core set
 key mcp --print-config        # {"mcpServers":{"key":{"command":"/…/key","args":["mcp"]}}}
 ```
+
+By default the server lists a core set (reading a source by page, searching, highlights,
+notes, tags, collections) and two tools for the rest of the catalogue: `key_find_actions`
+finds any action by words and `key_run_action` runs it. Its MCP instructions tell the model
+how to read and cite a source. `--all-tools` lists all of them instead.
 
 `key mcp` relays newline-delimited JSON-RPC between stdio and Key's streamable HTTP endpoint
 (`POST /mcp`), one HTTP request per message, so a tool waiting for approval doesn't block

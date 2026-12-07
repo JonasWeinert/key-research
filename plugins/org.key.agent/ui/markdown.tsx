@@ -2,7 +2,7 @@
 // syntax colours and a copy button, and links. Parsed with the Lezer Markdown parser Key's
 // editors already ship (GFM), drawn as React elements: no HTML from the agent reaches the DOM.
 // Links open through `LinkContext`: key:// links as Key tabs, web links in the browser.
-import { createContext, Fragment, memo, useContext, useState, type ReactNode } from "react";
+import { createContext, Fragment, memo, useContext, useEffect, useState, type ReactNode } from "react";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { highlightTree, classHighlighter } from "@lezer/highlight";
 import { markdownLanguage } from "@codemirror/lang-markdown";
@@ -19,6 +19,7 @@ import { shell } from "@codemirror/legacy-modes/mode/shell";
 import { stex } from "@codemirror/legacy-modes/mode/stex";
 import { r } from "@codemirror/legacy-modes/mode/r";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import { ActionMark } from "../../../apps/key-office/apps/key/src/renderer/motion";
 
 export type LinkOpener = (href: string) => void;
@@ -35,12 +36,55 @@ export type Citations = {
 };
 export const CiteContext = createContext<Citations | null>(null);
 
-/** `key://source/s3#page:4` → { kind: "source", id: "s3", page: 4 }. */
-export function keyLink(href: string): { kind: string; id: string; page: number | null; base: string } | null {
-  const match = /^key:\/\/([a-z]+)\/([^#?\s]+)(?:#page:(\d+))?/.exec(href);
+/** `key://source/s3#page:4&quote=…` → { kind: "source", id: "s3", page: 4, quote }. Pages
+ *  are 0-based, as Key's anchors are: page 4 is printed p. 5. */
+export function keyLink(href: string): { kind: string; id: string; page: number | null; quote: string | null; base: string } | null {
+  const match = /^key:\/\/([a-z]+)\/([^#?\s]+)(?:#page:(\d+))?(?:&quote=([^&\s]*))?/.exec(href);
   if (!match) return null;
-  const id = decodeURIComponent(match[2]);
-  return { kind: match[1], id, page: match[3] ? Number(match[3]) : null, base: `key://${match[1]}/${encodeURIComponent(id)}` };
+  let id = match[2];
+  try { id = decodeURIComponent(match[2]); } catch { /* as written */ }
+  let quote: string | null = null;
+  if (match[4]) { try { quote = decodeURIComponent(match[4].replace(/\+/g, " ")); } catch { quote = match[4]; } }
+  return { kind: match[1], id, page: match[3] ? Number(match[3]) : null, quote, base: `key://${match[1]}/${encodeURIComponent(id)}` };
+}
+
+/** The workspace whose sources quoted citations are checked against (null: not checked). */
+export const QuoteContext = createContext<string | null>(null);
+const squash = (text: string) => text.normalize("NFKC").toLowerCase().replace(/[\u00ad]/g, "").replace(/-\s+/g, "").replace(/[“”"‘’'`]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const pageText = new Map<string, Promise<string | null>>();
+/** Whether a quote is on its page (or the pages either side), as Key read the source. */
+function quoteFound(workspaceId: string, id: string, page: number, quote: string): Promise<boolean | null> {
+  const key = `${workspaceId}\u0000${id}\u0000${page}`;
+  let text = pageText.get(key);
+  if (!text) {
+    text = libraryAction("library.source.text" as never, { workspaceId, id, fromPage: Math.max(1, page), toPage: page + 2 } as never).then(
+      (result) => { const pages = (result as { pages?: { text?: string }[] } | null)?.pages; return pages?.length ? squash(pages.map((p) => p.text ?? "").join(" ")) : null; },
+      () => null,
+    );
+    pageText.set(key, text);
+    setTimeout(() => pageText.delete(key), 5 * 60_000);
+  }
+  return text.then((words) => (words === null ? null : words.includes(squash(quote))));
+}
+/** A chip whose words already name its page (`[p. 3](…)`) does not repeat it. */
+const samePage = (children: ReactNode, page: number) => {
+  const text = (Array.isArray(children) ? children.join("") : String(children ?? "")).trim();
+  const m = /^pp?\.\s*(\d+)/i.exec(text);
+  return m !== null && Number(m[1]) === page + 1;
+};
+
+function useQuoteCheck(link: ReturnType<typeof keyLink>): boolean | null {
+  const workspaceId = useContext(QuoteContext);
+  const [found, setFound] = useState<{ key: string; found: boolean | null } | null>(null);
+  const key = link?.quote && link.page !== null && link.kind === "source" && workspaceId ? `${workspaceId}|${link.id}|${link.page}|${link.quote}` : "";
+  useEffect(() => {
+    if (!key || !link || !workspaceId) return;
+    let live = true;
+    void quoteFound(workspaceId, link.id, link.page!, link.quote!).then((answer) => { if (live) setFound({ key, found: answer }); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return found?.key === key ? found.found : null;
 }
 
 type Parser = { parse(text: string): Tree };
@@ -129,18 +173,20 @@ function Anchor({ href, children }: { href: string; children: ReactNode }) {
   const safe = /^(https?:|mailto:|key:\/\/)/i.test(href);
   if (!safe) return <>{children}</>;
   const link = keyLink(href);
+  const checked = useQuoteCheck(link);
   if (link) {
     // A Key item reads as a citation chip: its kind badge, its words, its footnote number.
     const n = cites?.numberOf(link.base) ?? null;
     const kind = cites?.kindOf(link.base) ?? link.kind;
     return (
-      <a href={href} className={`kx-agent-cite${cites?.hovered === link.base ? " is-hovered" : ""}`} data-kind={kind}
-        title={link.page ? `Open in Key at page ${link.page}` : "Open in Key"}
+      <a href={href} className={`kx-agent-cite${cites?.hovered === link.base ? " is-hovered" : ""}${checked === false ? " is-unverified" : ""}`} data-kind={kind}
+        title={checked === false ? "Key could not find these words on that page: check the quote" : link.quote ? `Open in Key at page ${link.page !== null ? link.page + 1 : ""} and find “${link.quote}”` : link.page !== null ? `Open in Key at page ${link.page + 1}` : "Open in Key"}
         onPointerEnter={() => cites?.onHover(link.base)} onPointerLeave={() => cites?.onHover(null)}
         onClick={(e) => { e.preventDefault(); open(href); }}>
         <span className="kx-agent-cite-badge" aria-hidden="true">{link.kind === "note" ? <Icon name="note" size={10} /> : null}</span>
         <span className="kx-agent-cite-text">{children === href ? cites?.titleOf(link.base) ?? link.kind : children}</span>
-        {link.page && <span className="kx-agent-cite-page">p.&nbsp;{link.page}</span>}
+        {link.page !== null && !samePage(children, link.page) && <span className="kx-agent-cite-page">p.&nbsp;{link.page + 1}</span>}
+        {checked === false && <span className="kx-agent-cite-warn" aria-label="Quote not found on that page"><Icon name="warning" size={10} /></span>}
         {n !== null && <sup className="kx-agent-cite-num">{n}</sup>}
       </a>
     );

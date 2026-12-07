@@ -68,7 +68,7 @@ it("stops main's half with the plugin and starts it again", async () => {
   // Running: its handler checks the link.
   await expect(plugins.runAction("agent.openLink", { url: "file:///etc/passwd" })).rejects.toThrow("Unknown link");
   // Threads are the app's (`scope: "app"`): a call names no workspace.
-  await expect(plugins.runAction("agent.openLink", { workspaceId: "w1", url: "https://example.org" })).rejects.toMatchObject({ failure: { code: "invalid_params", message: "params.workspaceId is not a parameter" } });
+  await expect(plugins.runAction("agent.openLink", { workspaceId: "w1", url: "https://example.org" })).rejects.toMatchObject({ failure: { code: "invalid_params", message: expect.stringContaining("params.workspaceId is not a parameter") } });
   await plugins.stateChanged({ id: AGENT, state: "disabled" });
   expect(plugins.running).toBe(false);
   await expect(plugins.runAction("agent.openLink", { url: "https://example.org" })).rejects.toMatchObject({ failure: { code: "target_unavailable" } });

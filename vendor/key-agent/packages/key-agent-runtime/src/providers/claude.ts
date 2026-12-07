@@ -65,7 +65,15 @@ export function claudeArgs(start: SessionStart, nativeId: string, mcpConfigPath?
   } else args.push(...(start.resume ? ["--resume", start.resume] : ["--session-id", nativeId]));
   if (start.model) args.push("--model", start.model);
   args.push(...accessArgs(start.access));
-  if (mcpConfigPath) args.push("--mcp-config", mcpConfigPath);
+  if (mcpConfigPath) {
+    args.push("--mcp-config", mcpConfigPath);
+    // Key asks about its own tools itself (writes on its card), so Claude Code does not ask again.
+    args.push("--allowedTools", ...start.mcp!.map((endpoint) => `mcp__${endpoint.name}`));
+  }
+  // A clean start: only Key's MCP servers and the project's settings, not the person's own
+  // plugins, MCP servers and user settings.
+  if (start.isolated) args.push("--strict-mcp-config", "--setting-sources", "project,local");
+  if (start.systemPrompt) args.push("--append-system-prompt", start.systemPrompt);
   return args;
 }
 
@@ -198,7 +206,9 @@ export function claudeDriver(options: { executable?: () => string | null } = {})
       let checkpoint: string | null = null;
       const mcpConfig = claudeMcpConfig(start);
       const mcpFile = mcpConfig ? writeMcpConfig(mcpConfig) : null;
-      const agent = startProcess(executable, claudeArgs(start, nativeId, mcpFile?.path), start.cwd);
+      // A Key tool call can wait on the person's approval card: give MCP calls an hour, not
+      // Claude Code's minute (the call is still stopped when the turn is).
+      const agent = startProcess(executable, claudeArgs(start, nativeId, mcpFile?.path), start.cwd, { MCP_TOOL_TIMEOUT: process.env.MCP_TOOL_TIMEOUT ?? "3600000" });
       // Claude Code reads the file at startup; it is removed once the CLI has exited.
       void agent.exited.finally(() => mcpFile?.remove());
       const controls = new Map<string, { resolve: (value: Frame) => void; reject: (error: Error) => void }>();
@@ -345,7 +355,9 @@ export function claudeDriver(options: { executable?: () => string | null } = {})
           case "result": {
             const usage = (frame.usage ?? {}) as Record<string, unknown>;
             const count = (key: string) => (typeof usage[key] === "number" ? (usage[key] as number) : 0);
-            const tokens = count("input_tokens") + count("output_tokens") + count("cache_creation_input_tokens") + count("cache_read_input_tokens") || null;
+            // Fresh tokens only: cache reads are counted again on every step of a turn, so adding
+            // them makes a short turn look like hundreds of thousands of tokens.
+            const tokens = count("input_tokens") + count("output_tokens") + count("cache_creation_input_tokens") || null;
             if (turn?.interrupted) return finishTurn("interrupted", null, tokens);
             const failed = frame.is_error === true || frame.subtype !== "success";
             const error = failed ? (resultText(frame.result) ?? ((frame.errors ?? []) as string[]).join("\n") ?? String(frame.subtype)) : null;

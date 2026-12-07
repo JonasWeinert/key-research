@@ -16,6 +16,8 @@
 .kx-agent-tracked { padding: var(--kx-space-2) var(--kx-space-3); border-radius: var(--kx-radius-sm); border: 0.5px solid var(--kx-line); background: var(--kx-bg); font-size: var(--kx-font-size-body); line-height: 1.5; max-height: 200px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .kx-agent-tracked ins { text-decoration: underline; text-decoration-color: var(--kx-accent); color: var(--kx-accent-text); background: var(--kx-accent-soft); }
 .kx-agent-tracked del { text-decoration: line-through; color: var(--kx-red); }
+.kx-agent-tracked.is-lines > * { display: block; min-height: 1.5em; }
+.kx-agent-tracked.is-lines > span { color: var(--kx-text-2); }
 .kx-agent-scope { gap: var(--kx-space-1); }
 .kx-agent-button.is-primary.is-danger { background: var(--kx-red); border-color: var(--kx-red); color: var(--kx-accent-ink); }
 .kx-agent-menu-item[aria-checked] { justify-content: flex-start; }

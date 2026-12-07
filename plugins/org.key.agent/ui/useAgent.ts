@@ -71,6 +71,18 @@ export interface AgentApi {
  *  evidence cells corrected (cell key → value). */
 export type DeskState = { accepted: string[]; checked: string[]; edits: Record<string, string> };
 
+/** A thread's name from its first message: the request itself, without greetings, attachments
+ *  or a trailing question mark, cut at a word near 60 characters. */
+export function threadTitle(text: string): string {
+  let words = text.split(/\n\nAttached:\n/)[0].replace(/\s+/g, " ").trim();
+  words = words.replace(/^(hi|hey|hello|please|can you|could you|would you|i want you to|i'd like you to)[,!.]?\s+/i, "").replace(/^(please)\s+/i, "");
+  const sentence = /^(.{12,}?[.?!])(\s|$)/.exec(words)?.[1] ?? words;
+  let title = sentence.replace(/[.?!]+$/, "").trim();
+  if (title.length > 60) title = `${title.slice(0, 60).replace(/\s+\S*$/, "")}…`;
+  title = title.charAt(0).toUpperCase() + title.slice(1);
+  return title || "New thread";
+}
+
 const ACCESS_KEY = "key.agent.access";
 const PROVIDER_KEY = "key.agent.provider";
 const MODEL_KEY = (provider: ProviderId) => `key.agent.model.${provider}`;
@@ -253,7 +265,7 @@ export function useAgent(api: AgentApi, context: AgentViewContext, options: { re
     /** Starts a thread with the chosen agent and sends the first message in one step. */
     start: async (provider: ProviderId, access: Access, text: string, options: { model?: string; command?: string[] } = {}) => {
       try {
-        const title = text.replace(/\s+/g, " ").trim().slice(0, 80);
+        const title = threadTitle(text);
         const thread = await api.create({ ...options, provider, access, context, title });
         await open(thread.session.id);
         void refreshThreads();

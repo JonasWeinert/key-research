@@ -78,3 +78,68 @@ export async function invokeTool(actions: Pick<ExternalActions, "run"> & Partial
     return { isError: true, content: [{ type: "text" as const, text: JSON.stringify({ error: failure }) }], structuredContent: { error: failure } };
   }
 }
+
+/** The actions an MCP client gets up front: reading, searching, notes, tags, collections. The
+ *  rest of the catalogue is one `key_find_actions` and `key_run_action` away, so a model is not
+ *  handed ~900 tools to choose from. `?tools=all` lists every action instead. */
+export const CORE_ACTIONS = [
+  "library.find", "library.source.get", "library.source.text", "annotation.highlight.list",
+  "note.list", "note.get", "note.save",
+  "library.source.tag", "library.tag.list",
+  "library.collection.list", "library.collection.create", "library.collection.setMembership",
+] as const;
+export type ToolProfile = "core" | "all";
+export const FIND_TOOL = "key_find_actions";
+export const RUN_TOOL = "key_run_action";
+
+/** What every MCP client is told about Key's tools (the server's instructions). */
+export const KEY_TOOLS_BRIEF = `Key is a research app; these tools reach the person's library in one workspace (sources, notes, highlights, tags, collections).
+- Read a source: library_source_text {id, fromPage, toPage} gives its text page by page (pages 1-based; ask for a few at a time). Search the library: library_find {text}; inside one source: library_find {text, item: {kind: "source", id}}. Highlights: annotation_highlight_list.
+- Notes: note_save without sourceId creates a note of its own in the workspace (give it a title); with sourceId the note belongs to that source. To change a note, read it with note_get and save the whole new body with its id.
+- Tags and collections: library_source_tag and library_collection_setMembership take many ids: change every item in one call.
+- Anything else: key_find_actions finds any of Key's other actions by words and returns its parameters; key_run_action runs it.
+- Cite what you quote or summarise with the page's link as a tool gave it (library_source_text gives each page's "link"; a library_find passage gives "anchor", which goes after # in key://source/<id>#<anchor>), written as [p. 3](<link>). For a quote add the exact words: [p. 3](<link>&quote=<the words, URL-encoded>), one unbroken run of words copied exactly from the text the tool returned (no skipped or changed words), at most about 15 words. Never invent a page number.`;
+
+const metaTools = () => [
+  {
+    name: FIND_TOOL, title: "Find Key actions",
+    description: "Find any of Key's actions by words (what you want to do, e.g. \"export bibliography\", \"rename tag\"). Returns the best matches with their parameters; run one with key_run_action.",
+    inputSchema: { type: "object" as const, properties: { query: { type: "string", description: "What you want to do, in a few words" }, limit: { type: "integer", minimum: 1, maximum: 25 } }, required: ["query"], additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false },
+  },
+  {
+    name: RUN_TOOL, title: "Run a Key action",
+    description: "Run one of Key's actions by its name (as key_find_actions gives it, e.g. \"library.export.bibtex\") with its arguments. workspaceId is filled in.",
+    inputSchema: { type: "object" as const, properties: { action: { type: "string" }, arguments: { type: "object" } }, required: ["action"], additionalProperties: false },
+    annotations: { readOnlyHint: false, destructiveHint: false },
+  },
+];
+
+/** The tools a profile lists: the core actions and the two catalogue tools, or every action. */
+export function profileTools(catalogue: ActionCatalogue, profile: ToolProfile) {
+  if (profile === "all") return catalogueTools(catalogue);
+  const core = new Set<string>(CORE_ACTIONS);
+  // Also listed: a document's own actions (only offered in a document's view) and the
+  // operating system's file services, which documents in the caller's folder need.
+  const wanted = (spec: ActionCatalogue["actions"][number]) => core.has(spec.name) || (spec as { contexts?: string[] }).contexts?.includes("document") === true || spec.name.startsWith("os.");
+  return [...catalogueTools({ ...catalogue, actions: catalogue.actions.filter(wanted) }), ...metaTools()];
+}
+
+const words = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter(word => word.length > 1);
+/** The catalogue's best matches for a few words: name, title and description, scored by the words they share. */
+export function findActions(catalogue: ActionCatalogue, query: string, limit = 10) {
+  const wanted = words(query).map(word => word.replace(/s$/, ""));
+  if (!wanted.length) return [];
+  return catalogue.actions
+    .map(spec => {
+      const name = words(spec.name.replaceAll(".", " ")).map(word => word.replace(/s$/, ""));
+      const title = words(spec.title ?? "").map(word => word.replace(/s$/, ""));
+      const description = words(spec.description ?? "").map(word => word.replace(/s$/, ""));
+      const score = wanted.reduce((sum, word) => sum + (name.includes(word) ? 3 : 0) + (title.includes(word) ? 2 : 0) + (description.includes(word) ? 1 : 0), 0);
+      return { spec, score };
+    })
+    .filter(hit => hit.score > 0)
+    .sort((a, b) => b.score - a.score || a.spec.name.localeCompare(b.spec.name))
+    .slice(0, Math.max(1, Math.min(25, limit)))
+    .map(({ spec }) => ({ action: spec.name, title: spec.title, description: spec.description, changes: !!spec.mutates, ...(spec.destructive ? { destructive: true } : {}), params: withDefaultWorkspace(spec.params) }));
+}

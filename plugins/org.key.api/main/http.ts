@@ -66,8 +66,10 @@ export class ApiHttpHandler {
         return json(response, 200, { client: current, workspaces, app: { version: this.deps.version ?? null } });
       }
       // An MCP client whose grant covers exactly one workspace may leave the query out.
-      if (url.pathname === "/mcp" && url.search === "" && client.grant.workspaceIds?.length === 1) url.searchParams.set("workspaceId", client.grant.workspaceIds[0]);
-      if ([...url.searchParams.keys()].some(key => key !== "workspaceId") || url.searchParams.getAll("workspaceId").length !== 1) return rejectRequest(400, "invalid_request", "Supply only one workspaceId query parameter");
+      if (url.pathname === "/mcp" && !url.searchParams.has("workspaceId") && client.grant.workspaceIds?.length === 1) url.searchParams.set("workspaceId", client.grant.workspaceIds[0]);
+      // MCP also takes `tools` (core or all: which tools it lists).
+      const allowed = (key: string) => key === "workspaceId" || (url.pathname === "/mcp" && key === "tools" && url.searchParams.getAll("tools").length === 1);
+      if ([...url.searchParams.keys()].some(key => !allowed(key)) || url.searchParams.getAll("workspaceId").length !== 1) return rejectRequest(400, "invalid_request", "Supply only one workspaceId query parameter");
       const workspaceId = url.searchParams.get("workspaceId")!;
       if (url.pathname === "/v1/actions") {
         if (request.method !== "GET") return this.method(response, "GET");

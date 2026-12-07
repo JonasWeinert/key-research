@@ -6,7 +6,7 @@
 import { contributeActivityItem } from "../../../apps/key-office/apps/key/src/renderer/contributions/activity";
 import { contributeHost } from "../../../apps/key-office/apps/key/src/renderer/contributions/hosts";
 import { contributeMenu, type PaletteContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/menus";
-import { contributePanel } from "../../../apps/key-office/apps/key/src/renderer/contributions/panels";
+import { contributePanel, useWindowPanelContext, type PanelContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/panels";
 import { contributeStatusItem } from "../../../apps/key-office/apps/key/src/renderer/contributions/status";
 import { contributeView } from "../../../apps/key-office/apps/key/src/renderer/contributions/views";
 import { contributeSettingsSection } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
@@ -16,11 +16,19 @@ import { AGENT_READER, type AgentReader } from "./api";
 import { AgentAskField, AgentAskStrip, AgentButton, AgentOverlays, agentShown, BOTTOM_PANEL, INSPECTOR_PANEL, toggleAgent, useAgentStatus } from "./AgentPlacements";
 import { AgentSettings } from "./AgentSettings";
 import { agentContext } from "./agent-context";
-import { agentApi } from "./useAgent";
+import { agentApi, type AgentApi } from "./useAgent";
 
 export { agentContext };
 
 const OWNER = "org.key.agent";
+
+/** A docked agent sees the window's reader too (the inspector's own context leaves it out), so a
+ *  library PDF in front counts as its open source. */
+function DockedAgent({ api, cx, surface }: { api: AgentApi; cx: PanelContext; surface: string }) {
+  const windowCx = useWindowPanelContext();
+  const reader = cx.reader ?? (windowCx?.workspaceId === cx.workspaceId ? windowCx?.reader : undefined);
+  return <AgentSidebar api={api} context={agentContext({ ...cx, reader })} onClose={cx.close} surface={surface} />;
+}
 // The window's bridge or a stand-in (specimens).
 const available = () => Boolean((window as unknown as { keyAgent?: unknown; key?: unknown }).keyAgent ?? (window as unknown as { key?: unknown }).key);
 
@@ -31,7 +39,7 @@ contributePanel(OWNER, { id: INSPECTOR_PANEL, title: "Agent", icon: "sparkle", l
   available,
   render: (cx) => {
     const api = agentApi();
-    return api ? <AgentSidebar api={api} context={agentContext(cx)} onClose={cx.close} surface="inspector" /> : null;
+    return api ? <DockedAgent api={api} cx={cx} surface="inspector" /> : null;
   },
 });
 
@@ -41,7 +49,7 @@ contributePanel(OWNER, { id: BOTTOM_PANEL, title: "Agent", icon: "sparkle", loca
   available,
   render: (cx) => {
     const api = agentApi();
-    return api ? <AgentSidebar api={api} context={agentContext(cx)} onClose={cx.close} surface="bottom" /> : null;
+    return api ? <DockedAgent api={api} cx={cx} surface="bottom" /> : null;
   },
 });
 

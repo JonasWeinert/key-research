@@ -1,0 +1,97 @@
+diff --git a/packages/key-agent-runtime/src/process.ts b/packages/key-agent-runtime/src/process.ts
+index b1797d7e..9021de11 100644
+--- a/packages/key-agent-runtime/src/process.ts
++++ b/packages/key-agent-runtime/src/process.ts
+@@ -19,10 +19,10 @@ export interface AgentProcess {
+ }
+ 
+ /** Starts an agent CLI in its own process group, so stopping it also stops what it ran. */
+-export function startProcess(executable: string, args: readonly string[], cwd: string): AgentProcess {
++export function startProcess(executable: string, args: readonly string[], cwd: string, env: Record<string, string> = {}): AgentProcess {
+   const child = spawn(executable, [...args], {
+     cwd,
+-    env: childEnv(executable),
++    env: { ...childEnv(executable), ...env },
+     stdio: ["pipe", "pipe", "pipe"],
+     detached: process.platform !== "win32",
+   });
+diff --git a/packages/key-agent-runtime/src/providers/claude.ts b/packages/key-agent-runtime/src/providers/claude.ts
+index f3e4ed8b..6508f4f6 100644
+--- a/packages/key-agent-runtime/src/providers/claude.ts
++++ b/packages/key-agent-runtime/src/providers/claude.ts
+@@ -65,7 +65,15 @@ export function claudeArgs(start: SessionStart, nativeId: string, mcpConfigPath?
+   } else args.push(...(start.resume ? ["--resume", start.resume] : ["--session-id", nativeId]));
+   if (start.model) args.push("--model", start.model);
+   args.push(...accessArgs(start.access));
+-  if (mcpConfigPath) args.push("--mcp-config", mcpConfigPath);
++  if (mcpConfigPath) {
++    args.push("--mcp-config", mcpConfigPath);
++    // Key asks about its own tools itself (writes on its card), so Claude Code does not ask again.
++    args.push("--allowedTools", ...start.mcp!.map((endpoint) => `mcp__${endpoint.name}`));
++  }
++  // A clean start: only Key's MCP servers and the project's settings, not the person's own
++  // plugins, MCP servers and user settings.
++  if (start.isolated) args.push("--strict-mcp-config", "--setting-sources", "project,local");
++  if (start.systemPrompt) args.push("--append-system-prompt", start.systemPrompt);
+   return args;
+ }
+ 
+@@ -198,7 +206,9 @@ export function claudeDriver(options: { executable?: () => string | null } = {})
+       let checkpoint: string | null = null;
+       const mcpConfig = claudeMcpConfig(start);
+       const mcpFile = mcpConfig ? writeMcpConfig(mcpConfig) : null;
+-      const agent = startProcess(executable, claudeArgs(start, nativeId, mcpFile?.path), start.cwd);
++      // A Key tool call can wait on the person's approval card: give MCP calls an hour, not
++      // Claude Code's minute (the call is still stopped when the turn is).
++      const agent = startProcess(executable, claudeArgs(start, nativeId, mcpFile?.path), start.cwd, { MCP_TOOL_TIMEOUT: process.env.MCP_TOOL_TIMEOUT ?? "3600000" });
+       // Claude Code reads the file at startup; it is removed once the CLI has exited.
+       void agent.exited.finally(() => mcpFile?.remove());
+       const controls = new Map<string, { resolve: (value: Frame) => void; reject: (error: Error) => void }>();
+@@ -345,7 +355,9 @@ export function claudeDriver(options: { executable?: () => string | null } = {})
+           case "result": {
+             const usage = (frame.usage ?? {}) as Record<string, unknown>;
+             const count = (key: string) => (typeof usage[key] === "number" ? (usage[key] as number) : 0);
+-            const tokens = count("input_tokens") + count("output_tokens") + count("cache_creation_input_tokens") + count("cache_read_input_tokens") || null;
++            // Fresh tokens only: cache reads are counted again on every step of a turn, so adding
++            // them makes a short turn look like hundreds of thousands of tokens.
++            const tokens = count("input_tokens") + count("output_tokens") + count("cache_creation_input_tokens") || null;
+             if (turn?.interrupted) return finishTurn("interrupted", null, tokens);
+             const failed = frame.is_error === true || frame.subtype !== "success";
+             const error = failed ? (resultText(frame.result) ?? ((frame.errors ?? []) as string[]).join("\n") ?? String(frame.subtype)) : null;
+diff --git a/packages/key-agent-runtime/src/runtime.ts b/packages/key-agent-runtime/src/runtime.ts
+index 7c8c9c87..02715c12 100644
+--- a/packages/key-agent-runtime/src/runtime.ts
++++ b/packages/key-agent-runtime/src/runtime.ts
+@@ -145,7 +145,7 @@ export class AgentRuntime {
+   }
+ 
+   private async start(args: Record<string, unknown>) {
+-    only(args, ["sessionId", "provider", "cwd", "title", "model", "access", "resume", "command", "mcp", "rewind", "snapshots"]);
++    only(args, ["sessionId", "provider", "cwd", "title", "model", "access", "resume", "command", "mcp", "rewind", "snapshots", "systemPrompt", "isolated"]);
+     const id = sessionId(args);
+     const driver = this.drivers.get(args.provider as ProviderId);
+     if (!driver) throw new Error("Unknown provider");
+@@ -171,6 +171,8 @@ export class AgentRuntime {
+       ...(args.mcp !== undefined ? { mcp: parseMcp(args.mcp) } : {}),
+       ...(rewind ? { rewind } : {}),
+       ...(snapshots ? { snapshots } : {}),
++      ...(args.systemPrompt !== undefined ? { systemPrompt: text(args, "systemPrompt")! } : {}),
++      ...(args.isolated === true ? { isolated: true } : {}),
+     };
+     this.starting.add(id);
+     try {
+diff --git a/packages/key-agent-runtime/src/types.ts b/packages/key-agent-runtime/src/types.ts
+index 46bf63f7..6b447ba6 100644
+--- a/packages/key-agent-runtime/src/types.ts
++++ b/packages/key-agent-runtime/src/types.ts
+@@ -39,6 +39,10 @@ export interface SessionStart {
+   readonly rewind?: Rewind;
+   /** A private directory for the files' contents before the agent writes them. */
+   readonly snapshots?: string;
++  /** Text added to the provider's system prompt (Claude Code's --append-system-prompt). */
++  readonly systemPrompt?: string;
++  /** Start without the person's own plugins, MCP servers and user settings (Claude Code). */
++  readonly isolated?: boolean;
+ }
+ 
+ /** Where to rewind to: drop `beforeTurnId` and every later turn. `checkpoint` is the

@@ -33,7 +33,7 @@ key_plugin::register! {
         "store_create", "store_update", "store_trash", "store_delete", "store_bulk_tag",
         "store_tag_index", "store_tag_apply", "store_tag_apply_many", "store_tag_restore", "store_retag",
         "store_collections", "store_collection_create", "store_collection_update", "store_collection_reorder", "store_collection_delete",
-        "store_membership", "store_highlight_uses", "store_source_open_at",
+        "store_membership", "store_highlight_uses", "store_source_open_at", "store_source_text",
         // The Inbox (inbox.rs), with the item commands' old `feeds_*` names.
         "inbox_save", "inbox_state", "inbox_selection_overview", "inbox_add", "inbox_add_undo", "inbox_works",
         "inbox_items", "inbox_set", "inbox_added", "inbox_mark_read", "inbox_counts", "inbox_purge",
@@ -65,6 +65,7 @@ key_plugin::register! {
     actions: {
         "library.source.get" => "store_source",
         "library.source.openAt" => "store_source_open_at",
+        "library.source.text" => "store_source_text",
         "library.summary.get" => "store_summary",
         "library.itemType.list" => "store_item_types",
         "library.itemType.fields.set" => "store_item_type_fields",
@@ -283,6 +284,32 @@ impl Library {
                 }
                 let facts = open_at::facts(store, &id, source.file_path().as_deref(), label)?;
                 out(open_at::resolve(&facts, label, value))
+            }
+            // A source's text page by page (pages counted from 1, as printed), for agents and
+            // scripts: each page with the key:// link that opens the reader there.
+            "store_source_text" => {
+                let id = store.resolve_source_id(&arg::<String>(args, "id")?)?;
+                let source = store.source(&id)?.ok_or("This source isn’t in the library")?;
+                let title = serde_json::to_value(&source).ok().and_then(|v| v.get("title").and_then(Json::as_str).map(str::to_owned)).unwrap_or_default();
+                let from = arg::<Option<i64>>(args, "fromPage")?.unwrap_or(1).max(1);
+                let to = arg::<Option<i64>>(args, "toPage")?.unwrap_or(from + 9).max(from).min(from + 29);
+                let (pages, count) = store.page_texts(&id, from - 1, to - 1)?;
+                // About 60,000 characters at most: later pages wait for the next call.
+                let mut budget = 60_000usize;
+                let mut list = Vec::new();
+                let mut last = from - 1;
+                for (page, text) in pages {
+                    if budget < text.len() && !list.is_empty() { break; }
+                    budget = budget.saturating_sub(text.len());
+                    last = page + 1;
+                    list.push(serde_json::json!({ "page": page + 1, "text": text, "link": format!("key://source/{}#page:{}", id, page) }));
+                }
+                let note = if count == 0 { Some("Key has not read this source's text yet (it is not indexed, or it has no text layer).") } else { None };
+                out(serde_json::json!({
+                    "id": id, "title": title, "pageCount": count, "pages": list,
+                    "nextPage": if last < count { Some(last + 1) } else { None },
+                    "note": note,
+                }))
             }
             // "Already in library": which of these works the library has, and how it knows.
             "store_match_identifiers" => out(store.match_identifiers(&arg::<Option<Vec<MatchQuery>>>(args, "works")?.unwrap_or_default())?),

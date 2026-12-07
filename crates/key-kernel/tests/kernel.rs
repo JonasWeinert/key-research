@@ -363,6 +363,9 @@ fn third_party_plugins_ask_once_per_workspace_and_all_workspaces_is_offered() {
     assert_eq!(code(&k.scope_workspace(&beta, None, "w2")), "scope_denied");
     let windows = [WindowFacts { window_id: 1, workspace_id: "w1".into(), view_workspace_ids: vec![] }, WindowFacts { window_id: 2, workspace_id: "w2".into(), view_workspace_ids: vec![] }];
     assert_eq!(k.scope_windows(&beta, None, &windows).unwrap(), vec![1]);
+    // A Home tab (a view of no workspace) does not hide its window; another workspace's view does.
+    let mixed = [WindowFacts { window_id: 3, workspace_id: "w1".into(), view_workspace_ids: vec![None, Some("w1".into())] }, WindowFacts { window_id: 4, workspace_id: "w1".into(), view_workspace_ids: vec![None, Some("w2".into())] }];
+    assert_eq!(k.scope_windows(&beta, None, &mixed).unwrap(), vec![3]);
     // K9's narrowing in Settings applies on top: what the person narrowed away is refused, not asked.
     k.permissions.set_plugin_grant("org.example.beta", key_kernel::PluginGrant { workspace_ids: Some(vec!["w2".into()]), action_names: None }).unwrap();
     assert_eq!(code(&k.decide(in_ws("w1", false, None)).verdict), "scope_denied");

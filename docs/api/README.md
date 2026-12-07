@@ -155,6 +155,16 @@ per client and 64 overall. Untagged legacy notifications are not exposed across 
 
 ## MCP availability
 
+`tools/list` gives the core set by default: `library.find`, `library.source.get`,
+`library.source.text`, `annotation.highlight.list`, `note.list`, `note.get`, `note.save`,
+`library.source.tag`, `library.tag.list`, `library.collection.list`, `library.collection.create`
+and `library.collection.setMembership`, a document's own actions and the `os.*` file services,
+plus `key_find_actions` (any action by words, with its parameters) and `key_run_action` (run one
+by name). Every other action is still callable by its tool name. `?tools=all` lists every
+action the grants allow instead (`key mcp --all-tools`). The server's MCP instructions say how
+to read a source page by page and cite it with `key://source/<id>#page:<n>&quote=<words>`
+(pages 0-based, as Key's anchors are). The list is `CORE_ACTIONS` in `plugins/org.key.api/main/tools.ts`.
+
 Tool definitions are generated from every catalogue entry the client's grants allow, including UI actions, with exact
 input schemas. Results use `structuredContent: {result:<original value>}` because MCP requires
 an object even for scalar, array or null action results. Its output schema describes that
@@ -203,6 +213,8 @@ Key's own agent threads (`org.key.agent`) do not use these tokens. `org.key.api`
 thread gets an in-memory caller whose grant covers its one workspace and, as its only file
 grant, the thread's working folder (Office and `os.file.*` actions inside it; refused elsewhere).
 Destructive calls ask on the thread's approval card; dialogs and drag-out ask in Key. Its MCP
+server lists the core set and has no instructions of its own (the agent gets Key's brief in its
+prompt, `plugins/org.key.agent/main/brief.ts`). Its MCP
 endpoint is a separate `127.0.0.1` listener on a random port that exists only while a thread runs,
 whether or not Allow local connections is on. Settings › Local API lists running sessions under
 Agent sessions (thread, workspace, start time); Stop revokes the caller and stops the thread.

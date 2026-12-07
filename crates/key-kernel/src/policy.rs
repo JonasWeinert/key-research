@@ -204,10 +204,11 @@ pub fn grant_refusal(grant: &Grant, name: &str, facts: &Facts) -> Option<String>
     None
 }
 
-/// Whether a window and every view in it lie inside the grant's workspaces.
+/// Whether a window and every view in it lie inside the grant's workspaces. A view of no
+/// workspace (Home, a web page) holds no workspace's data, so it does not hide its window.
 pub fn window_allowed(grant: &Grant, window: &WindowFacts) -> bool {
     grant.workspace_allowed(&window.workspace_id)
-        && window.view_workspace_ids.iter().all(|v| grant.workspace_ids.is_none() || v.as_deref().is_some_and(|w| grant.workspace_allowed(w)))
+        && window.view_workspace_ids.iter().all(|v| grant.workspace_ids.is_none() || v.as_deref().is_none_or(|w| grant.workspace_allowed(w)))
 }
 
 /// Lexical normalisation of an absolute path (`.` and `..` resolved without the disk).

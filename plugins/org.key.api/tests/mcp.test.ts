@@ -6,7 +6,7 @@ import { sdkHttpClient } from "../main/mcp-testing";
 import { MCP_TOOL_NAME, mcpToolName, toolResult } from "../main/tools";
 import { request, MemoryResponse } from "../main/http-testing";
 function setup(patch = {}) {
-  const f = fixture(patch), mcp = new ApiMcp(f.api), token = `key_${"a".repeat(43)}`;
+  const f = fixture(patch), mcp = new ApiMcp(f.api, { profile: "all" }), token = `key_${"a".repeat(43)}`;
   const handler = new ApiHttpHandler({ actions: f.api, credentials: { authenticate: async value => value === token ? { id: "client", name: "Agent", createdAt: "", grant: grant(patch) } : undefined }, mcp: (id, workspace, req, res) => mcp.handle(id, workspace, req, res) });
   return { ...f, handler, token };
 }
@@ -39,6 +39,21 @@ describe("official SDK streamable HTTP", () => {
       // The stub host's reply doesn't fit the result schema the SDK checks; what matters is what reached it.
       await client.callTool({ name: listed.name, arguments: {} }).catch(() => undefined);
       expect(f.desktop).toHaveBeenCalledWith("actions_run", expect.objectContaining({ params: expect.objectContaining({ workspaceId: "w1" }) }), "w1");
+    } finally { await client.close(); }
+  });
+  it("lists the core set with find and run by default, and finds and runs any action through them", async () => {
+    const f = fixture({}), mcp = new ApiMcp(f.api), token = `key_${"c".repeat(43)}`;
+    const handler = new ApiHttpHandler({ actions: f.api, credentials: { authenticate: async value => value === token ? { id: "client", name: "Agent", createdAt: "", grant: grant({}) } : undefined }, mcp: (id, workspace, req, res) => mcp.handle(id, workspace, req, res) });
+    const { client } = await sdkHttpClient(handler, token);
+    try {
+      const names = (await client.listTools()).tools.map(tool => tool.name);
+      expect(names).toContain("key_find_actions"); expect(names).toContain("key_run_action");
+      const all = (await f.api.list("client", "w1")).actions;
+      expect(names.length).toBeLessThan(all.length + 2);
+      expect(client.getInstructions()).toMatch(/library_source_text/);
+      const found = await client.callTool({ name: "key_find_actions", arguments: { query: "activate tab" } });
+      expect(JSON.stringify(found.structuredContent)).toMatch(/ui\.tab\.activate/);
+      expect(await client.callTool({ name: "key_run_action", arguments: { action: "ui.tab.activate", arguments: { windowId: 1, tabId: "t1" } } })).toHaveProperty("structuredContent.result.windowId", 1);
     } finally { await client.close(); }
   });
   it("serves a one-workspace grant without a workspaceId query", async () => {

@@ -3,6 +3,7 @@
 // person-only) and gives each session Key's tools through org.key.api's session seam. Nothing
 // runs until a window asks.
 import { app, BrowserWindow, shell } from "electron";
+import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { MainPlugin, MainPluginContext } from "../../../apps/key-office/apps/key/src/main/app-plugins";
 import type { ApiSessions } from "../../org.key.api/main/api-sessions";
@@ -54,6 +55,13 @@ const plugin: MainPlugin = {
       agentWindow = context.openPage(hash, { title: "Agent", width: 1280, height: 820, minWidth: 900, minHeight: 560 });
     };
     const str = (params: Record<string, unknown>, name: string) => text(params[name], name);
+    // A thread with no folder chosen works in one Key keeps for its workspace: never the
+    // person's Documents, so the agent is not pointed at their files.
+    const workFolder = (workspaceId: string) => {
+      const folder = join(context.directory, "work", workspaceId.replace(/[^A-Za-z0-9_-]/g, "_") || "workspace");
+      mkdirSync(folder, { recursive: true });
+      return folder;
+    };
     // The kernel decides each call and main checks its closed parameters before these run.
     context.actions({
       "agent.openWindow": async (p) => { openWindow(str(p, "workspaceId"), typeof p.threadId === "string" && p.threadId ? p.threadId : null); return {}; },
@@ -62,7 +70,7 @@ const plugin: MainPlugin = {
       "agent.thread": async (p) => agent().thread(str(p, "id")),
       "agent.create": async (p) => {
         const { workspaceId: _workspaceId, ...options } = p as unknown as AgentCreate & { workspaceId: string };
-        return agent().create({ ...options, cwd: options.cwd || app.getPath("documents") });
+        return agent().create({ ...options, cwd: options.cwd || workFolder(options.context.workspaceId), ownSetup: (p as { ownSetup?: unknown }).ownSetup === true });
       },
       "agent.send": async (p) => agent().send(str(p, "id"), str(p, "message")),
       "agent.interrupt": async (p) => agent().interrupt(str(p, "id")),

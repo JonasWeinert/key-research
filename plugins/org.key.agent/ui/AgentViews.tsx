@@ -114,7 +114,7 @@ export function Thread({ agent, context, search, onSetup, commands, compact, aro
       {agent.providers && !installed ? (
         <div className="kx-agent-scroll"><Setup providers={agent.providers} onHelp={(url) => void agent.installHelp(url)} onCheck={agent.checkProviders} /></div>
       ) : (() => {
-        const conversation = <Conversation model={c} actions={actions} onOpenLink={(href) => void agent.openLink(href)} empty={empty} waiting={waiting} />;
+        const conversation = <Conversation model={c} actions={actions} onOpenLink={(href) => void agent.openLink(href)} empty={empty} waiting={waiting} workspaceId={agent.context.workspaceId} />;
         return around ? around(conversation) : conversation;
       })()}
       <ApprovalStack agent={agent} />

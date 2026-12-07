@@ -85,7 +85,8 @@ describe("the composer", () => {
     expect(search).toHaveBeenLastCalledWith("peer");
     await key(field(host), "Enter");
     expect(host.querySelector(".kx-agent-chips")?.textContent).toContain("Peer effects (peer)");
-    expect(field(host).value).toBe("Compare ");
+    // The item's name stays in the sentence where it was mentioned.
+    expect(field(host).value).toBe("Compare @Peer effects (peer) ");
     const data = { types: [ITEM_DRAG_TYPE, "Files"], getData: (t: string) => (t === ITEM_DRAG_TYPE ? JSON.stringify([{ kind: "note", id: "n1", title: "My note" }]) : ""), files: [new File(["x"], "data.csv")] };
     await act(async () => {
       const drop = new Event("drop", { bubbles: true, cancelable: true });

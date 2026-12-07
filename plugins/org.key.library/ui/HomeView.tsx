@@ -10,7 +10,7 @@ import { useLibraryStatus } from "../../../apps/key-office/apps/key/src/renderer
 import { ActivityBanner } from "../../../apps/key-office/apps/key/src/renderer/contributions/search";
 import { ModelDownloadCard } from "../../../apps/key-office/apps/key/src/renderer/model-progress";
 import { Icon, type IconName } from "../../../apps/key-office/apps/key/src/renderer/icons";
-import { shortCreators, type Source, type SourcePage } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { bridge, shortCreators, type Source, type SourcePage } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 
 const STATUS: Record<string, string> = { ready: "indexed", pending: "queued", missing: "needs_source", skipped: "reference" };
 /** Home cards reuse the reader's source shape; non-PDF items open in the library instead. */
@@ -98,6 +98,20 @@ export default function HomeView({
   const stamp = counts ? `${counts.all}:${counts.ready}:${counts.indexing}:${counts.attention}` : "";
   const [revision, setRevision] = useState(0);
   useEffect(() => onLibraryChanged(() => setRevision((r) => r + 1)), []);
+  // Sources added by any route (an import, the local API, MCP, a lookup) announce themselves on
+  // these channels; Home follows them itself rather than waiting for the next status poll.
+  useEffect(() => {
+    if (!active || !workspace) return;
+    const id = workspace.id;
+    const on = bridge()?.on;
+    if (!on) return;
+    const bump = (payload: unknown) => {
+      const scoped = (payload as { workspaceId?: string } | undefined)?.workspaceId;
+      if (!scoped || scoped === id) setRevision((r) => r + 1);
+    };
+    const offs = [on("library-sources-changed", bump), on("library-changed", bump)];
+    return () => offs.forEach((off) => off());
+  }, [active, workspace?.id]);
   useEffect(() => {
     if (!active || !workspace) return;
     let current = true;

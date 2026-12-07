@@ -1,5 +1,7 @@
 import { classifyLookupError } from "@key-reader/pdfjs/remote-retry";
+import { useEffect, useId } from "react";
 import { jobFraction, stageLabel } from "./analysis-progress";
+import { endCount, steadyCount } from "../../../apps/key-office/apps/key/src/renderer/steady-count";
 import type { IndexJob } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import "../../../apps/key-office/apps/key/src/renderer/reader-analysis.css";
 
@@ -46,6 +48,10 @@ const STEPS = 3;
  *  way to run it again. Reading the PDF, finding its references, looking them up. */
 export function AnalysisStatus({ report, onRerun, subject = "pdf" }: { report: AnalysisReport | null | undefined; onRerun: () => void; subject?: "pdf" | "page" }) {
   const it = subject === "page" ? "page" : "PDF";
+  // This view's lookup run: its count never goes backwards while it lasts.
+  const run = `reader:${useId()}`;
+  useEffect(() => () => endCount(run), [run]);
+  if (report?.analysis?.referencesStatus !== "resolving") endCount(run);
   if (report === undefined) return null;
   const a = report?.analysis;
   const indexing = ["pending", "indexing"].includes(report?.indexStatus ?? "");
@@ -68,8 +74,9 @@ export function AnalysisStatus({ report, onRerun, subject = "pdf" }: { report: A
     line = a.referencesStatus === "pending" ? "Waiting to find references…" : "Finding references…";
   } else if (a.referencesStatus === "resolving") {
     step = 3;
-    line = `Looking up references · ${a.referencesDone} of ${a.referencesTotal}`;
-    progress = a.referencesTotal ? a.referencesDone / a.referencesTotal : 0;
+    const { done, total } = steadyCount(run, a.referencesDone, a.referencesTotal);
+    line = `Looking up references · ${done} of ${total}`;
+    progress = total ? Math.min(1, done / total) : 0;
     const identified = report.references.filter((r) => r.metadata?.title).length;
     detail = [`${a.referencesTotal} found`, identified ? `${identified} identified` : "", a.referencesMatched ? `${a.referencesMatched} in your library` : ""].filter(Boolean).join(" · ");
   } else if (a.referencesStatus === "none") line = `No reference list found in this ${it}.`;

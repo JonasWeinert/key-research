@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import type { AgentContext, AgentDecision, AgentSession, AgentTranscriptEntry } from "./protocol";
 import { PermissionStore, permissionKind, revokeReason, type PermissionKind, type PermissionLevel, type PermissionPreset, type PermissionVia } from "./permissions";
 import type { AgentCore } from "./tools";
+import { KEY_BRIEF, contextBlock, contextIds } from "./brief";
 import type { AgentAccess, AgentCatalog, AgentProviderId, AgentProviderStatus, AgentRuntime, AgentRuntimeEvent } from "./runtime";
 
 /** What a thread is doing now: its turn runs, it waits on the user, or it is quiet. */
@@ -50,6 +51,8 @@ export type AgentCreate = {
    *  with the thread's first message. */
   instructions?: string;
   cwd: string; context: AgentContext & { workspaceId: string };
+  /** Start Claude Code with the person's own plugins, MCP servers and user settings. */
+  ownSetup?: boolean;
 };
 /** Key's tools for a running session: an MCP endpoint, closed when the session ends. */
 export type AgentToolsSession = { mcp: { url: string; headers: Record<string, string> }; close(): Promise<void> };
@@ -139,6 +142,16 @@ export class AgentService {
   openTools?: AgentToolsOpener;
   /** Books a turn's tokens on the kernel's ledger (the plugin's `usage`). */
   usage?: (tokens: number) => void;
+  /** The titles of library items by id, through the thread's own Key tools (set when they open). */
+  private readonly titleLookups = new Map<string, (ids: string[]) => Promise<{ id: string; title: string }[]>>();
+  /** Whether messages carry Key's brief and the context block (recorded provider sessions,
+   *  which pin the exact text sent, turn it off). */
+  briefing = true;
+  /** The context each thread's agent was last told, so a message repeats it only when it changed. */
+  private readonly told = new Map<string, string>();
+  setTitleLookup(threadId: string, lookup: ((ids: string[]) => Promise<{ id: string; title: string }[]>) | null) {
+    if (lookup) this.titleLookups.set(threadId, lookup); else this.titleLookups.delete(threadId);
+  }
   constructor(
     private readonly core: AgentCore,
     private readonly runtime: Pick<AgentRuntime, "invoke">,
@@ -281,7 +294,7 @@ export class AgentService {
       grant: { workspaceId: options.context.workspaceId, actions: [], allowMutations: false },
     });
     const instructions = options.instructions?.trim().slice(0, 20_000) || null;
-    await this.append(id, [{ type: "thread", provider: options.provider, access: options.access, model: options.model ?? null, command: options.command ?? null, cwd: options.cwd, ...(instructions ? { instructions } : {}) }]);
+    await this.append(id, [{ type: "thread", provider: options.provider, access: options.access, model: options.model ?? null, command: options.command ?? null, cwd: options.cwd, ...(instructions ? { instructions } : {}), ...(options.ownSetup ? { ownSetup: true } : {}) }]);
     this.workspaces.set(id, options.context.workspaceId);
     this.titles.set(id, title);
     this.broadcast({ threadId: id, event: { type: "thread.changed" } });
@@ -345,11 +358,12 @@ export class AgentService {
       return Promise.resolve({ allow });
     }
     return new Promise((resolve) => {
-      const aborted = () => answer(false);
-      const answer = (allow: boolean, keep?: string[], scope?: AgentDecision) => {
+      // The agent gave up waiting (its call stopped or timed out): nobody declined.
+      const aborted = () => answer(false, undefined, undefined, "expired");
+      const answer = (allow: boolean, keep?: string[], scope?: AgentDecision, via: "you" | "expired" = "you") => {
         if (!this.asking.delete(requestId)) return;
         signal?.removeEventListener("abort", aborted);
-        void this.onRuntimeEvent({ type: "approval.resolved", sessionId: threadId, requestId, decision: allow ? "allow" : "deny", via: "you", ...(scope ? { scope } : {}), ...(keep ? { keep } : {}) } as AgentRuntimeEvent);
+        void this.onRuntimeEvent({ type: "approval.resolved", sessionId: threadId, requestId, decision: allow ? "allow" : "deny", via, ...(scope ? { scope } : {}), ...(keep ? { keep } : {}) } as AgentRuntimeEvent);
         resolve({ allow, ...(allow && keep ? { keep } : {}) });
       };
       this.asking.set(requestId, { threadId, answer });
@@ -373,11 +387,17 @@ export class AgentService {
     if (!message) throw new Error("Write a message first");
     await this.ensureStarted(id);
     // The thread's standing instructions go to the agent ahead of its first message only.
-    const { entries } = await this.thread(id).catch(() => ({ entries: [] as AgentTranscriptEntry[] }));
+    const { session, entries } = await this.thread(id).catch(() => ({ session: null, entries: [] as AgentTranscriptEntry[] }));
     const setup = entries.find((entry) => entry.type === "thread");
     const first = !entries.some((entry) => entry.type === "user");
-    const prompt = first && typeof setup?.instructions === "string" && setup.instructions
-      ? `Standing instructions for this thread (from Key's settings):\n${setup.instructions}\n\n---\n\n${message}` : message;
+    const parts: string[] = [];
+    // Claude Code has the brief in its system prompt; other agents get it with the first message.
+    if (this.briefing && first && setup?.provider !== "claude") parts.push(`About Key (from Key):\n${KEY_BRIEF}`);
+    if (first && typeof setup?.instructions === "string" && setup.instructions) parts.push(`Standing instructions for this thread (from Key's settings):\n${setup.instructions}`);
+    // What the window shows, when it changed since the agent was last told.
+    const block = options.note || !this.briefing ? null : await this.describeContext(id, session?.context);
+    if (block && this.told.get(id) !== block) { parts.push(block); this.told.set(id, block); }
+    const prompt = parts.length ? `${parts.join("\n\n---\n\n")}\n\n---\n\n${message}` : message;
     await this.append(id, [{ type: "user", text: message, ...(options.note ? { note: true } : {}) }]);
     if (options.note || options.edited) this.broadcast({ threadId: id, event: { type: "user", sessionId: id, text: message, ...(options.note ? { note: true } : { edited: true }) } as unknown as AgentRuntimeEvent });
     this.turns.add(id);
@@ -390,6 +410,18 @@ export class AgentService {
       this.changed(id);
       throw error;
     }
+  }
+
+  /** The context block for the thread's current view, with the items' titles where they can be read. */
+  private async describeContext(id: string, context: AgentContext | undefined): Promise<string | null> {
+    const ids = contextIds(context);
+    const lookup = this.titleLookups.get(id);
+    const titles = new Map<string, string>();
+    if (ids.length && lookup) {
+      const found = await Promise.race([lookup(ids).catch(() => []), new Promise<{ id: string; title: string }[]>((r) => setTimeout(() => r([]), 3000))]);
+      for (const { id: itemId, title } of found) if (title && title !== itemId) titles.set(itemId, title);
+    }
+    return contextBlock(context, titles);
   }
 
   /** Edit and resend: the thread, and the provider's own conversation, go back to before the
@@ -625,8 +657,11 @@ export class AgentService {
         ...(rewind && typeof ready?.nativeId === "string" ? { rewind } : {}),
         ...(snapshots ? { snapshots } : {}),
         ...(tools ? { mcp: [{ name: "key", ...tools.mcp }] } : {}),
+        ...(setup.provider === "claude" ? { systemPrompt: KEY_BRIEF, ...(setup.ownSetup === true ? {} : { isolated: true }) } : {}),
       }).catch(async (error) => { await this.closeTools(id); throw error; });
       this.live.add(id);
+      // A new agent process has not been told the view yet.
+      this.told.delete(id);
     })().finally(() => this.starting.delete(id));
     this.starting.set(id, start);
     return start;

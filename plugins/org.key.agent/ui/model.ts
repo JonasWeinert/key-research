@@ -32,7 +32,7 @@ export type KeyCall = {
   mutates?: boolean;
 };
 /** How a step was allowed: by the person, a thread or workspace grant, or Settings. */
-export type Via = "you" | "thread" | "workspace" | "settings" | "never";
+export type Via = "you" | "thread" | "workspace" | "settings" | "never" | "expired";
 /** One of the items a question lists, by its title. */
 export type ApprovalListed = { id: string; title: string };
 
@@ -51,6 +51,8 @@ export type ToolItem = Base & {
 export type ApprovalItem = Base & {
   kind: "approval"; tool: ToolKind; title: string; detail: string | null; cwd: string | null;
   state: "pending" | "allow" | "deny"; auto: boolean;
+  /** When the person answered (the time the turn waited on them). */
+  resolvedAt?: number;
   action: string | null; input: Record<string, unknown> | null; destructive: boolean;
   /** The tool row this question is about, when there is one. */
   toolId: string | null;
@@ -92,6 +94,8 @@ export type Conversation = {
   lists: ProviderLists | null;
   /** The thread's journal actors, oldest first (one per start of its agent). */
   actors?: Actor[];
+  /** When each finished turn ended, by turn number (for its "Worked for"). */
+  turnEnds?: Record<number, number>;
 };
 
 export const EMPTY: Conversation = { items: [], diffs: [], running: false, provider: null, access: null, model: null, nativeId: null, turn: 0, turnStartedAt: null, snapshots: {}, rules: [], lists: null, actors: [] };
@@ -248,7 +252,7 @@ export function apply(state: Conversation, event: Event, now = Date.now()): Conv
       const decision = event.decision === "allow" ? "allow" : "deny";
       const via = (nullable(event.via) ?? (event.auto === true ? "thread" : "you")) as Via;
       let items = replace(state.items, index, {
-        ...approval, state: decision, auto: event.auto === true, via, scope: nullable(event.scope),
+        ...approval, state: decision, auto: event.auto === true, via, scope: nullable(event.scope), resolvedAt: at,
         keep: Array.isArray(event.keep) ? (event.keep as string[]) : null,
       });
       if (approval.toolId) items = setDecision(items, approval.toolId, event.auto === true ? "auto" : decision, via);
@@ -306,7 +310,7 @@ export function apply(state: Conversation, event: Event, now = Date.now()): Conv
       });
       if (event.status === "failed") items.push({ kind: "notice", id: nextId("n"), at, turn, tone: "error", text: str(event.error) || "The agent stopped with an error." });
       if (event.status === "interrupted") items.push({ kind: "notice", id: nextId("n"), at, turn, tone: "info", text: "Stopped" });
-      return { ...state, running: false, turnStartedAt: null, items };
+      return { ...state, running: false, turnStartedAt: null, items, turnEnds: { ...state.turnEnds, [turn]: at } };
     }
     case "session.exited":
       return event.error

@@ -365,8 +365,12 @@
   .kx-agent-approval footer .kx-agent-button.is-primary { order: -1; flex-basis: 100%; }
 }
 @container agent-panel (max-width: 340px) {
-  .kx-agent-pill.is-quiet .kx-agent-pill-text, .kx-agent-pill.is-quiet .kx-agent-pill-chevron { display: none; }
+  /* The model's name stays, shortened; only its chevron goes. */
+  .kx-agent-pill.is-quiet .kx-agent-pill-chevron { display: none; }
+  .kx-agent-pill.is-quiet .kx-agent-pill-text { max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+/* In a popover, a permission's detail wraps rather than being cut off. */
+.kx-agent-popover .kx-agent-perms-list small, .kx-agent-popover .kx-agent-menu-hint { white-space: normal; overflow: visible; }
 
 /* Popovers: model and permission pickers, @-mentions, slash commands, menus, threads. */
 .kx-agent-popover {

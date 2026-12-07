@@ -152,10 +152,14 @@ export const Composer = memo(function Composer(props: ComposerProps) {
   const pickMention = (item: Attachment) => {
     if (!suggest) return;
     const caret = field.current?.selectionStart ?? text.length;
-    setText(text.slice(0, suggest.start) + text.slice(caret).replace(/^\s*/, ""));
+    // The item's name stays in the sentence where it was mentioned; the link goes with the message.
+    const name = `@${item.title.replace(/\s+/g, " ").trim().slice(0, 80)} `;
+    const rest = text.slice(caret).replace(/^\s*/, "");
+    const at = suggest.start + name.length;
+    setText(text.slice(0, suggest.start) + name + rest);
     attach([item]);
     setSuggest(null);
-    field.current?.focus();
+    requestAnimationFrame(() => { field.current?.focus(); field.current?.setSelectionRange(at, at); });
   };
   const runCommand = (command: SlashCommand) => {
     if (command.fill) {

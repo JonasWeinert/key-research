@@ -39,6 +39,10 @@ export interface SessionStart {
   readonly rewind?: Rewind;
   /** A private directory for the files' contents before the agent writes them. */
   readonly snapshots?: string;
+  /** Text added to the provider's system prompt (Claude Code's --append-system-prompt). */
+  readonly systemPrompt?: string;
+  /** Start without the person's own plugins, MCP servers and user settings (Claude Code). */
+  readonly isolated?: boolean;
 }
 
 /** Where to rewind to: drop `beforeTurnId` and every later turn. `checkpoint` is the

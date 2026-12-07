@@ -3,29 +3,48 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { ExternalActions } from "./dispatch";
-import { catalogueTools, invokeTool } from "./tools";
+import { FIND_TOOL, KEY_TOOLS_BRIEF, RUN_TOOL, findActions, invokeTool, profileTools, type ToolProfile } from "./tools";
 import { readJson } from "./request";
 import { json } from "./http";
-export function keyMcpServer(actions: Pick<ExternalActions, "list" | "run"> & Partial<Pick<ExternalActions, "listCached">>, clientId: string, workspaceId: string, signal?: AbortSignal): Server {
+export type McpOptions = { profile?: ToolProfile; instructions?: string | null };
+export function keyMcpServer(actions: Pick<ExternalActions, "list" | "run"> & Partial<Pick<ExternalActions, "listCached">>, clientId: string, workspaceId: string, signal?: AbortSignal, options: McpOptions = {}): Server {
   // Calls through MCP are marked as such in the kernel's audit trail.
   const run = actions.run.bind(actions);
   const list = actions.list.bind(actions);
   // A tool call only asks whether its action takes a workspaceId: the kept listing answers that.
   const listed = actions.listCached?.bind(actions) ?? list;
-  const server = new Server({ name: "key", version: "1.0.0" }, { capabilities: { tools: {} } });
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: catalogueTools(await list(clientId, workspaceId)) }));
-  server.setRequestHandler(CallToolRequestSchema, async (request, extra) => invokeTool({ list: listed, run: (id, w, name, input, s) => run(id, w, name, input, s, "mcp") }, clientId, workspaceId, request.params.name, request.params.arguments ?? {}, signal ? AbortSignal.any([signal, extra.signal]) : extra.signal));
+  const profile = options.profile ?? "core";
+  const instructions = options.instructions === undefined ? KEY_TOOLS_BRIEF : options.instructions;
+  const server = new Server({ name: "key", version: "1.0.0" }, { capabilities: { tools: {} }, ...(instructions ? { instructions } : {}) });
+  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: profileTools(await list(clientId, workspaceId), profile) }));
+  const call = (name: string, args: unknown, s: AbortSignal) => invokeTool({ list: listed, run: (id, w, action, input, sig) => run(id, w, action, input, sig, "mcp") }, clientId, workspaceId, name, args, s);
+  server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
+    const s = signal ? AbortSignal.any([signal, extra.signal]) : extra.signal;
+    const args = (request.params.arguments ?? {}) as Record<string, unknown>;
+    if (request.params.name === FIND_TOOL) {
+      const found = findActions(await listed(clientId, workspaceId), typeof args.query === "string" ? args.query : "", typeof args.limit === "number" ? args.limit : 10);
+      return { content: [{ type: "text" as const, text: JSON.stringify(found) }], structuredContent: { result: found } };
+    }
+    if (request.params.name === RUN_TOOL) {
+      if (typeof args.action !== "string" || !args.action) return { isError: true, content: [{ type: "text" as const, text: JSON.stringify({ error: { code: "invalid_params", message: "Name the action to run" } }) }] };
+      return call(args.action, args.arguments ?? {}, s);
+    }
+    return call(request.params.name, args, s);
+  });
   return server;
 }
 /** Auth is checked by ApiHttpHandler on every stateless request, with no reusable session. */
 export class ApiMcp {
   private active = new Set<{ clientId: string; controller: AbortController; server: Server }>();
-  constructor(private readonly actions: Pick<ExternalActions, "list" | "run"> & Partial<Pick<ExternalActions, "listCached">>) {}
+  constructor(private readonly actions: Pick<ExternalActions, "list" | "run"> & Partial<Pick<ExternalActions, "listCached">>, private readonly options: McpOptions = {}) {}
   async handle(clientId: string, workspaceId: string, request: IncomingMessage, response: ServerResponse): Promise<void> {
     if (request.method !== "POST") { response.setHeader("Allow", "POST"); return json(response, 405, { error: { code: "method_not_allowed", message: "Use POST for stateless MCP" } }); }
     const body = await readJson(request);
     const controller = new AbortController(), abort = () => controller.abort();
-    const server = keyMcpServer(this.actions, clientId, workspaceId, controller.signal);
+    // `?tools=all` lists every action; `?tools=core` (the default) the core set and the catalogue tools.
+    const asked = new URL(request.url ?? "/", "http://localhost").searchParams.get("tools");
+    const profile: ToolProfile = asked === "all" || asked === "core" ? asked : (this.options.profile ?? "core");
+    const server = keyMcpServer(this.actions, clientId, workspaceId, controller.signal, { ...this.options, profile });
     const entry = { clientId, controller, server };
     this.active.add(entry); request.once("aborted", abort); response.once("close", abort);
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });

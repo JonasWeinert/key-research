@@ -200,7 +200,7 @@ const ORDER: Purpose[] = ["looked", "read", "changed", "failed"];
 const defaultExpanded = () => { try { return localStorage.getItem("key.agent.threads.stepsExpanded") === "true"; } catch { return false; } };
 
 /** A turn's work as one line that opens into its steps, grouped by purpose. */
-export const Trace = memo(function Trace({ items, reasoning, running }: { items: ToolItem[]; reasoning: ReasoningItem[]; running: boolean }) {
+export const Trace = memo(function Trace({ items, reasoning, running, elapsed = null }: { items: ToolItem[]; reasoning: ReasoningItem[]; running: boolean; elapsed?: number | null }) {
   const [open, setOpen] = useState(defaultExpanded);
   const start = Math.min(...items.map((i) => i.call?.startedAt ?? i.at), ...reasoning.map((r) => r.at));
   const end = Math.max(...items.map((i) => i.call?.endedAt ?? i.endedAt ?? i.at), ...reasoning.map((r) => r.at));
@@ -210,7 +210,7 @@ export const Trace = memo(function Trace({ items, reasoning, running }: { items:
     <div className={`kx-agent-trace${failed ? " has-failed" : ""}`}>
       <button type="button" className="kx-agent-trace-summary" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name="chevronRight" size={12} className="kx-agent-tool-chevron" />
-        <span className="kx-agent-trace-words">{running ? "Working" : `Worked for ${duration(Math.max(0, end - start))}`}</span>
+        <span className="kx-agent-trace-words">{running ? "Working" : `Worked for ${duration(elapsed ?? Math.max(0, end - start))}`}</span>
         {tally && <span className="kx-agent-trace-tally">· {tally}</span>}
       </button>
       {open && (

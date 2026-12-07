@@ -21,6 +21,8 @@ pub fn dispatch(ctx: &mut Ctx, command: Command) -> Result<()> {
         Command::Search(args) => library::search(ctx, args),
         Command::Add(args) => library::add(ctx, args),
         Command::Open(args) => library::open(ctx, args),
+        Command::Read(args) => library::read(ctx, args),
+        Command::Context => library::context(ctx),
         Command::Cite(args) => library::cite(ctx, args),
         Command::Bib { command } => library::bib(ctx, command),
         Command::Collections { command } => library::collections(ctx, command),

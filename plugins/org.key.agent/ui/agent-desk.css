@@ -24,6 +24,8 @@ a.kx-agent-cite[data-kind*="book"] { --tone: var(--kx-kind-book); }
 }
 .kx-agent-cite-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kx-agent-cite-page { font-size: var(--kx-font-size-caption); color: var(--kx-text-2); white-space: nowrap; }
+.kx-agent-cite-warn { display: inline-flex; color: var(--kx-amber-text, var(--kx-amber)); }
+.kx-agent-cite.is-unverified { text-decoration: underline wavy var(--kx-amber); text-underline-offset: 3px; }
 .kx-agent-cite-num { font-size: var(--kx-font-size-mini); font-weight: var(--kx-weight-semibold); color: var(--kx-accent-text); font-variant-numeric: tabular-nums; }
 
 /* ---------- Composer: agent, model and permissions in one quiet menu ---------- */

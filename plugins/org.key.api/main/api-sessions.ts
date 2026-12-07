@@ -22,6 +22,11 @@ export interface ApiSessionOptions {
   folder?: string | null;
   /** Ends the process when the person stops the session in Settings › Local API & command line. */
   stop(): Promise<void>;
+  /** The MCP server's instructions: null for none (an agent that has them in its own prompt);
+   *  left out, Key's short brief on its tools. */
+  instructions?: string | null;
+  /** The tools its MCP server lists: the core set with find and run (default), or every action. */
+  tools?: "core" | "all";
   /** Narrows what the caller's MCP server lists and runs (the agent's view filter). */
   wrap?(actions: ApiActions, clientId: string): ApiActions;
   /** A destructive call to approve. Sealed OS services (dialogs, drag-out) never come here:

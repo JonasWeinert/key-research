@@ -80,7 +80,7 @@ describe("exhaustive REST / SDK MCP catalogue contract", () => {
     });
     const client = { id: "client", name: "Contract", createdAt: "", grant: grant({ fileRoots: ["/"] }) };
     const actions = new ExternalActions({ catalogue: service, credentials: { current: async () => client }, confirm: async () => true, office: new OfficeScope({ ownerOf: () => "w1", info: async () => ({ path: null }) }) });
-    const mcp = new ApiMcp(actions), token = `key_${"a".repeat(43)}`;
+    const mcp = new ApiMcp(actions, { profile: "all" }), token = `key_${"a".repeat(43)}`;
     const handler = new ApiHttpHandler({ credentials: { authenticate: async value => value === token ? client : undefined }, actions, mcp: (id, w, req, res) => mcp.handle(id, w, req, res) });
     const { client: sdk } = await sdkHttpClient(handler, token);
     const input = new PassThrough(), output = new PassThrough();
@@ -111,7 +111,7 @@ describe("exhaustive REST / SDK MCP catalogue contract", () => {
   it("accepts deprecated names on invoke, never lists them, and refuses out-of-scope calls identically over HTTP and MCP", async () => {
     const token = `key_${"b".repeat(43)}`, client = { id: "client", name: "Scoped", createdAt: "", grant: grant({ readOnly: true, preapprovedDestructive: false, actionNames: ["library.*", "note.*", "ui.context"], os: [] }) };
     const f = fixture(); const actions = new ExternalActions({ catalogue: f.service, credentials: { current: async () => client } });
-    const mcp = new ApiMcp(actions), handler = new ApiHttpHandler({ credentials: { authenticate: async value => value === token ? client : undefined }, actions, mcp: (id, w, req, res) => mcp.handle(id, w, req, res) });
+    const mcp = new ApiMcp(actions, { profile: "all" }), handler = new ApiHttpHandler({ credentials: { authenticate: async value => value === token ? client : undefined }, actions, mcp: (id, w, req, res) => mcp.handle(id, w, req, res) });
     const { client: sdk } = await sdkHttpClient(handler, token);
     const rest = async (name: string, params: unknown) => { const res = new MemoryResponse(); await handler.handle(request(JSON.stringify(params), { authorization: `Bearer ${token}`, "content-type": "application/json" }, `/v1/actions/${name}?workspaceId=w1`, "POST"), res.response, 47616); return res; };
     try {

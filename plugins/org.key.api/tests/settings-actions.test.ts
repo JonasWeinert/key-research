@@ -46,7 +46,7 @@ async function setup() {
   });
   const token = `key_${"c".repeat(43)}`, client = { id: "client", name: "Everything", createdAt: "", grant: grant({ fileRoots: ["/"] }) };
   const actions = new ExternalActions({ catalogue: service, credentials: { current: async () => client }, confirm: async () => true });
-  const mcp = new ApiMcp(actions);
+  const mcp = new ApiMcp(actions, { profile: "all" });
   const handler = new ApiHttpHandler({ credentials: { authenticate: async (value) => value === token ? client : undefined }, actions, mcp: (id, w, req, res) => mcp.handle(id, w, req, res) });
   const rest = async (method: "GET" | "POST", path: string, body?: unknown) => {
     const res = new MemoryResponse();

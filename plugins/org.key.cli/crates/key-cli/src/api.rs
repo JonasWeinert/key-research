@@ -272,8 +272,8 @@ impl Client {
     }
 
     /// One MCP message to `POST /mcp` (stateless streamable HTTP).
-    pub fn mcp(&self, workspace: &str, message: &[u8]) -> Result<Streaming> {
-        let target = format!("/mcp?workspaceId={}", http::encode(workspace));
+    pub fn mcp(&self, workspace: &str, message: &[u8], all_tools: bool) -> Result<Streaming> {
+        let target = format!("/mcp?workspaceId={}{}", http::encode(workspace), if all_tools { "&tools=all" } else { "" });
         let request = Request {
             token: Some(&self.token),
             body: Some(message),

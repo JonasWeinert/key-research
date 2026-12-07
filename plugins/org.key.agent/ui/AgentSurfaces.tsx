@@ -11,8 +11,9 @@ import type { ViewContext } from "../../../apps/key-office/apps/key/src/renderer
 import { AgentPanel, AgentWindow } from "./AgentViews";
 import type { ContextChip, MentionSearch } from "./Composer";
 import type { ReaderAgentProps } from "./api";
-import { neverShare, onPrefsChanged, sees, standingInstructions, usePrefs, workingFolder } from "./agent-prefs";
+import { neverShare, onPrefsChanged, ownSetup, sees, standingInstructions, usePrefs, workingFolder } from "./agent-prefs";
 import { agentApi, useAgent, type AgentApi, type AgentViewContext, type Attachment } from "./useAgent";
+import { PDF_HASH } from "./agent-context";
 
 /** The old edge column's width (specimens still draw it at the agent-sidebar edge). */
 export const AGENT_SIDEBAR_WIDTH = 380;
@@ -50,7 +51,7 @@ export function withSettings(api: AgentApi): AgentApi {
       const workspaceId = options.context.workspaceId;
       const cwd = options.cwd || workingFolder(workspaceId);
       const instructions = standingInstructions(workspaceId);
-      return api.create({ ...options, ...(cwd ? { cwd } : {}), ...(instructions ? { instructions } : {}) } as Parameters<AgentApi["create"]>[0]);
+      return api.create({ ...options, ...(cwd ? { cwd } : {}), ...(instructions ? { instructions } : {}), ...(ownSetup() ? { ownSetup: true } : {}) } as Parameters<AgentApi["create"]>[0]);
     },
   };
 }
@@ -75,6 +76,29 @@ const labelsOf = (workspaceId: string, id: string) => {
   }
   return found;
 };
+/** The open item's title, for its context chip (null until read, or for an item with none). */
+const titleCache = new Map<string, Promise<string | null>>();
+function useItemTitle(workspaceId: string, view: string, id: string | null): string | null {
+  const [state, setState] = useState<{ key: string; title: string | null } | null>(null);
+  const key = `${workspaceId}\u0000${view}\u0000${id ?? ""}`;
+  useEffect(() => {
+    if (!id || (view !== "source" && view !== "note")) return;
+    let found = titleCache.get(key);
+    if (!found) {
+      found = libraryAction((view === "note" ? "note.get" : "library.source.get") as never, { workspaceId, id } as never).then(
+        (item) => { const title = (item as { title?: unknown } | null)?.title; return typeof title === "string" && title.trim() ? title.trim() : null; },
+        () => null,
+      );
+      titleCache.set(key, found);
+      setTimeout(() => titleCache.delete(key), 60_000);
+    }
+    let live = true;
+    void found.then((title) => { if (live) setState({ key, title }); });
+    return () => { live = false; };
+  }, [key, id, view, workspaceId]);
+  return state?.key === key ? state.title : null;
+}
+
 /** Whether an item's labels put it on the never-share list. */
 export function neverShared(labels: Labels, list = neverShare()): boolean {
   if (!labels) return false;
@@ -101,10 +125,30 @@ function useWithheld(workspaceId: string, ids: string[]): Set<string> | null {
   return state?.key === key ? state.withheld : null;
 }
 
+/** A library PDF in front: its source, found by the file's hash (agent-context's marker). */
+function useOpenPdf(context: AgentViewContext): AgentViewContext {
+  const marker = context.activeResourceId?.startsWith(PDF_HASH) ? context.activeResourceId : null;
+  const [found, setFound] = useState<{ marker: string; id: string | null } | null>(null);
+  useEffect(() => {
+    const invoke = shellInvoke();
+    if (!marker || !invoke) return;
+    let live = true;
+    invoke<{ items: { id: string }[] }>("store_sources", { ids: [marker.slice(PDF_HASH.length)], limit: 1, scope: "all" }, context.workspaceId)
+      .then((page) => { if (live) setFound({ marker, id: page.items[0]?.id ?? null }); }, () => { if (live) setFound({ marker, id: null }); });
+    return () => { live = false; };
+  }, [marker, context.workspaceId]);
+  return useMemo(() => {
+    if (!marker) return context;
+    const id = found?.marker === marker ? found.id : null;
+    return { ...context, activeResourceId: id, ...(id && !context.selection ? { selection: { resourceIds: [id], text: null } } : {}) };
+  }, [context, marker, found]);
+}
+
 /** What the agent sees as chips: the view and the selection, each of which the user can withhold;
  *  Settings › Agents decides what is shared by default and what is never shared. */
-export function useContextChips(context: AgentViewContext) {
+export function useContextChips(given: AgentViewContext) {
   usePrefs();
+  const context = useOpenPdf(given);
   const defaults = sees();
   const [hidden, setHidden] = useState<{ view: string | null; selection: string | null }>({ view: null, selection: null });
   const [noticeHidden, setNoticeHidden] = useState<string | null>(null);
@@ -124,10 +168,13 @@ export function useContextChips(context: AgentViewContext) {
   }), [context, viewHidden, selectionHidden, allowed]);
   const chips: ContextChip[] = [];
   const view = VIEW_LABEL[context.view];
+  const openTitle = useItemTitle(context.workspaceId, context.view, context.activeResourceId);
   if (view && context.view !== "home" && !viewHidden) {
-    chips.push({ id: "view", icon: view.icon, label: view.label, title: "The agent sees this view and gets the tools that fit it", onRemove: () => setHidden((h) => ({ ...h, view: viewKey })) });
+    chips.push({ id: "view", icon: view.icon, label: openTitle ?? view.label, title: "The agent sees this view and gets the tools that fit it", onRemove: () => setHidden((h) => ({ ...h, view: viewKey })) });
   }
-  if (allowed.length && !selectionHidden) {
+  // The open item selected in its own view is one thing: its chip says it once.
+  const onlyOpen = allowed.length === 1 && allowed[0] === context.activeResourceId && !viewHidden;
+  if (allowed.length && !selectionHidden && !onlyOpen) {
     chips.push({ id: "selection", icon: "selection", label: allowed.length === 1 ? "1 selected item" : `${allowed.length} selected items`, title: "The agent sees what you selected", onRemove: () => setHidden((h) => ({ ...h, selection: selectionKey })) });
   }
   const held = withheld?.size ?? 0;

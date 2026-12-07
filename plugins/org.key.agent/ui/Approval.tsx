@@ -11,6 +11,7 @@
 // thread may do without asking (who allowed it and when), what always asks, Revoke on each.
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import { AgentIcon } from "./AgentIcon";
 import { DiffBody } from "./Panes";
 import { Popover } from "./Popover";
@@ -35,6 +36,18 @@ export const KIND_LABEL: Record<PermissionKind, { title: string; detail: string 
   permanent: { title: "Permanent actions", detail: "Delete, empty the Trash, overwrite. Never allowed without asking." },
 };
 
+/** A tag change says which tags it adds and removes: "Add “x” to these sources?". */
+function tagChange(item: ApprovalItem): { ask: string; verb: string } | null {
+  if (item.action !== "library.source.tag" || !item.input) return null;
+  const list = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string" && v.trim() !== "") : []);
+  const quote = (names: string[]) => names.map((n) => `“${n}”`).join(", ");
+  const add = list(item.input.add), remove = list(item.input.remove);
+  if (add.length && remove.length) return { ask: `Add ${quote(add)} and remove ${quote(remove)} on these sources?`, verb: "Retag" };
+  if (add.length) return { ask: `Add ${add.length === 1 ? "the tag" : "the tags"} ${quote(add)} to these sources?`, verb: "Tag" };
+  if (remove.length) return { ask: `Remove ${remove.length === 1 ? "the tag" : "the tags"} ${quote(remove)} from these sources?`, verb: "Untag" };
+  return null;
+}
+
 /** The card's question and what "allow for this thread" would cover. */
 export function question(item: ApprovalItem): { ask: string; target: string | null; mono: boolean; thread: string | null } {
   if (item.tool === "fileChange") {
@@ -45,6 +58,8 @@ export function question(item: ApprovalItem): { ask: string; target: string | nu
     const program = item.title.trim().split(/\s+/)[0]?.split("/").pop() ?? "";
     return { ask: "Run this command?", target: item.title, mono: true, thread: program ? `Allow ${program} commands in this thread` : null };
   }
+  const tags = tagChange(item);
+  if (tags) return { ask: tags.ask, target: null, mono: false, thread: `Allow “${item.title}” in this thread` };
   if (item.action) return { ask: `${item.title}?`, target: null, mono: false, thread: item.destructive ? null : `Allow “${item.title}” in this thread` };
   const words = ruleWords(item.title);
   return { ask: words.endsWith("?") ? words : `${words}?`, target: words === item.title ? null : item.title, mono: words !== item.title, thread: `Allow “${words}” in this thread` };
@@ -54,6 +69,8 @@ export function question(item: ApprovalItem): { ask: string; target: string | nu
 export function actionLabel(item: ApprovalItem, count: number | null): string {
   if (item.tool === "fileChange") { const q = question(item); return q.target ? `Edit ${base(q.target)}` : "Make the edits"; }
   if (item.tool === "command") return "Run command";
+  const tags = tagChange(item);
+  if (tags && count !== null) return `${tags.verb} ${count} ${count === 1 ? "source" : "sources"}`;
   const title = (item.action ? item.title : ruleWords(item.title)).replace(/\?$/, "");
   if (count === null) return title;
   const plural = /\b(sources|items|notes|documents|collections|tags|files)\b/i;
@@ -88,10 +105,59 @@ function TrackedChange({ input }: { input: Record<string, unknown> }) {
   );
 }
 
+/** The lines two texts share, kept, and the ones each has alone: a small line diff. */
+export function lineDiff(before: string, after: string): { kind: "same" | "del" | "ins"; text: string }[] {
+  const a = before.split("\n"), b = after.split("\n");
+  // Longest common subsequence over lines (notes are short); past ~1500 lines, show it all as new.
+  if (a.length * b.length > 2_500_000) return [...a.map((text) => ({ kind: "del" as const, text })), ...b.map((text) => ({ kind: "ins" as const, text }))];
+  const n = a.length, m = b.length;
+  const lcs: Uint32Array[] = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) lcs[i][j] = a[i] === b[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+  const out: { kind: "same" | "del" | "ins"; text: string }[] = [];
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (a[i] === b[j]) { out.push({ kind: "same", text: a[i] }); i++; j++; }
+    else if (lcs[i + 1][j] >= lcs[i][j + 1]) out.push({ kind: "del", text: a[i++] });
+    else out.push({ kind: "ins", text: b[j++] });
+  }
+  while (i < n) out.push({ kind: "del", text: a[i++] });
+  while (j < m) out.push({ kind: "ins", text: b[j++] });
+  return out;
+}
+
+/** An edit of a saved note: what changes against the note as it is now, with a line of context. */
+function NoteChange({ input }: { input: Record<string, unknown> }) {
+  const [before, setBefore] = useState<string | null | undefined>(undefined);
+  const id = typeof input.id === "string" ? input.id : null;
+  const workspaceId = typeof input.workspaceId === "string" ? input.workspaceId : null;
+  useEffect(() => {
+    if (!id || !workspaceId) { setBefore(null); return; }
+    let live = true;
+    void libraryAction("note.get" as never, { workspaceId, id } as never).then(
+      (note) => { if (live) setBefore(typeof (note as { body?: unknown } | null)?.body === "string" ? (note as { body: string }).body : null); },
+      () => { if (live) setBefore(null); },
+    );
+    return () => { live = false; };
+  }, [id, workspaceId]);
+  const after = typeof input.body === "string" ? input.body : null;
+  if (before === undefined) return null;
+  if (before === null || after === null) return <TrackedChange input={input} />;
+  const lines = lineDiff(before, after);
+  const near = (k: number) => lines.slice(Math.max(0, k - 1), k + 2).some((l) => l.kind !== "same");
+  const shown = lines.filter((line, k) => line.kind !== "same" || near(k));
+  if (!shown.some((l) => l.kind !== "same")) return <p className="kx-agent-approval-detail">No change to the note’s text.</p>;
+  return (
+    <div className="kx-agent-tracked is-lines" aria-label="Proposed change">
+      {shown.slice(0, 80).map((line, k) => line.kind === "del" ? <del key={k}>{line.text || " "}</del> : line.kind === "ins" ? <ins key={k}>{line.text || " "}</ins> : <span key={k}>{line.text || " "}</span>)}
+    </div>
+  );
+}
+
 function Preview({ item, diffs }: { item: ApprovalItem; diffs: Diff[] }) {
   const diff = diffs.filter((d) => d.itemId === item.toolId || d.itemId === item.id);
   if (diff.length) return <div className="kx-agent-approval-preview">{diff.map((d) => <DiffBody key={d.path} diff={d} limit={40} />)}</div>;
   if (item.permission === "notes" && item.input) {
+    if (typeof item.input.id === "string" && typeof item.input.body === "string") return <NoteChange input={item.input} />;
     const tracked = <TrackedChange input={item.input} />;
     if (tracked) return tracked;
   }
@@ -204,9 +270,9 @@ export function ApprovalCard({ item, diffs, index, count, onAnswer, autoFocus = 
         <Items item={item} keep={keep} setKeep={setKeep} />
         {item.destructive && <p className="kx-agent-approval-warning"><Icon name="warning" size={12} />This can’t be undone.</p>}
         <Preview item={item} diffs={diffs} />
-        {(item.cwd || !noting) && (
+        {((item.cwd && item.tool !== "tool") || !noting) && (
           <div className="kx-agent-approval-meta">
-            {item.cwd && <span className="kx-agent-approval-cwd" title={item.cwd}>In {item.cwd.replace(/^\/Users\/[^/]+/, "~")}</span>}
+            {item.cwd && item.tool !== "tool" && <span className="kx-agent-approval-cwd" title={item.cwd}>In {item.cwd.replace(/^\/Users\/[^/]+/, "~")}</span>}
             <span className="kx-agent-spring" />
             {!noting && <button type="button" className="kx-agent-link" onClick={() => setNoting(true)}>Add a note…</button>}
           </div>

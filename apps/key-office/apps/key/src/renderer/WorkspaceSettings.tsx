@@ -21,6 +21,7 @@ import { useSeam } from "./contributions/seams";
 import { usePdfFinder } from "./pdf-finder";
 import type { MetadataLookups } from "../../../../../../plugins/org.key.metadata/ui/api";
 import { Waiting } from "./motion";
+import { steadyCount } from "./steady-count";
 
 /** Bulk indexing on battery: what each choice does, in plain words. */
 const BATTERY_MODES: [BatteryMode, string, string][] = [
@@ -289,7 +290,9 @@ function Indexing({ invoke, workspaceId, ws }: { invoke: Invoke; workspaceId: st
       .then((o) => setOutdated(o.outdated))
       .catch(() => setOutdated(undefined));
   }, [invoke, workspaceId]);
-  const references = (status as { references?: { title?: string; stage: string; done: number; total: number } | null } | undefined)?.references;
+  const references = (status as { references?: { id: string; title?: string; stage: string; done: number; total: number } | null } | undefined)?.references;
+  // The same run as the status bar's line (org.key.search): its count never goes backwards.
+  const referenceCount = references?.stage === "resolving" && references.total ? steadyCount(`references:${references.id}`, references.done, references.total) : undefined;
   const counts = status?.counts;
   const failed = counts?.attention ?? 0;
   return (
@@ -321,7 +324,7 @@ function Indexing({ invoke, workspaceId, ws }: { invoke: Invoke; workspaceId: st
           </div>
         )}
         {references && (
-          <Row label={references.stage === "detecting" ? "Finding references" : "Looking up references"} detail={`${references.title || "Untitled"}${references.total ? ` · ${references.done} of ${references.total}` : ""}`}>
+          <Row label={references.stage === "detecting" ? "Finding references" : "Looking up references"} detail={`${references.title || "Untitled"}${referenceCount ? ` · ${referenceCount.done} of ${referenceCount.total}` : ""}`}>
             <Waiting kind="references" size={12} className="kx-search-spinner" />
           </Row>
         )}

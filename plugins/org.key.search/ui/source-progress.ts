@@ -3,6 +3,7 @@
 import { jobFraction, stageLabel } from "./analysis-progress";
 import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { working, type AnalysisReport } from "./reader-analysis";
+import { endCount, steadyCount } from "../../../apps/key-office/apps/key/src/renderer/steady-count";
 
 export interface StageProgress {
   label: string;
@@ -11,13 +12,18 @@ export interface StageProgress {
 }
 
 /** The references step of a report: "Finding references…", "Looking up references · 7 of 42". */
-export function referencesStage(report: AnalysisReport | null | undefined): StageProgress | undefined {
+export function referencesStage(report: AnalysisReport | null | undefined, sourceId?: string): StageProgress | undefined {
   const a = report?.analysis;
   if (!a) return undefined;
+  // With the source's id, the shown count never goes backwards within one lookup run.
+  const run = sourceId ? `analysis:${sourceId}` : undefined;
+  if (a.referencesStatus === "resolving") {
+    const { done, total } = run ? steadyCount(run, a.referencesDone, a.referencesTotal) : { done: a.referencesDone, total: a.referencesTotal };
+    return { label: `Looking up references · ${done} of ${total}`, fraction: total ? Math.min(1, done / total) : 0 };
+  }
+  if (run) endCount(run);
   if (a.referencesStatus === "pending") return { label: "Waiting to find references…" };
   if (a.referencesStatus === "detecting") return { label: "Finding references…" };
-  if (a.referencesStatus === "resolving")
-    return { label: `Looking up references · ${a.referencesDone} of ${a.referencesTotal}`, fraction: a.referencesTotal ? a.referencesDone / a.referencesTotal : 0 };
   return undefined;
 }
 
@@ -53,7 +59,7 @@ export function watchSourceProgress(invoke: Invoke, workspaceId: string, sourceI
       next = await invoke<AnalysisReport>("store_analysis", { id: sourceId }, workspaceId);
     } catch {}
     if (stopped) return;
-    onChange(sourceProgress(next));
+    onChange(sourceProgress(next, sourceId));
     if (working(next)) timer = setTimeout(poll, 1000);
   };
   void poll();
@@ -63,12 +69,12 @@ export function watchSourceProgress(invoke: Invoke, workspaceId: string, sourceI
   };
 }
 
-export function sourceProgress(report: AnalysisReport | null | undefined): SourceProgress {
+export function sourceProgress(report: AnalysisReport | null | undefined, sourceId?: string): SourceProgress {
   const indexing = ["pending", "indexing"].includes(report?.indexStatus ?? "");
   const job = indexing && report?.job && report.job.stage !== "queued" ? report.job : undefined;
   return {
     index: job ? ({ label: stageLabel(job), fraction: jobFraction(job) } satisfies StageProgress) : undefined,
-    references: indexing ? undefined : referencesStage(report),
+    references: indexing ? undefined : referencesStage(report, sourceId),
     summary: referencesSummary(report),
     indexStatus: report?.indexStatus ?? undefined,
   };

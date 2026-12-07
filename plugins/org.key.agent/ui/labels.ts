@@ -87,7 +87,33 @@ const QUERY_KEYS = ["query", "text", "q", "search", "term", "pattern"];
 const queryOf = (input: Record<string, unknown>) => QUERY_KEYS.map((key) => input[key]).find((v): v is string => typeof v === "string" && v.trim().length > 0) ?? null;
 
 /** Plain words for a few of Key's actions; others use the catalogue's title. */
-const KEY_LABELS: Record<string, (q: string | null, count: number | null, item: string | null, running: boolean) => string | null> = {
+const ids = (input: Record<string, unknown>, key = "ids") => (Array.isArray(input[key]) ? (input[key] as unknown[]).length : 0);
+const names = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string").map((v) => quote(v, 40)).join(", ") : "");
+const KEY_LABELS: Record<string, (q: string | null, count: number | null, item: string | null, running: boolean, input: Record<string, unknown>) => string | null> = {
+  librarysourcetext: (_q, _n, item, r, input) => {
+    const pages = typeof input.fromPage === "number" ? (typeof input.toPage === "number" && input.toPage !== input.fromPage ? ` pp. ${input.fromPage}–${input.toPage}` : ` from p. ${input.fromPage}`) : "";
+    return r ? "Reading a source" : `Read ${item ? quote(item, 60) : "a source"}${pages}`;
+  },
+  annotationhighlightlist: (_q, n, _i, r) => (r ? "Reading highlights" : n !== null ? `Read ${plural(n, "highlight")}` : "Read highlights"),
+  librarysourcetag: (_q, _n, _i, r, input) => {
+    const n = ids(input); const add = names(input.add); const remove = names(input.remove);
+    const what = n ? plural(n, "source") : "sources";
+    if (add && !remove) return r ? `Tagging ${what} ${add}` : `Tagged ${what} ${add}`;
+    if (remove && !add) return r ? `Untagging ${what}` : `Removed ${remove} from ${what}`;
+    return r ? `Changing tags on ${what}` : `Changed tags on ${what}`;
+  },
+  librarycollectionsetmembership: (_q, _n, _i, r, input) => {
+    const n = ids(input, "sourceIds") || ids(input);
+    const out = input.present === false;
+    return r ? (out ? "Taking sources out of a collection" : "Filing sources in a collection") : `${out ? "Took" : "Filed"} ${n ? plural(n, "source") : "sources"} ${out ? "out of" : "in"} a collection`;
+  },
+  librarycollectioncreate: (_q, _n, _i, r, input) => (r ? "Creating a collection" : `Created the collection ${typeof input.name === "string" ? quote(input.name, 40) : ""}`.trim()),
+  notesave: (_q, _n, _i, r, input) => {
+    const title = typeof input.title === "string" && input.title.trim() ? ` ${quote(input.title, 50)}` : "";
+    const update = typeof input.id === "string" && input.id;
+    const onSource = typeof input.sourceId === "string" && input.sourceId ? " on a source" : "";
+    return r ? (update ? "Updating a note" : "Saving a note") : `${update ? "Updated the note" : "Saved the note"}${title}${onSource}`;
+  },
   librarysourcesearch: (q, n, _i, r) => (r ? `Searching your library${q ? ` for ${quote(q)}` : ""}` : `Searched your library${q ? ` for ${quote(q)}` : ""}${n !== null ? ` — ${plural(n, "source")}` : ""}`),
   libraryfind: (q, n, _i, r) => (r ? `Searching Key${q ? ` for ${quote(q)}` : ""}` : `Searched Key${q ? ` for ${quote(q)}` : ""}${n !== null ? ` — ${plural(n, "result")}` : ""}`),
   librarysourcelist: (_q, n, _i, r) => (r ? "Listing sources" : n !== null ? `Listed ${plural(n, "source")}` : "Listed sources"),
@@ -118,7 +144,7 @@ export function describe(item: Pick<ToolItem, "tool" | "title" | "detail" | "sta
     const call = item.call;
     const name = call?.name ?? item.title;
     const q = call ? queryOf(call.input) : null;
-    const special = KEY_LABELS[toolKey(name)]?.(q, call?.count ?? null, call?.itemTitle ?? null, running && !call);
+    const special = KEY_LABELS[toolKey(name)]?.(q, call?.count ?? null, call?.itemTitle ?? null, running && !call, (call?.input ?? {}) as Record<string, unknown>);
     if (special) return { cls, text: special, code: null, full: name };
     const words = call?.title ? tense(call.title, running && !call) : fromName(name, running && !call);
     const extra = q ? ` ${quote(q)}` : call?.itemTitle ? ` ${quote(call.itemTitle)}` : "";
@@ -209,7 +235,7 @@ export const queryOfItem = (item: Pick<ToolItem, "call">) => (item.call ? queryO
 /** How a change was allowed, in the trace's words. */
 export function allowedBy(item: Pick<ToolItem, "decision" | "via">): string | null {
   if (item.decision === null) return null;
-  if (item.decision === "deny") return item.via === "never" ? "Settings say never" : "You declined";
+  if (item.decision === "deny") return item.via === "never" ? "Settings say never" : item.via === "expired" ? "Stopped before you answered" : "You declined";
   switch (item.via) {
     case "thread": return "Allowed for this thread";
     case "workspace": return "Allowed in this workspace";

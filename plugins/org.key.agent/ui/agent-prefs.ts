@@ -29,6 +29,7 @@ const KEYS = {
   instructions: "key.agent.instructions",
   instructionsIn: (w: string) => `key.agent.instructions.${w}`,
   cwd: (w: string) => `key.agent.cwd.${w}`,
+  ownSetup: "key.agent.ownSetup",
   retention: "key.agent.threads.retentionDays",
   steps: "key.agent.threads.stepsExpanded",
   notify: "key.agent.threads.notify",
@@ -125,7 +126,11 @@ export function standingInstructions(workspaceId: string): string {
   return [instructions().trim(), workspaceInstructions(workspaceId).trim()].filter(Boolean).join("\n\n");
 }
 
-/** The folder a workspace's threads work in (empty: Key's default, the Documents folder). */
+/** Claude Code starts with the person's own plugins, MCP servers and user settings (off: only Key's). */
+export const ownSetup = () => read(KEYS.ownSetup) === "true";
+export const setOwnSetup = (value: boolean) => write(KEYS.ownSetup, value ? "true" : null);
+
+/** The folder a workspace's threads work in (empty: Key's default, a folder of Key's own for the workspace). */
 export const workingFolder = (workspaceId: string) => read(KEYS.cwd(workspaceId)) ?? "";
 export const setWorkingFolder = (workspaceId: string, path: string) => write(KEYS.cwd(workspaceId), path.trim() || null);
 

@@ -97,7 +97,10 @@ function boot(r: ReturnType<typeof replay>, answers: ("allow" | "deny")[]) {
       void service.respond(message.threadId, event.requestId, answers.shift() ?? "deny");
     }
   });
-  service.openTools = toolsOpener(() => sessions, host, service);
+  // The recorded provider sessions pin the exact text sent: no brief or context block.
+  service.briefing = false;
+  // The recorded sessions call tools by the names the whole catalogue lists.
+  service.openTools = toolsOpener(() => sessions, host, service, undefined, "all");
   cleanup.push(() => sessions.stop(), () => runtime.shutdown(), () => host.shutdown());
   return { service, events, calls: b1.calls, host, sessions };
 }
@@ -153,10 +156,11 @@ describe.skipIf(agentHostMissing !== null)("Key's tools through MCP", () => {
     const client = new Client({ name: "live-check", version: "1.0.0" });
     await client.connect(new StreamableHTTPClientTransport(new URL(tools!.mcp.url), { requestInit: { headers: tools!.mcp.headers } }));
     const listed = (await client.listTools()).tools;
-    expect(listed.map((t) => t.name).sort()).toEqual(["library_source_delete", "library_source_get", "library_source_update"]);
+    // The core set (library_source_get) and the catalogue's find and run; the rest through run.
+    expect(listed.map((t) => t.name).sort()).toEqual(["key_find_actions", "key_run_action", "library_source_get"]);
     for (const tool of listed) expect(tool.name).toMatch(/^[a-zA-Z0-9_-]{1,64}$/);
     expect(listed.find((t) => t.name === "library_source_get")?.inputSchema.required).toEqual(["id"]);
-    expect(listed.find((t) => t.name === "library_source_delete")?.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
+    expect(listed.find((t) => t.name === "library_source_get")?.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
     const read = await client.callTool({ name: "library_source_get", arguments: { id: "s1" } });
     expect(read.structuredContent).toEqual({ result: { id: "s1", title: "Attention Is All You Need" } });
     // A write waits on the card; moving to another view withdraws it.

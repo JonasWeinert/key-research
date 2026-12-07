@@ -64,6 +64,10 @@ pub enum Command {
     Add(Add),
     /// Open a source in Key by id or search
     Open(Open),
+    /// Print a source's text, page by page (pages counted from 1)
+    Read(Read),
+    /// Show what is open in Key's windows
+    Context,
     /// Format citations and bibliographies
     Cite(Cite),
     /// Export bibliographies
@@ -125,6 +129,16 @@ pub struct Login {
     /// Read a token made in Key Settings → Local API from stdin instead of pairing
     #[arg(long)]
     pub token_stdin: bool,
+}
+
+#[derive(Args, Debug)]
+pub struct Read {
+    /// The source: its id, or words that find it
+    #[arg(required = true, num_args = 1..)]
+    pub target: Vec<String>,
+    /// Pages, such as 3 or 2-5 (default: from the first, as many as fit)
+    #[arg(long, short)]
+    pub pages: Option<String>,
 }
 
 #[derive(Args, Debug)]
@@ -441,4 +455,7 @@ pub struct Mcp {
     /// Print an MCP client configuration for this command instead of serving
     #[arg(long)]
     pub print_config: bool,
+    /// List every action as a tool (default: the core set, with find and run for the rest)
+    #[arg(long)]
+    pub all_tools: bool,
 }

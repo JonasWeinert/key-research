@@ -20,4 +20,12 @@ describe("analysis progress", () => {
     expect(referencesProgress({ id: "s", stage: "detecting", done: 0, total: 0 })?.fraction).toBeUndefined();
     expect(referencesProgress({ id: "s", stage: "resolving", done: 1, total: 2 }, "other")).toBeUndefined();
   });
+  it("never counts backwards within one lookup run", () => {
+    expect(referencesProgress({ id: "r", stage: "resolving", done: 33, total: 35 })?.label).toBe("Looking up references · 33 of 35");
+    expect(referencesProgress({ id: "r", stage: "resolving", done: 29, total: 30 })?.label).toBe("Looking up references · 33 of 35");
+    expect(referencesProgress({ id: "r", stage: "resolving", done: 34, total: 30 })?.label).toBe("Looking up references · 34 of 35");
+    // A new run (the lookup seen starting again) counts from its own numbers.
+    referencesProgress({ id: "r", stage: "detecting", done: 0, total: 0 });
+    expect(referencesProgress({ id: "r", stage: "resolving", done: 2, total: 30 })?.label).toBe("Looking up references · 2 of 30");
+  });
 });

@@ -14,8 +14,8 @@ import { modelChoices } from "./models";
 import { acpCommand } from "./Setup";
 import { defaultAccess, defaultModel, defaultProvider, rememberChoice, setDefaultAccess, type AgentApi } from "./useAgent";
 import {
-  neverShare, notifyWhen, placementChoice, PLACEMENT_LABEL, retentionDays, sees, setNeverShare, setNotifyWhen, setPlacementChoice, setRetentionDays,
-  setSees, setStepsExpanded, setInstructions, instructions, setWorkingFolder, setWorkspaceInstructions, stepsExpanded, usePrefs, workingFolder,
+  neverShare, notifyWhen, ownSetup, placementChoice, PLACEMENT_LABEL, retentionDays, sees, setNeverShare, setNotifyWhen, setPlacementChoice, setRetentionDays,
+  setOwnSetup, setSees, setStepsExpanded, setInstructions, instructions, setWorkingFolder, setWorkspaceInstructions, stepsExpanded, usePrefs, workingFolder,
   workspaceInstructions, type Notify, type PlacementChoice,
 } from "./agent-prefs";
 import "./agent-settings.css";
@@ -174,7 +174,7 @@ export function AgentSettings({ api, workspaceId, workspaces, onSection }: {
 
       {workspace && (
         <Group title="Working folder" footer="Where a new thread in this workspace runs, reads and writes files. Files elsewhere are refused.">
-          <Row label={named} detail={workingFolder(workspace) || "Your Documents folder"} path={!!workingFolder(workspace)}>
+          <Row label={named} detail={workingFolder(workspace) || "A folder Key keeps for this workspace"} path={!!workingFolder(workspace)}>
             <Button onClick={() => void shellUi.choosePath({ mode: "folder", title: `Working folder for ${named}`, defaultPath: workingFolder(workspace) || undefined }).then((path) => path && setWorkingFolder(workspace, path)).catch(() => undefined)}>Choose…</Button>
             {workingFolder(workspace) && <Button onClick={() => setWorkingFolder(workspace, "")}>Reset</Button>}
           </Row>
@@ -209,9 +209,15 @@ export function AgentSettings({ api, workspaceId, workspaces, onSection }: {
         )}
       </Group>
 
+      <Group title="Claude Code" footer="Off: Claude Code starts with only Key’s tools, which keeps it focused and each turn smaller. On: your own plugins, MCP servers and settings load too.">
+        <Row label="Use my Claude Code setup" detail="Your plugins, MCP servers and user settings in new threads">
+          <input type="checkbox" aria-label="Use my Claude Code setup" checked={ownSetup()} onChange={(e) => setOwnSetup(e.target.checked)} />
+        </Row>
+      </Group>
+
       <Group title="Key’s tools" footer="Each thread gets its own connection to Key, limited to its workspace and its folder and closed when the thread stops. Running threads are listed in Settings › Local API & command line.">
-        <Row label="What the agent can use" detail="The actions that fit the view you are in: library tools in the library, document tools in a document." />
-        <Row label="Changes" detail="Every change to your library or documents asks on the thread first. Moving to another view withdraws a question you have not answered." />
+        <Row label="What the agent can use" detail="Reading, searching, notes, tags and collections up front; any other action of Key’s through Find and Run." />
+        <Row label="Changes" detail="Reading in the workspace never asks. Every change to your library or documents asks on the thread first. Moving to another view withdraws a question you have not answered." />
         <Row label="Files" detail="Only in the thread’s folder: documents and files elsewhere are refused." />
         <Row label="Open and save dialogs" detail="Always ask in Key, whatever the thread’s permissions." />
       </Group>

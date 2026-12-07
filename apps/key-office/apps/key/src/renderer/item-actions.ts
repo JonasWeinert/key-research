@@ -271,9 +271,14 @@ export function openItemAt(item: ItemLink, placement: Placement = "tab", title?:
         if(!media)return action("open-content",{section:"source",workspaceId,sourceId:item.id,title:title||"Media"});
         return void media.open(workspaceId,item.id,item.anchor,title,where).catch(e=>toast(couldNot("open the media",e)));
       }
-      const page = item.anchor?.startsWith("page:") ? Number(item.anchor.slice(5)) : undefined;
+      // `page:3` or `page:3&quote=<words>` (an agent's citation): the reader finds and flashes the quote.
+      const [pageAnchor, ...rest] = (item.anchor ?? "").split("&");
+      const quoted = rest.find((part) => part.startsWith("quote="))?.slice(6);
+      let quote: string | undefined;
+      try { quote = quoted ? decodeURIComponent(quoted.replace(/\+/g, " ")).slice(0, 4000) : undefined; } catch { quote = quoted; }
+      const page = pageAnchor.startsWith("page:") && Number.isFinite(Number(pageAnchor.slice(5))) ? Number(pageAnchor.slice(5)) : undefined;
       const highlight = item.anchor?.startsWith("highlight:") ? item.anchor.slice(10) : undefined;
-      if (page !== undefined || highlight) return noteSources(invoke, workspaceId).onOpenSource(item.id, page, highlight);
+      if (page !== undefined || highlight) return noteSources(invoke, workspaceId).onOpenSource(item.id, page, highlight, quote);
       // A library document at a heading (a link to a section) or at a search hit's passage.
       const passage = (item as { passageText?: string }).passageText;
       if (item.anchor?.startsWith("heading:") || item.anchor?.startsWith("bookmark:") || item.anchor?.startsWith("slide:") || passage)

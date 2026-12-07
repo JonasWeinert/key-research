@@ -16,10 +16,14 @@ pub fn mcp(ctx: &mut Ctx, args: Mcp) -> Result<()> {
         let exe = std::env::current_exe()
             .map(|p| p.to_string_lossy().to_string())
             .unwrap_or_else(|_| "key".into());
-        let mut server = json!({"command": exe, "args": ["mcp"]});
-        if let Some(workspace) = &ctx.global.workspace {
-            server["args"] = json!(["mcp", "--workspace", workspace]);
+        let mut command = vec![json!("mcp")];
+        if args.all_tools {
+            command.push(json!("--all-tools"));
         }
+        if let Some(workspace) = &ctx.global.workspace {
+            command.extend([json!("--workspace"), json!(workspace)]);
+        }
+        let server = json!({"command": exe, "args": command});
         println!(
             "{}",
             serde_json::to_string_pretty(&json!({"mcpServers": {"key": server}})).unwrap()
@@ -41,11 +45,11 @@ pub fn mcp(ctx: &mut Ctx, args: Mcp) -> Result<()> {
         if line.trim().is_empty() {
             continue;
         }
-        let (client, stdout, workspace) = (client.clone(), stdout.clone(), workspace.clone());
+        let (client, stdout, workspace, all_tools) = (client.clone(), stdout.clone(), workspace.clone(), args.all_tools);
         // Each message is its own HTTP request, so a tool waiting for approval in Key doesn't
         // hold up pings or other calls.
         handles.push(std::thread::spawn(move || {
-            relay(&client, &workspace, &line, &stdout)
+            relay(&client, &workspace, &line, &stdout, all_tools)
         }));
         handles.retain(|h| !h.is_finished());
     }
@@ -79,7 +83,7 @@ pub fn rpc_error(message: &Value, text: &str) -> Option<String> {
     )
 }
 
-fn relay(client: &Client, workspace: &str, line: &str, stdout: &Mutex<std::io::Stdout>) {
+fn relay(client: &Client, workspace: &str, line: &str, stdout: &Mutex<std::io::Stdout>, all_tools: bool) {
     let message: Value = match serde_json::from_str(line) {
         Ok(value) => value,
         Err(_) => {
@@ -87,7 +91,7 @@ fn relay(client: &Client, workspace: &str, line: &str, stdout: &Mutex<std::io::S
             return;
         }
     };
-    let response = match client.mcp(workspace, line.as_bytes()) {
+    let response = match client.mcp(workspace, line.as_bytes(), all_tools) {
         Ok(response) => response,
         Err(error) => {
             if let Some(reply) = rpc_error(&message, &error.message) {

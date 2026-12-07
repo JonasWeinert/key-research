@@ -145,7 +145,7 @@ export class AgentRuntime {
   }
 
   private async start(args: Record<string, unknown>) {
-    only(args, ["sessionId", "provider", "cwd", "title", "model", "access", "resume", "command", "mcp", "rewind", "snapshots"]);
+    only(args, ["sessionId", "provider", "cwd", "title", "model", "access", "resume", "command", "mcp", "rewind", "snapshots", "systemPrompt", "isolated"]);
     const id = sessionId(args);
     const driver = this.drivers.get(args.provider as ProviderId);
     if (!driver) throw new Error("Unknown provider");
@@ -171,6 +171,8 @@ export class AgentRuntime {
       ...(args.mcp !== undefined ? { mcp: parseMcp(args.mcp) } : {}),
       ...(rewind ? { rewind } : {}),
       ...(snapshots ? { snapshots } : {}),
+      ...(args.systemPrompt !== undefined ? { systemPrompt: text(args, "systemPrompt")! } : {}),
+      ...(args.isolated === true ? { isolated: true } : {}),
     };
     this.starting.add(id);
     try {

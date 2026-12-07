@@ -19,10 +19,10 @@ export interface AgentProcess {
 }
 
 /** Starts an agent CLI in its own process group, so stopping it also stops what it ran. */
-export function startProcess(executable: string, args: readonly string[], cwd: string): AgentProcess {
+export function startProcess(executable: string, args: readonly string[], cwd: string, env: Record<string, string> = {}): AgentProcess {
   const child = spawn(executable, [...args], {
     cwd,
-    env: childEnv(executable),
+    env: { ...childEnv(executable), ...env },
     stdio: ["pipe", "pipe", "pipe"],
     detached: process.platform !== "win32",
   });

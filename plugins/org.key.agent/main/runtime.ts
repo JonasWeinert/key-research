@@ -39,6 +39,7 @@ export interface AgentRuntimeArgs {
     sessionId: string; provider: AgentProviderId; cwd: string; title: string; access: AgentAccess;
     model?: string; resume?: string; command?: string[]; mcp?: { name: string; url: string; headers?: Record<string, string> }[];
     rewind?: { beforeTurnId: string; checkpoint: string | null }; snapshots?: string;
+    systemPrompt?: string; isolated?: boolean;
   };
   "turn.send": { sessionId: string; text: string };
   "turn.interrupt": { sessionId: string };

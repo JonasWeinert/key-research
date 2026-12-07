@@ -73,7 +73,7 @@ export class ApiSessionHost implements ApiSessions {
     const grant = await (this.deps.kernel ?? processKernel)().openAgent(id, options.workspaceId, options.folder ?? null, options.name);
     const client: ApiClient = { id, name: options.name, createdAt: new Date().toISOString(), grant };
     const scoped = options.wrap ? options.wrap(this.actions, id) : this.actions;
-    this.sessions.set(id, { client, digest: digest(token), options, mcp: new ApiMcp(scoped) });
+    this.sessions.set(id, { client, digest: digest(token), options, mcp: new ApiMcp(scoped, { profile: options.tools ?? "core", instructions: options.instructions }) });
     try {
       const { port } = await this.listen();
       return {

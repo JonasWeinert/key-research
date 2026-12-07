@@ -378,7 +378,10 @@ fn check_in(root: &Json, schema: &Json, value: &Json, path: &str) -> Result<(), 
         for (key, item) in object {
             match properties.get(key) {
                 Some(property) => check(property, item, &format!("{path}.{key}"))?,
-                None if schema.get("additionalProperties") == Some(&Json::Bool(false)) => return Err(format!("{path}.{key} is not a parameter")),
+                None if schema.get("additionalProperties") == Some(&Json::Bool(false)) => {
+                    let known = properties.keys().map(String::as_str).collect::<Vec<_>>().join(", ");
+                    return Err(if known.is_empty() { format!("{path}.{key} is not a parameter") } else { format!("{path}.{key} is not a parameter (parameters: {known})") });
+                }
                 None => {}
             }
         }

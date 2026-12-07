@@ -19,7 +19,7 @@ function setup() {
   let client: ApiClient = { id: "client", name: "Agent", createdAt: "", grant: grant() };
   const actions = new ExternalActions({ catalogue: f.service, credentials: { current: async () => structuredClone(client) } });
   const listed = vi.spyOn(f.service, "list");
-  const mcp = new ApiMcp(actions), token = `key_${"d".repeat(43)}`;
+  const mcp = new ApiMcp(actions, { profile: "all" }), token = `key_${"d".repeat(43)}`;
   const handler = new ApiHttpHandler({ actions, credentials: { authenticate: async (value) => value === token ? client : undefined }, mcp: (id, w, req, res) => mcp.handle(id, w, req, res) });
   return { f, actions, listed, handler, token, regrant: (next: ApiClient["grant"]) => { client = { ...client, grant: next }; } };
 }

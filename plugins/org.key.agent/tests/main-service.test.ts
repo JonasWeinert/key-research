@@ -42,6 +42,8 @@ function boot(r: ReturnType<typeof replay>) {
   let service!: AgentService;
   const runtime = new AgentRuntime(script, { node: process.execPath, env: r.env, onEvent: (event) => void service.onRuntimeEvent(event) });
   service = new AgentService(host, runtime, (event) => events.push(event));
+  // The recorded provider sessions pin the exact text sent: no brief or context block.
+  service.briefing = false;
   cleanup.push(() => runtime.shutdown(), () => host.shutdown());
   const done = (count: number) => new Promise<void>((resolve, reject) => {
     const started = Date.now();
@@ -97,5 +99,20 @@ describe.skipIf(agentHostMissing !== null)("AgentService", () => {
     const thread = await service.create({ provider: "codex", access: "ask", cwd: r.workspace, context: { workspaceId: "w", view: "home", documentKind: null, activeResourceId: null, selection: null } });
     await expect(service.send(thread.session.id, "   ")).rejects.toThrow("Write a message first");
     expect((await service.thread(thread.session.id)).running).toBe(false);
+  });
+});
+
+describe("Key's brief and the context block", () => {
+  it("names the view, the open item with its title and the selection", async () => {
+    const { contextBlock, contextIds, KEY_BRIEF } = await import("../main/brief");
+    const context = { workspaceId: "w", view: "source", documentKind: "pdf", activeResourceId: "s1", selection: { resourceIds: ["s1", "s2"], text: "peer effects" } };
+    expect(contextIds(context as never)).toEqual(["s1", "s2"]);
+    const block = contextBlock(context as never, new Map([["s1", "SHIELD-RT"]]))!;
+    expect(block).toContain('open: source s1 "SHIELD-RT"');
+    expect(block).toContain("selected: s1 \"SHIELD-RT\"; s2");
+    expect(block).toContain('selected text: "peer effects"');
+    expect(contextBlock({ workspaceId: "w", view: "home", documentKind: null, activeResourceId: null, selection: null } as never, new Map())).toBeNull();
+    expect(KEY_BRIEF).toMatch(/library_source_text/);
+    expect(KEY_BRIEF).toMatch(/Do not search the disk/);
   });
 });

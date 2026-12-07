@@ -818,6 +818,84 @@
         }
       },
       {
+        "name": "library.source.text",
+        "title": "Read a source's text",
+        "description": "A source's text page by page, as Key read it for search: pages are counted from 1 as printed in the viewer (fromPage, toPage; up to 30 pages and about 60,000 characters per call, nextPage says where to go on). Each page comes with its key:// link, which opens the reader there; add &quote=<exact words, URL-encoded> to it to have the reader find and flash a quote.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "The source's id"
+            },
+            "fromPage": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1
+            },
+            "toPage": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "pageCount": {
+              "type": "integer"
+            },
+            "pages": {
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "nextPage": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "note": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "pages"
+          ],
+          "type": "object"
+        }
+      },
+      {
         "name": "library.summary.get",
         "title": "Library summary",
         "description": "Read the existing source and note counts for one workspace.",

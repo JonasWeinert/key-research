@@ -51,7 +51,8 @@ describe("ApiSessionHost", () => {
     const session = await sessions.open({ name: "Agent: Test", workspaceId: "w", confirm: async (s) => { asked.push(`session:${s.name}`); return true; }, stop: async () => {} });
     const listed = (await rpc(session, "tools/list", {})).body.result.tools.map((t: { name: string }) => t.name);
     // Links and open OS services are outside a session's grant; dialogs are in, and always ask.
-    expect(listed).toEqual(["library_source_get", "library_source_delete", "os_dialog_open"]);
+    // An agent's session lists the core set (delete is reached through key_run_action or by name).
+    expect(listed).toEqual(["library_source_get", "os_dialog_open", "key_find_actions", "key_run_action"]);
     expect(session.mcp.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp\?workspaceId=w$/);
     expect((await rpc(session, "tools/call", { name: "library_source_delete", arguments: { workspaceId: "w", ids: ["a"] } })).body.result.isError).toBeUndefined();
     expect((await rpc(session, "tools/call", { name: "os_dialog_open", arguments: {} })).body.result.isError).toBeUndefined();
