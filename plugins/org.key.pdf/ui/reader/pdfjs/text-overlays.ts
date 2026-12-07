@@ -426,6 +426,12 @@ export class PdfJsTextOverlayManager {
     this.renderAll();
   }
 
+  /** Selects a passage as if the person had dragged over it (a cited quote): it stays, with the
+   *  selection menu, until they click elsewhere. */
+  selectPassage(range: TextRange) {
+    this.publishSelection(range);
+  }
+
   clearBrowserSelection() {
     window.getSelection()?.removeAllRanges();
     this.setSelection(null);

@@ -148,7 +148,7 @@ export function checkSchema(schema: Record<string, any>, value: unknown, path = 
     for (const name of (schema.required ?? []) as string[]) if (!(name in object)) return `${path}.${name} is required`;
     for (const [key, item] of Object.entries(object)) {
       if (properties[key]) { const failed = checkSchema(properties[key], item, `${path}.${key}`); if (failed) return failed; }
-      else if (schema.additionalProperties === false) return `${path}.${key} is not a parameter${Object.keys(properties).length ? ` (parameters: ${Object.keys(properties).join(", ")})` : ""}`;
+      else if (schema.additionalProperties === false) return `${path}.${key} is not a parameter${Object.keys(properties).length ? ` (parameters: ${Object.keys(properties).sort().join(", ")})` : ""}`;
     }
   }
   if (Array.isArray(value) && schema.items) for (const [i, item] of value.entries()) { const failed = checkSchema(schema.items, item, `${path}[${i}]`); if (failed) return failed; }

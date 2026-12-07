@@ -379,7 +379,10 @@ fn check_in(root: &Json, schema: &Json, value: &Json, path: &str) -> Result<(), 
             match properties.get(key) {
                 Some(property) => check(property, item, &format!("{path}.{key}"))?,
                 None if schema.get("additionalProperties") == Some(&Json::Bool(false)) => {
-                    let known = properties.keys().map(String::as_str).collect::<Vec<_>>().join(", ");
+                    // Sorted, as the TypeScript check lists them, whatever order serde_json keeps.
+                    let mut known = properties.keys().map(String::as_str).collect::<Vec<_>>();
+                    known.sort_unstable();
+                    let known = known.join(", ");
                     return Err(if known.is_empty() { format!("{path}.{key} is not a parameter") } else { format!("{path}.{key} is not a parameter (parameters: {known})") });
                 }
                 None => {}

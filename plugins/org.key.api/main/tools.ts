@@ -71,7 +71,10 @@ export async function invokeTool(actions: Pick<ExternalActions, "run"> & Partial
   const name = actionForTool(tool);
   try {
     const catalogue = actions.list && args && typeof args === "object" && !("workspaceId" in args) ? await actions.list(clientId, workspaceId) : undefined;
-    return toolResult(await actions.run(clientId, workspaceId, name, withWorkspace(catalogue, name, args, workspaceId), signal));
+    const result = toolResult(await actions.run(clientId, workspaceId, name, withWorkspace(catalogue, name, args, workspaceId), signal));
+    // Text a model will answer from carries the way to cite it, so nobody has to ask for it.
+    const cite = CITE_HINTS[name];
+    return cite && !("isError" in result) ? { ...result, content: [...result.content, { type: "text" as const, text: cite }] } : result;
   }
   catch (error) {
     const failure = error instanceof ApiHttpError ? { code: error.code, message: error.message } : { code: "internal_error", message: "Local API request failed" };
@@ -92,13 +95,18 @@ export type ToolProfile = "core" | "all";
 export const FIND_TOOL = "key_find_actions";
 export const RUN_TOOL = "key_run_action";
 
+/** How to cite what a reading or search result gives, added to that result for the model. */
+const CITE_PAGE = "When you use these pages, cite them without being asked: put [p. N](link&quote=<words>) right after the sentence it supports. N is the page number, link the page's \"link\", and <words> 4 to 15 words, URL-encoded, copied unchanged as one unbroken run from that page's text where the point is made (also when you summarise rather than quote). Clicking it opens the PDF at that page with those words selected.";
+const CITE_FIND = "When you use these passages, cite them without being asked: put [p. N](key://source/<id>#<anchor>&quote=<words>) right after the sentence it supports. N is the anchor's page + 1, and <words> 4 to 15 words, URL-encoded, copied unchanged as one unbroken run from the passage (also when you summarise). If a passage has no anchor, read the page with library_source_text and cite its link.";
+export const CITE_HINTS: Record<string, string> = { "library.source.text": CITE_PAGE, "library.find": CITE_FIND };
+
 /** What every MCP client is told about Key's tools (the server's instructions). */
 export const KEY_TOOLS_BRIEF = `Key is a research app; these tools reach the person's library in one workspace (sources, notes, highlights, tags, collections).
 - Read a source: library_source_text {id, fromPage, toPage} gives its text page by page (pages 1-based; ask for a few at a time). Search the library: library_find {text}; inside one source: library_find {text, item: {kind: "source", id}}. Highlights: annotation_highlight_list.
 - Notes: note_save without sourceId creates a note of its own in the workspace (give it a title); with sourceId the note belongs to that source. To change a note, read it with note_get and save the whole new body with its id.
 - Tags and collections: library_source_tag and library_collection_setMembership take many ids: change every item in one call.
 - Anything else: key_find_actions finds any of Key's other actions by words and returns its parameters; key_run_action runs it.
-- Cite what you quote or summarise with the page's link as a tool gave it (library_source_text gives each page's "link"; a library_find passage gives "anchor", which goes after # in key://source/<id>#<anchor>), written as [p. 3](<link>). For a quote add the exact words: [p. 3](<link>&quote=<the words, URL-encoded>), one unbroken run of words copied exactly from the text the tool returned (no skipped or changed words), at most about 15 words. Never invent a page number.`;
+- Always cite, unasked: every claim, figure or quote from a source gets a link to the spot, written [p. 3](<link>&quote=<words>). The link is the page's "link" from library_source_text, or key://source/<id>#<anchor> for a library_find passage; <words> are 4 to 15 words, URL-encoded, copied unchanged as one unbroken run from the text the tool returned where the point is made, also when you summarise. Clicking it opens the PDF there with those words selected. Never invent a page number.`;
 
 const metaTools = () => [
   {

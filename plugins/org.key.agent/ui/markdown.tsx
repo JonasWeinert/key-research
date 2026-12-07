@@ -66,6 +66,34 @@ function quoteFound(workspaceId: string, id: string, page: number, quote: string
   }
   return text.then((words) => (words === null ? null : words.includes(squash(quote))));
 }
+const titles = new Map<string, Promise<string | null>>();
+/** A bare link's chip names its item: the title, as the library has it. */
+function useLinkTitle(link: ReturnType<typeof keyLink>, wanted: boolean): string | null {
+  const workspaceId = useContext(QuoteContext);
+  const [title, setTitle] = useState<{ key: string; title: string | null } | null>(null);
+  const key = wanted && link && workspaceId && (link.kind === "source" || link.kind === "note") ? `${workspaceId}|${link.kind}|${link.id}` : "";
+  useEffect(() => {
+    if (!key || !link || !workspaceId) return;
+    let found = titles.get(key);
+    if (!found) {
+      const action = link.kind === "note" ? "note.get" : "library.source.get";
+      found = libraryAction(action as never, { workspaceId, id: link.id } as never).then(
+        (item) => { const t = (item as { title?: unknown } | null)?.title; return typeof t === "string" && t.trim() ? t.trim() : null; },
+        () => null,
+      );
+      titles.set(key, found);
+    }
+    let live = true;
+    void found.then((t) => { if (live) setTitle({ key, title: t }); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return title?.key === key ? title.title : null;
+}
+
+/** A title short enough for a chip in a sentence. */
+const shortTitle = (title: string) => (title.length > 40 ? `${title.slice(0, 38).trimEnd()}…` : title);
+
 /** A chip whose words already name its page (`[p. 3](…)`) does not repeat it. */
 const samePage = (children: ReactNode, page: number) => {
   const text = (Array.isArray(children) ? children.join("") : String(children ?? "")).trim();
@@ -174,6 +202,9 @@ function Anchor({ href, children }: { href: string; children: ReactNode }) {
   if (!safe) return <>{children}</>;
   const link = keyLink(href);
   const checked = useQuoteCheck(link);
+  const bare = children === href || (Array.isArray(children) && children.length === 1 && children[0] === href);
+  const listed = link ? cites?.titleOf(link.base) ?? null : null;
+  const looked = useLinkTitle(link, bare && !listed);
   if (link) {
     // A Key item reads as a citation chip: its kind badge, its words, its footnote number.
     const n = cites?.numberOf(link.base) ?? null;
@@ -184,7 +215,8 @@ function Anchor({ href, children }: { href: string; children: ReactNode }) {
         onPointerEnter={() => cites?.onHover(link.base)} onPointerLeave={() => cites?.onHover(null)}
         onClick={(e) => { e.preventDefault(); open(href); }}>
         <span className="kx-agent-cite-badge" aria-hidden="true">{link.kind === "note" ? <Icon name="note" size={10} /> : null}</span>
-        <span className="kx-agent-cite-text">{children === href ? cites?.titleOf(link.base) ?? link.kind : children}</span>
+        {/* A bare link names its item, shortened; while the title loads, the page alone says it. */}
+        {(!bare || listed || looked || link.page === null) && <span className="kx-agent-cite-text" title={bare ? listed ?? looked ?? undefined : undefined}>{bare ? shortTitle(listed ?? looked ?? link.kind) : children}</span>}
         {link.page !== null && !samePage(children, link.page) && <span className="kx-agent-cite-page">p.&nbsp;{link.page + 1}</span>}
         {checked === false && <span className="kx-agent-cite-warn" aria-label="Quote not found on that page"><Icon name="warning" size={10} /></span>}
         {n !== null && <sup className="kx-agent-cite-num">{n}</sup>}

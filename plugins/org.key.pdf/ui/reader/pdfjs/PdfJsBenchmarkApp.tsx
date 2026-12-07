@@ -3674,14 +3674,14 @@ function PdfJsBenchmarkApp({
         void controller.preparePage(page).then(async () => {
           let bounds = anchor?.bounds ?? [];
           // A quote from a note: find its words on the page to centre on them.
-          let passage = false;
+          let passage: TextRange | null = null;
           if (!bounds.length && quote?.trim() && overlay) {
             await overlay.ensurePage(page).catch(() => undefined);
             const text = overlay.textPages.get(page);
             const range = text ? locateQuote(text, quote) : null;
             if (text && range) {
               bounds = boundsForRange(text, range);
-              passage = bounds.length > 0;
+              if (bounds.length) passage = range;
             }
           }
           // The whole passage, so it can be centred and fitted.
@@ -3692,7 +3692,9 @@ function PdfJsBenchmarkApp({
           if (annotation) {
             void overlay.ensurePage(page).then(() => overlay.flashAnnotation(annotation.id)).catch(() => {});
           } else if (passage) {
-            overlay.flashBounds(page, bounds);
+            // A quoted passage is selected, like text the person dragged over: it stays until
+            // they click away, and can be copied or highlighted from the selection menu.
+            overlay.selectPassage(passage);
           }
         }).catch(error => setStatus(`Could not show the passage: ${error}`));
       },
