@@ -145,7 +145,7 @@ const documentXml = (file) => execFileSync("unzip", ["-p", file, "word/document.
     }, cited.id);
     await page.mouse.click(at.x, at.y);
     await card.getByRole("button", { name: "Edit" }).waitFor();
-    await card.getByRole("button", { name: "Open" }).waitFor();
+    await card.getByRole("button", { name: "Open", exact: true }).waitFor();
     await page.keyboard.press("Enter");
     await page.locator(".kd-cite-bubble").waitFor();
     await card.waitFor({ state: "detached" });

@@ -293,6 +293,8 @@ fn same_items(a: &[Value], b: &[Value]) -> bool {
 pub fn reconcile(seen: &[Seen]) -> Vec<Group> {
     struct Open {
         group: Group,
+        /// The group id its links carry (kept when `group.group` is cleared for a new one).
+        id: Option<String>,
         full: Vec<Value>,
         own: Vec<usize>,
         last: usize,
@@ -302,10 +304,12 @@ pub fn reconcile(seen: &[Seen]) -> Vec<Group> {
     for (i, s) in seen.iter().enumerate() {
         let Some(info) = read(&s.href) else { continue };
         if let (Some(g), Some(o)) = (&info.group, open.last_mut())
-            && o.group.group.as_deref() == Some(g.as_str())
+            && o.id.as_deref() == Some(g.as_str())
             && !o.group.legacy
             && o.last + 1 == i
             && joins(s.between.as_deref())
+            // A link for works this citation already has is a pasted copy beside it: its own citation.
+            && !(!info.own.is_empty() && info.own.iter().all(|w| o.own.contains(w)))
         {
             o.group.links.push(i);
             o.group.text.push_str(s.between.as_deref().unwrap_or(""));
@@ -318,7 +322,9 @@ pub fn reconcile(seen: &[Seen]) -> Vec<Group> {
             continue;
         }
         let legacy = info.group.is_none();
-        // A group id already used further up: this is a part of a citation split by hand.
+        // A group id already used further up: this is a part of a citation split by hand, or a
+        // pasted copy (or the citation a copy was pasted in front of). It gets a new id, and its
+        // own links still join.
         let reused = info.group.as_ref().is_some_and(|g| !used.insert(g.clone()));
         open.push(Open {
             group: Group {
@@ -329,6 +335,7 @@ pub fn reconcile(seen: &[Seen]) -> Vec<Group> {
                 legacy,
                 repair: reused,
             },
+            id: info.group,
             full: info.items,
             own: info.own,
             last: i,
@@ -479,6 +486,26 @@ mod tests {
         let mut apart = seen(&pieces);
         apart[1].between = None;
         assert_eq!(reconcile(&apart).len(), 2);
+    }
+
+    #[test]
+    fn a_pasted_copy_is_its_own_citation_and_leaves_the_first_whole() {
+        let pieces = build_key(&two(), "g1", &parts(), "(Doe, 2020; Roe, 2021, p. 4)").unwrap();
+        let link = |p: &Piece, between: Option<&str>| Seen { href: p.href.clone().unwrap(), text: p.text.clone(), between: between.map(str::to_string) };
+        // A copy pasted earlier in the text: both stay whole citations of two works; the later
+        // one gets a new group.
+        let apart = [link(&pieces[0], None), link(&pieces[1], Some("")), link(&pieces[0], Some(" as shown before ")), link(&pieces[1], Some(""))];
+        let groups = reconcile(&apart);
+        assert_eq!(groups.iter().map(|g| g.links.clone()).collect::<Vec<_>>(), [vec![0, 1], vec![2, 3]]);
+        assert_eq!(groups.iter().map(|g| g.items.len()).collect::<Vec<_>>(), [2, 2]);
+        assert_eq!((groups[0].group.as_deref(), groups[0].repair), (Some("g1"), false));
+        assert_eq!((groups[1].group.as_deref(), groups[1].repair), (None, true));
+        // A copy pasted right beside it is not folded into it.
+        let beside = [link(&pieces[0], None), link(&pieces[1], Some("")), link(&pieces[0], Some(" ")), link(&pieces[1], Some(""))];
+        assert_eq!(reconcile(&beside).iter().map(|g| g.links.clone()).collect::<Vec<_>>(), [vec![0, 1], vec![2, 3]]);
+        // One link pasted several times is that many citations.
+        let repeated = [link(&pieces[0], None), link(&pieces[0], Some(" ")), link(&pieces[0], Some(" "))];
+        assert_eq!(reconcile(&repeated).len(), 3);
     }
 
     #[test]
