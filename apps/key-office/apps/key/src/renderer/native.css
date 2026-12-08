@@ -4039,7 +4039,8 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   color: var(--kx-text);
 }
 .kx-note-page-inner {
-  max-width: 760px;
+  /* Grows with a wide window, up to a comfortable line length. */
+  max-width: min(1120px, 100%);
   margin: 0 auto;
   padding: 28px 72px 160px;
 }
@@ -4625,12 +4626,17 @@ button.kx-note-source:hover {
 :root .kx-source-page-bar .kx-note-source select {
   color: var(--kx-text);
 }
-/* Inline page titles and the note editor's text show the focus ring every field shows (the
-   design system's, 2px at 2px). Stated here with the specificity to beat the pages' own
-   `outline: none` rules, so it never depends on which stylesheet loads last. */
+/* Inline page titles show the focus ring every field shows (the design system's, 2px at 2px).
+   Stated here with the specificity to beat the pages' own `outline: none` rules, so it never
+   depends on which stylesheet loads last. */
 :root .key-shell :is(.kx-canvas-title, .key-record-title, .kx-note-title, .kx-source-page-title, .ProseMirror):focus-visible {
   outline: 2px solid var(--key-ui-focus);
   outline-offset: 2px;
+}
+/* The note editor is the page itself, not a field on it: the caret shows where focus is, so it
+   draws no ring (contenteditable counts as :focus-visible even on a click). */
+:root .key-shell .ne-prose.ProseMirror:focus-visible {
+  outline: none;
 }
 
 /* X1: the system's Increase Contrast. Secondary text, hairlines, fills and field edges get

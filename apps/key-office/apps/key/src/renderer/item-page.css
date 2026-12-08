@@ -404,3 +404,9 @@
   pointer-events: auto;
   cursor: default;
 }
+/* In a side panel (beside a reader, or the library's details) the page shows no icon or cover
+   and keeps no room for them over the title; both are set and shown on the page in its own
+   tab. */
+:is(.key-reader-panel, .kx-inspector-page) .kx-item-page :is(.kx-page-heading, .kx-page-cover) {
+  display: none;
+}

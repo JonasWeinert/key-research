@@ -2065,6 +2065,86 @@ button.kx-chip-add {
 .kx-page-note .ne-root {
   margin-left: calc(-1 * var(--ne-gutter, 52px));
 }
+/* A source in its own tab with room to spare (SourcePage.tsx's SPLIT_ON): the title, its key
+   facts and the file stay at the top; under them the note and a column with everything else
+   scroll on their own. The side column gives way between 300 and 400px and the note takes the
+   rest; below SPLIT_OFF the page goes back to one column. In a window too short for the
+   columns the whole page scrolls as well, so nothing is ever out of reach. */
+.kx-source-page[data-split] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.kx-source-page[data-split] > * {
+  flex: none;
+}
+.kx-source-page[data-split] .kx-source-page-inner {
+  width: 100%;
+  max-width: 1360px;
+}
+.kx-source-page[data-split] > .kx-item-page-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding-bottom: 0;
+}
+.kx-source-page[data-split] > .kx-item-page-body > * {
+  flex: none;
+}
+.kx-source-split-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+.kx-source-split-summary {
+  margin: 0;
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-body);
+}
+.kx-source-split-head .kx-page-file {
+  margin-top: 0;
+}
+.kx-source-page[data-split] > .kx-item-page-body > .kx-source-split {
+  flex: 1 0 320px;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 30%, 400px);
+  column-gap: 40px;
+  margin-top: 20px;
+  border-top: 1px solid var(--kx-line);
+}
+.kx-source-split-main,
+.kx-source-split-side {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-top: 16px;
+  padding-bottom: 120px;
+}
+/* The note's block gutter (+ and drag grip) sits left of its text: the column reaches out into
+   the page's padding to hold it, as a scrolling column clips whatever sticks out. */
+.kx-source-split-main {
+  margin-left: calc(-1 * var(--ne-gutter, 52px));
+  padding-left: var(--ne-gutter, 52px);
+  padding-right: 8px;
+}
+.kx-source-split-main > .kx-page-note:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.kx-source-split-side {
+  padding-left: 24px;
+  border-left: 1px solid var(--kx-line);
+}
+.kx-source-split-side > .kx-page-details > :first-child,
+.kx-source-split-side > :first-child {
+  margin-top: 0;
+}
 /* Matches the page's narrow padding, so the text stays in line with the title and the
    drag grip sits in the padding (blockGutter.ts drops "+" when it doesn't fit). */
 .kx-source-page[data-narrow="true"] .kx-page-note .ne-root {
@@ -2238,23 +2318,23 @@ button.kx-chip-add {
 .kx-source-page[data-narrow="true"] .kx-source-page-title {
   font-size: var(--kx-font-size-title1);
 }
-.kx-source-page[data-narrow="true"] .kx-page-properties {
+:is(.kx-source-page[data-narrow="true"], .kx-source-split-side) .kx-page-properties {
   margin-top: 12px;
 }
-.kx-source-page[data-narrow="true"] .kx-page-properties .kx-field-row {
+:is(.kx-source-page[data-narrow="true"], .kx-source-split-side) .kx-page-properties .kx-field-row {
   grid-template-columns: minmax(84px, 32%) minmax(0, 1fr) auto;
   min-height: 28px;
   gap: 6px;
 }
-.kx-source-page[data-narrow="true"] :is(.kx-page-properties .kx-field-row > span, .kx-page-properties .kx-typed-row > .kx-property-name, .kx-page-properties .kx-field-row > input) {
+:is(.kx-source-page[data-narrow="true"], .kx-source-split-side) :is(.kx-page-properties .kx-field-row > span, .kx-page-properties .kx-typed-row > .kx-property-name, .kx-page-properties .kx-field-row > input) {
   font-size: var(--kx-font-size-small);
 }
-.kx-source-page[data-narrow="true"] .kx-page-properties .kx-field-row > span {
+:is(.kx-source-page[data-narrow="true"], .kx-source-split-side) .kx-page-properties .kx-field-row > span {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.kx-source-page[data-narrow="true"] :is(.kx-page-abstract-preview, .kx-page-abstract-text) {
+:is(.kx-source-page[data-narrow="true"], .kx-source-split-side) :is(.kx-page-abstract-preview, .kx-page-abstract-text) {
   font-size: var(--kx-font-size-small);
 }
 .kx-source-page[data-narrow="true"] .kx-page-note .ne-root {

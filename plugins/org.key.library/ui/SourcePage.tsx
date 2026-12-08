@@ -115,6 +115,11 @@ export function MediaOff({ kind }: { kind: string }) {
   );
 }
 
+/** Page widths (px) at which a source in its own tab puts its note beside a details column,
+ *  and at which it goes back to one column. */
+const SPLIT_ON = 1000;
+const SPLIT_OFF = 960;
+
 export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side, docked }: { invoke: Invoke; workspaceId: string; sourceId: string; viewId?: string; side?: SourceSide; docked?: DockedPanel }) {
   // An image's or video's reader is Media's (org.key.media.sources); while it is off the page
   // shows the source plainly with "Open with Media".
@@ -181,12 +186,18 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   // Narrow layout beside a PDF, from the measured width (see reference-library.css).
   const pageRef = useRef<HTMLElement>(null);
   const [width, setWidth] = useState<"wide" | "narrow" | "tight">("wide");
+  const [splitRoom, setSplitRoom] = useState(false);
+  // Only a source in its own tab splits; beside a reader or in a panel it stays one column.
+  const split = splitRoom && !side && !docked;
   useEffect(() => {
     const el = pageRef.current;
     if (!el) return;
     const observer = new ResizeObserver(([entry]) => {
       const w = entry.contentRect.width;
       setWidth(w < 420 ? "tight" : w < 640 ? "narrow" : "wide");
+      // Room for the note beside the details column. It turns on and off at different
+      // widths, so a scrollbar appearing as the layout changes cannot flip it back.
+      setSplitRoom((on) => (on ? w >= SPLIT_OFF : w >= SPLIT_ON));
     });
     observer.observe(el);
     return () => observer.disconnect();
@@ -587,6 +598,91 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
    *  beside it already), the saved web page, or any other file in its own app. */
   const openFile = !source.filePath ? undefined : isPdf ? (docked ? openReaderTab : openReader) : readable ? () => readPage() : isBook ? () => readBook() : () => void openFileInKey(source.filePath!, workspaceId);
 
+  // The file and its search index: Read or Open, with how far indexing got.
+  const filePart = (
+    <>
+        {(source.filePath || source.indexStatus !== "skipped") && (
+          <section className="kx-page-file" aria-label="File and search">
+            <div
+              className="kx-file-card"
+              {...(openFile
+                ? {
+                    role: "button",
+                    tabIndex: 0,
+                    "data-openable": true,
+                    title: isPdf ? "Read the PDF" : readable ? "Read the saved page" : "Open the file",
+                    "aria-label": isPdf ? "Read the PDF" : readable ? "Read the saved page" : "Open the file",
+                    onClick: (e: React.MouseEvent) => !(e.target as HTMLElement).closest("button, a") && openFile(),
+                    onKeyDown: (e: React.KeyboardEvent) => {
+                      if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+                      e.preventDefault();
+                      openFile();
+                    },
+                  }
+                : {})}
+            >
+              {source.filePath ? (
+                <>
+                  <div className="kx-file-name" title={managed ? `Saved in this workspace${readableName ? ` as ${readableName}` : ""}` : source.filePath}>
+                    <Icon name={sourceKindIcon(source.kind)} size={14} />
+                    <span>{managed ? (readableName ?? "Saved in this workspace") : source.filePath.split("/").pop()}</span>
+                  </div>
+                  <small>{[source.pageCount ? `${source.pageCount} pages` : "", formatBytes(source.fileSize), source.mime].filter(Boolean).join(" · ")}</small>
+                </>
+              ) : (
+                <small>No file. Title and abstract are searchable.</small>
+              )}
+              <div className="kx-index-line" data-tone={progress ? "busy" : status.tone}>
+                {progress ? <ProgressRing fraction={progress.fraction} size={14} /> : <span className="kx-status-dot" data-tone={status.tone} />}
+                <span>{progress ? progress.label : status.label}</span>
+              </div>
+              {progress && (
+                <ProgressBar slim className="kx-meter" value={progress.fraction} />
+              )}
+              {!progress && live.references ? (
+                <>
+                  <div className="kx-index-line kx-references-line" data-tone="busy">
+                    <ProgressRing fraction={live.references.fraction} size={14} />
+                    <span>{live.references.label}</span>
+                  </div>
+                  <ProgressBar slim className="kx-meter" value={live.references.fraction} />
+                </>
+              ) : (
+                !progress &&
+                live.summary && (
+                  <div className="kx-index-line kx-references-line" data-tone="idle">
+                    <Icon name="references" size={12} />
+                    <span>{live.summary}</span>
+                  </div>
+                )
+              )}
+              <FullTextList invoke={invoke} workspaceId={workspaceId} sourceId={sourceId} fullTexts={fullTexts} onChanged={() => void loadSource()} onRead={() => openFile?.()} />
+              <span className="kx-file-card-actions">
+                {source.filePath && (
+                  <button className="kx-icon-button" title="Show in Finder" aria-label="Show in Finder" onClick={() => void shellUi.revealPath(source.filePath!)}>
+                    <Icon name="reveal" size={13} />
+                  </button>
+                )}
+                {source.indexStatus !== "skipped" && (
+                  <button className="kx-icon-button" title="Re-index" aria-label="Re-index" onClick={reindex}>
+                    <Icon name="retry" size={13} />
+                  </button>
+                )}
+                {openFile && (
+                  <span className="kx-file-card-open" aria-hidden="true">
+                    {isPdf || readable ? "Read" : "Open"}
+                    <Icon name="chevronRight" size={11} />
+                  </span>
+                )}
+              </span>
+            </div>
+            <footer className="kx-inspector-foot">
+              Added {readableDate(source.addedAt)} · Modified {readableDate(source.updatedAt)}
+            </footer>
+          </section>
+        )}
+    </>
+  );
   // Everything between the title and the highlights folds under "Details" (see ItemPage).
   const details = (
     <>
@@ -701,86 +797,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
             )
           )}
         </section>
-        {(source.filePath || source.indexStatus !== "skipped") && (
-          <section className="kx-page-file" aria-label="File and search">
-            <div
-              className="kx-file-card"
-              {...(openFile
-                ? {
-                    role: "button",
-                    tabIndex: 0,
-                    "data-openable": true,
-                    title: isPdf ? "Read the PDF" : readable ? "Read the saved page" : "Open the file",
-                    "aria-label": isPdf ? "Read the PDF" : readable ? "Read the saved page" : "Open the file",
-                    onClick: (e: React.MouseEvent) => !(e.target as HTMLElement).closest("button, a") && openFile(),
-                    onKeyDown: (e: React.KeyboardEvent) => {
-                      if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
-                      e.preventDefault();
-                      openFile();
-                    },
-                  }
-                : {})}
-            >
-              {source.filePath ? (
-                <>
-                  <div className="kx-file-name" title={managed ? `Saved in this workspace${readableName ? ` as ${readableName}` : ""}` : source.filePath}>
-                    <Icon name={sourceKindIcon(source.kind)} size={14} />
-                    <span>{managed ? (readableName ?? "Saved in this workspace") : source.filePath.split("/").pop()}</span>
-                  </div>
-                  <small>{[source.pageCount ? `${source.pageCount} pages` : "", formatBytes(source.fileSize), source.mime].filter(Boolean).join(" · ")}</small>
-                </>
-              ) : (
-                <small>No file. Title and abstract are searchable.</small>
-              )}
-              <div className="kx-index-line" data-tone={progress ? "busy" : status.tone}>
-                {progress ? <ProgressRing fraction={progress.fraction} size={14} /> : <span className="kx-status-dot" data-tone={status.tone} />}
-                <span>{progress ? progress.label : status.label}</span>
-              </div>
-              {progress && (
-                <ProgressBar slim className="kx-meter" value={progress.fraction} />
-              )}
-              {!progress && live.references ? (
-                <>
-                  <div className="kx-index-line kx-references-line" data-tone="busy">
-                    <ProgressRing fraction={live.references.fraction} size={14} />
-                    <span>{live.references.label}</span>
-                  </div>
-                  <ProgressBar slim className="kx-meter" value={live.references.fraction} />
-                </>
-              ) : (
-                !progress &&
-                live.summary && (
-                  <div className="kx-index-line kx-references-line" data-tone="idle">
-                    <Icon name="references" size={12} />
-                    <span>{live.summary}</span>
-                  </div>
-                )
-              )}
-              <FullTextList invoke={invoke} workspaceId={workspaceId} sourceId={sourceId} fullTexts={fullTexts} onChanged={() => void loadSource()} onRead={() => openFile?.()} />
-              <span className="kx-file-card-actions">
-                {source.filePath && (
-                  <button className="kx-icon-button" title="Show in Finder" aria-label="Show in Finder" onClick={() => void shellUi.revealPath(source.filePath!)}>
-                    <Icon name="reveal" size={13} />
-                  </button>
-                )}
-                {source.indexStatus !== "skipped" && (
-                  <button className="kx-icon-button" title="Re-index" aria-label="Re-index" onClick={reindex}>
-                    <Icon name="retry" size={13} />
-                  </button>
-                )}
-                {openFile && (
-                  <span className="kx-file-card-open" aria-hidden="true">
-                    {isPdf || readable ? "Read" : "Open"}
-                    <Icon name="chevronRight" size={11} />
-                  </span>
-                )}
-              </span>
-            </div>
-            <footer className="kx-inspector-foot">
-              Added {readableDate(source.addedAt)} · Modified {readableDate(source.updatedAt)}
-            </footer>
-          </section>
-        )}
+        {split ? null : filePart}
     </>
   );
   const detailsSummary = [
@@ -808,6 +825,246 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
     detailsSummary
   );
 
+  // The page's parts. A source in its own tab with room to spare is laid out as its note
+  // beside a column with the rest (Details, highlights, links); otherwise as one column.
+  const mediaPart = (
+    <>
+        {(source.kind === "image" || (source.kind === "video" && !videoReader)) && (media ? <media.Reader workspaceId={workspaceId} sourceId={source.id} /> : <MediaOff kind={source.kind} />)}
+        {error && <p className="kx-inline-error">{error}</p>}
+    </>
+  );
+  const toolsPart = (
+    <>
+        {(!source.filePath || (isSavedPage && !hasPdf)) && canFindPdf && (
+          <div className="kx-find-pdf" role="group" aria-label="PDF" data-busy={finding === "busy" || inRun || undefined}>
+            <Icon name="filePdf" size={14} />
+            <span role="status">{finding === "busy" || inRun ? finder?.findingPdfLabel(accessBrowser) : finding || (isSavedPage ? "The saved page is the full text. No PDF yet." : "No PDF yet.")}</span>
+            <Explain help="findpdf.where" />
+            {landingPage && finding !== "busy" && (
+              <button
+                className="kx-page-action"
+                title="Opens the page in your browser, where Key takes the PDF once you are signed in"
+                onClick={async () => {
+                  setFindStage("publisher");
+                  setFinding("busy");
+                  const result = await finder?.browseForPdf(landingPage, workspaceId, source).catch(() => undefined);
+                  setFinding(!result || result.status === "attached" ? "" : result.browserRoute?.message || finder?.findPdfMessage(result) || "");
+                  if (result?.status === "attached" || result?.savedPage) void loadSource();
+                }}
+              >
+                <Icon name="globe" size={12} /> Open page
+              </button>
+            )}
+            <button className="kx-page-action kx-find-pdf-button" disabled={finding === "busy" || inRun} onClick={() => void findPdf()}>
+              <Icon name="search" size={12} /> Find PDF
+            </button>
+            <FirstUseTip help="tip.find-pdf" anchor=".kx-find-pdf-button" />
+          </div>
+        )}
+        {(finding === "busy" || inRun) && (
+          // Where the PDF will be: the search's stages, held open while it is looked for.
+          <FindPdfStages stages={finder?.findPdfStages(accessBrowser) ?? []} stage={findStage} />
+        )}
+                {offerExtension && !mediaKind && finder && !accessBrowser && !hasPdf && (
+          <div className="kx-find-pdf kx-find-pdf-extension" role="group" aria-label="Browser extension">
+            <Icon name="globe" size={14} />
+            <span>{finder.EXTENSION_HINT}</span>
+            <button className="kx-page-action" onClick={finder.extensionAction.run}>
+              {finder.extensionAction.label}
+            </button>
+            <button className="kx-icon-button" aria-label="Dismiss" title="Dismiss" onClick={() => setOfferExtension(false)}>
+              <Icon name="close" size={10} />
+            </button>
+          </div>
+        )}
+        {!source.filePath && !mediaKind && <KeptPageOffer invoke={invoke} workspaceId={workspaceId} sourceId={sourceId} onSaved={() => void loadSource()} onKept={setKeptPage} />}
+        {webReader && !mediaKind && (savingPage || (pdfMissing && !keptPage && !source.filePath && (source.doi || source.url))) && (
+          <webReader.SavePageOffer busy={savingPage} invoke={invoke} workspaceId={workspaceId} onSave={(reader) => void saveWebPage(reader)} />
+        )}
+    </>
+  );
+  const highlightsPart = (
+    <>
+        {highlights.length > 0 && (
+          <section className="kx-page-section" data-part-of="highlights">
+            <h3>
+              Highlights <span className="kx-count">{highlights.length}</span>
+            </h3>
+            <ul className="kx-page-highlights">
+              {highlights.map((h) => {
+                const pageIndex = highlightPage(h);
+                return (
+                  <li
+                    key={h.id}
+                    data-color={h.color || "orange"}
+                    {...itemAttrs({ kind: "source", id: sourceId, anchor: `highlight:${h.id}`, title: h.text || "Highlight" })}
+                    draggable
+                    onDragStart={(e) => setItemDrag(e.dataTransfer, [{ kind: "source", id: sourceId, anchor: `highlight:${h.id}`, title: h.text || h.comment || "Highlight", detail: source.title, color: h.color }])}
+                    title="Drag onto a canvas or into a note"
+                  >
+                    <AnnotationText text={h.text} comment={h.comment} color="var(--kx-hl)" marked />
+                    <footer>
+                      {pageIndex !== undefined && <span>p. {pageIndex + 1}</span>}
+                      <span className="kx-spacer" />
+                      <button onClick={() => quote(h)}>
+                        <Icon name="quote" size={11} /> Quote in note
+                      </button>
+                      {isPdf && (
+                        <button onClick={() => sources.onOpenSource(sourceId, pageIndex, h.id)}>
+                          <Icon name="filePdf" size={11} /> Show in PDF
+                        </button>
+                      )}
+                      {readable && (
+                        <button onClick={() => readPage(h.id)}>
+                          <Icon name="globe" size={11} /> Show on page
+                        </button>
+                      )}
+                      {isBook && (
+                        <button onClick={() => readBook(h.id)}>
+                          <Icon name="book" size={11} /> Show in book
+                        </button>
+                      )}
+                      {h.reviewLink?.reviewId && (
+                        <button
+                          title={`From review “${h.reviewLink.reviewName ?? ""}”: open it at this record and passage`}
+                          onClick={() => void shellUi.openContent({ section: "review", workspaceId, entityId: h.reviewLink!.reviewId, title: h.reviewLink!.reviewName || "Review", recordId: h.reviewLink!.recordId, stage: h.reviewLink!.stage, page: h.reviewLink!.page, quote: h.reviewLink!.quote, markId: h.reviewLink!.markId })}
+                        >
+                          <Icon name="review" size={11} /> In review
+                        </button>
+                      )}
+                    </footer>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+    </>
+  );
+  const notePart = (
+    <>
+        {notesEditing && (
+        <div className="kx-page-note" data-part-of="notes">
+          {page?.id && (
+            <div className="kx-page-note-bar">
+              <button title="Open in a tab" aria-label="Open note in a tab" onClick={() => openNote(page)}>
+                <Icon name="external" size={11} />
+              </button>
+              <button title="Add another note" aria-label="New note" onClick={() => void newNote()}>
+                <Icon name="plus" size={11} />
+              </button>
+            </div>
+          )}
+          {/* One editor for the page's life: creating the note on the first keystroke must not remount it. */}
+          <notesEditing.NoteEditor
+            value={pageNote}
+            onChange={(body) => void savePage(body)}
+            searchSources={sources.searchSources}
+            resolveSource={sources.resolveSource}
+            citationFinder={sources.citationFinder}
+            onOpenSource={sources.onOpenSource}
+            media={sources.media}
+            searchItems={sources.searchItems}
+            searchItemsMore={sources.searchItemsMore}
+            citeLabel={sources.citeLabel}
+            formatCitations={sources.formatCitations}
+            renderCitations={sources.renderCitations}
+            checkCitations={sources.checkCitations}
+            restoreSource={sources.restoreSource}
+            formatBibliography={sources.formatBibliography}
+            onOpenItem={sources.onOpenItem}
+            placeholder="Write about this source. Type / for blocks, @ to link anything"
+          />
+        </div>
+        )}
+    </>
+  );
+  const connectionsPart = (
+    <>
+        <LinkedFrom invoke={invoke} workspaceId={workspaceId} item={{ kind: "source", id: sourceId }} />
+        <RelatedSources invoke={invoke} workspaceId={workspaceId} source={source} />
+        {graph && <WorkReferences invoke={invoke} workspaceId={workspaceId} sourceId={sourceId} graph={graph} hasWork={!!source.openalexId} onChanged={() => void loadGraph()} />}
+        {(!!graph?.topics.length || !!graph?.people.length || source.tags.length > 0) && <PaperRelations invoke={invoke} workspaceId={workspaceId} sourceId={sourceId} title={source.title || "Untitled"} />}
+    </>
+  );
+  const moreNotesPart = (
+    <>
+        {notesEditing && notes.length > 1 && (
+          <section className="kx-page-section" data-part-of="notes">
+            <h3>
+              More notes <span className="kx-count">{notes.length - 1}</span>
+            </h3>
+            {notes.slice(1).map((note) => (
+              <div className="kx-note-card" key={note.id}>
+                <div className="kx-note-card-bar">
+                  <span>{note.title || new Date(note.updatedAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</span>
+                  <span className="kx-spacer" />
+                  <button title="Open in a tab" aria-label="Open note in a tab" onClick={() => openNote(note)}>
+                    <Icon name="external" size={11} />
+                  </button>
+                  <button title="Delete note" aria-label="Delete note" onClick={() => void deleteNote(note)}>
+                    <Icon name="trash" size={11} />
+                  </button>
+                </div>
+                <notesEditing.NoteEditor
+                  compact
+                  autoFocus={!note.body && note === notes[notes.length - 1]}
+                  value={note.body}
+                  onChange={(body) => void libraryAction("note.save", { id: note.id, sourceId, title: note.title, body, workspaceId })}
+                  searchSources={sources.searchSources}
+                  resolveSource={sources.resolveSource}
+                  citationFinder={sources.citationFinder}
+                  onOpenSource={sources.onOpenSource}
+                  media={sources.media}
+                  searchItems={sources.searchItems}
+                  searchItemsMore={sources.searchItemsMore}
+                  citeLabel={sources.citeLabel}
+                  formatCitations={sources.formatCitations}
+                  renderCitations={sources.renderCitations}
+                  checkCitations={sources.checkCitations}
+                  restoreSource={sources.restoreSource}
+                  formatBibliography={sources.formatBibliography}
+                  onOpenItem={sources.onOpenItem}
+                />
+              </div>
+            ))}
+          </section>
+        )}
+    </>
+  );
+  const body = split ? (
+    <>
+    <div className="kx-source-split-head">
+      {foldedSummary && <p className="kx-source-split-summary">{foldedSummary}</p>}
+      {filePart}
+      {toolsPart}
+    </div>
+    <div className="kx-source-split">
+      <div className="kx-source-split-main">
+        {mediaPart}
+        {notePart}
+        {moreNotesPart}
+      </div>
+      <aside className="kx-source-split-side" aria-label="About this source">
+        <div className="kx-page-details">{details}</div>
+        {highlightsPart}
+        {connectionsPart}
+        <SourceHistory workspaceId={workspaceId} sourceId={sourceId} open={historyOpen} onOpen={setHistoryOpen} />
+      </aside>
+    </div>
+    </>
+  ) : (
+    <>
+      {mediaPart}
+      {toolsPart}
+      {highlightsPart}
+      {notePart}
+      {connectionsPart}
+      {moreNotesPart}
+        <SourceHistory workspaceId={workspaceId} sourceId={sourceId} open={historyOpen} onOpen={setHistoryOpen} />
+    </>
+  );
+
   const pageView = (
     <FilterLinks.Provider value={filterBy}>
     <ItemPage
@@ -817,6 +1074,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
       pageRef={pageRef}
       data-narrow={width !== "wide"}
       data-tight={width === "tight"}
+      data-split={split || undefined}
       data-side={!!side}
       stickyBar={!!side}
       appearance={readAppearance(source.appearance)}
@@ -941,7 +1199,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
         </header>
       }
       titleText={source.title || ""}
-      details={{ summary: foldedSummary, content: details }}
+      details={split ? undefined : { summary: foldedSummary, content: details }}
       notice={
         <>
           <RetractionNotice invoke={invoke} workspaceId={workspaceId} source={source} onChanged={() => void loadSource()} />
@@ -966,192 +1224,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
       }
       title={<AutoText className="kx-inspector-title kx-source-page-title kx-note-title" label="Title" value={source.title || ""} placeholder="Untitled" onCommit={(title) => void save({ title })} />}
     >
-        {(source.kind === "image" || (source.kind === "video" && !videoReader)) && (media ? <media.Reader workspaceId={workspaceId} sourceId={source.id} /> : <MediaOff kind={source.kind} />)}
-        {error && <p className="kx-inline-error">{error}</p>}
-        {(!source.filePath || (isSavedPage && !hasPdf)) && canFindPdf && (
-          <div className="kx-find-pdf" role="group" aria-label="PDF" data-busy={finding === "busy" || inRun || undefined}>
-            <Icon name="filePdf" size={14} />
-            <span role="status">{finding === "busy" || inRun ? finder?.findingPdfLabel(accessBrowser) : finding || (isSavedPage ? "The saved page is the full text. No PDF yet." : "No PDF yet.")}</span>
-            <Explain help="findpdf.where" />
-            {landingPage && finding !== "busy" && (
-              <button
-                className="kx-page-action"
-                title="Opens the page in your browser, where Key takes the PDF once you are signed in"
-                onClick={async () => {
-                  setFindStage("publisher");
-                  setFinding("busy");
-                  const result = await finder?.browseForPdf(landingPage, workspaceId, source).catch(() => undefined);
-                  setFinding(!result || result.status === "attached" ? "" : result.browserRoute?.message || finder?.findPdfMessage(result) || "");
-                  if (result?.status === "attached" || result?.savedPage) void loadSource();
-                }}
-              >
-                <Icon name="globe" size={12} /> Open page
-              </button>
-            )}
-            <button className="kx-page-action kx-find-pdf-button" disabled={finding === "busy" || inRun} onClick={() => void findPdf()}>
-              <Icon name="search" size={12} /> Find PDF
-            </button>
-            <FirstUseTip help="tip.find-pdf" anchor=".kx-find-pdf-button" />
-          </div>
-        )}
-        {(finding === "busy" || inRun) && (
-          // Where the PDF will be: the search's stages, held open while it is looked for.
-          <FindPdfStages stages={finder?.findPdfStages(accessBrowser) ?? []} stage={findStage} />
-        )}
-                {offerExtension && !mediaKind && finder && !accessBrowser && !hasPdf && (
-          <div className="kx-find-pdf kx-find-pdf-extension" role="group" aria-label="Browser extension">
-            <Icon name="globe" size={14} />
-            <span>{finder.EXTENSION_HINT}</span>
-            <button className="kx-page-action" onClick={finder.extensionAction.run}>
-              {finder.extensionAction.label}
-            </button>
-            <button className="kx-icon-button" aria-label="Dismiss" title="Dismiss" onClick={() => setOfferExtension(false)}>
-              <Icon name="close" size={10} />
-            </button>
-          </div>
-        )}
-        {!source.filePath && !mediaKind && <KeptPageOffer invoke={invoke} workspaceId={workspaceId} sourceId={sourceId} onSaved={() => void loadSource()} onKept={setKeptPage} />}
-        {webReader && !mediaKind && (savingPage || (pdfMissing && !keptPage && !source.filePath && (source.doi || source.url))) && (
-          <webReader.SavePageOffer busy={savingPage} invoke={invoke} workspaceId={workspaceId} onSave={(reader) => void saveWebPage(reader)} />
-        )}
-
-        {highlights.length > 0 && (
-          <section className="kx-page-section" data-part-of="highlights">
-            <h3>
-              Highlights <span className="kx-count">{highlights.length}</span>
-            </h3>
-            <ul className="kx-page-highlights">
-              {highlights.map((h) => {
-                const pageIndex = highlightPage(h);
-                return (
-                  <li
-                    key={h.id}
-                    data-color={h.color || "orange"}
-                    {...itemAttrs({ kind: "source", id: sourceId, anchor: `highlight:${h.id}`, title: h.text || "Highlight" })}
-                    draggable
-                    onDragStart={(e) => setItemDrag(e.dataTransfer, [{ kind: "source", id: sourceId, anchor: `highlight:${h.id}`, title: h.text || h.comment || "Highlight", detail: source.title, color: h.color }])}
-                    title="Drag onto a canvas or into a note"
-                  >
-                    <AnnotationText text={h.text} comment={h.comment} color="var(--kx-hl)" marked />
-                    <footer>
-                      {pageIndex !== undefined && <span>p. {pageIndex + 1}</span>}
-                      <span className="kx-spacer" />
-                      <button onClick={() => quote(h)}>
-                        <Icon name="quote" size={11} /> Quote in note
-                      </button>
-                      {isPdf && (
-                        <button onClick={() => sources.onOpenSource(sourceId, pageIndex, h.id)}>
-                          <Icon name="filePdf" size={11} /> Show in PDF
-                        </button>
-                      )}
-                      {readable && (
-                        <button onClick={() => readPage(h.id)}>
-                          <Icon name="globe" size={11} /> Show on page
-                        </button>
-                      )}
-                      {isBook && (
-                        <button onClick={() => readBook(h.id)}>
-                          <Icon name="book" size={11} /> Show in book
-                        </button>
-                      )}
-                      {h.reviewLink?.reviewId && (
-                        <button
-                          title={`From review “${h.reviewLink.reviewName ?? ""}”: open it at this record and passage`}
-                          onClick={() => void shellUi.openContent({ section: "review", workspaceId, entityId: h.reviewLink!.reviewId, title: h.reviewLink!.reviewName || "Review", recordId: h.reviewLink!.recordId, stage: h.reviewLink!.stage, page: h.reviewLink!.page, quote: h.reviewLink!.quote, markId: h.reviewLink!.markId })}
-                        >
-                          <Icon name="review" size={11} /> In review
-                        </button>
-                      )}
-                    </footer>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        )}
-
-        {notesEditing && (
-        <div className="kx-page-note" data-part-of="notes">
-          {page?.id && (
-            <div className="kx-page-note-bar">
-              <button title="Open in a tab" aria-label="Open note in a tab" onClick={() => openNote(page)}>
-                <Icon name="external" size={11} />
-              </button>
-              <button title="Add another note" aria-label="New note" onClick={() => void newNote()}>
-                <Icon name="plus" size={11} />
-              </button>
-            </div>
-          )}
-          {/* One editor for the page's life: creating the note on the first keystroke must not remount it. */}
-          <notesEditing.NoteEditor
-            value={pageNote}
-            onChange={(body) => void savePage(body)}
-            searchSources={sources.searchSources}
-            resolveSource={sources.resolveSource}
-            citationFinder={sources.citationFinder}
-            onOpenSource={sources.onOpenSource}
-            media={sources.media}
-            searchItems={sources.searchItems}
-            searchItemsMore={sources.searchItemsMore}
-            citeLabel={sources.citeLabel}
-            formatCitations={sources.formatCitations}
-            renderCitations={sources.renderCitations}
-            checkCitations={sources.checkCitations}
-            restoreSource={sources.restoreSource}
-            formatBibliography={sources.formatBibliography}
-            onOpenItem={sources.onOpenItem}
-            placeholder="Write about this source. Type / for blocks, @ to link anything"
-          />
-        </div>
-        )}
-
-        <LinkedFrom invoke={invoke} workspaceId={workspaceId} item={{ kind: "source", id: sourceId }} />
-        <RelatedSources invoke={invoke} workspaceId={workspaceId} source={source} />
-        {graph && <WorkReferences invoke={invoke} workspaceId={workspaceId} sourceId={sourceId} graph={graph} hasWork={!!source.openalexId} onChanged={() => void loadGraph()} />}
-        {(!!graph?.topics.length || !!graph?.people.length || source.tags.length > 0) && <PaperRelations invoke={invoke} workspaceId={workspaceId} sourceId={sourceId} title={source.title || "Untitled"} />}
-
-        {notesEditing && notes.length > 1 && (
-          <section className="kx-page-section" data-part-of="notes">
-            <h3>
-              More notes <span className="kx-count">{notes.length - 1}</span>
-            </h3>
-            {notes.slice(1).map((note) => (
-              <div className="kx-note-card" key={note.id}>
-                <div className="kx-note-card-bar">
-                  <span>{note.title || new Date(note.updatedAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</span>
-                  <span className="kx-spacer" />
-                  <button title="Open in a tab" aria-label="Open note in a tab" onClick={() => openNote(note)}>
-                    <Icon name="external" size={11} />
-                  </button>
-                  <button title="Delete note" aria-label="Delete note" onClick={() => void deleteNote(note)}>
-                    <Icon name="trash" size={11} />
-                  </button>
-                </div>
-                <notesEditing.NoteEditor
-                  compact
-                  autoFocus={!note.body && note === notes[notes.length - 1]}
-                  value={note.body}
-                  onChange={(body) => void libraryAction("note.save", { id: note.id, sourceId, title: note.title, body, workspaceId })}
-                  searchSources={sources.searchSources}
-                  resolveSource={sources.resolveSource}
-                  citationFinder={sources.citationFinder}
-                  onOpenSource={sources.onOpenSource}
-                  media={sources.media}
-                  searchItems={sources.searchItems}
-                  searchItemsMore={sources.searchItemsMore}
-                  citeLabel={sources.citeLabel}
-                  formatCitations={sources.formatCitations}
-                  renderCitations={sources.renderCitations}
-                  checkCitations={sources.checkCitations}
-                  restoreSource={sources.restoreSource}
-                  formatBibliography={sources.formatBibliography}
-                  onOpenItem={sources.onOpenItem}
-                />
-              </div>
-            ))}
-          </section>
-        )}
-        <SourceHistory workspaceId={workspaceId} sourceId={sourceId} open={historyOpen} onOpen={setHistoryOpen} />
+        {body}
       {sheet && (
         <PropertySheet
           state={sheet}
