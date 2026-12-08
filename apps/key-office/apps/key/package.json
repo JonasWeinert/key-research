@@ -14,7 +14,7 @@
     "start": "electron .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "dist:mac": "npm run build && node scripts/build-backend.mjs --release && node scripts/prepare-package.mjs && electron-builder --mac dir",
+    "dist:mac": "npm run build && node scripts/build-backend.mjs --release && node scripts/prepare-package.mjs && electron-builder --mac dir && node scripts/check-package.mjs",
     "build:backend": "node scripts/build-backend.mjs",
     "build:backend:release": "node scripts/build-backend.mjs --release",
     "smoke": "node scripts/run-smokes.cjs",
@@ -89,7 +89,9 @@
       "output": "release"
     },
     "files": [
-      "out/**",
+      "out/main/**",
+      "out/preload/**",
+      "out/renderer/**",
       "package.json",
       "!node_modules/**/*"
     ],
@@ -148,7 +150,7 @@
         "to": "bin/key"
       },
       {
-        "from": "../../../../target/backend/release/llama",
+        "from": "../../../../target/backend/release/llama-runtime",
         "to": "backend/llama"
       },
       {

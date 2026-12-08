@@ -6,13 +6,17 @@ import { fetchLlama } from "./fetch-llama.mjs";
 // debug host development runs use.
 const release = process.argv.includes("--release");
 const root = fileURLToPath(new URL("../../../../../", import.meta.url));
+// Every host is built into one target directory. Most are workspaces of their own, so the root
+// Cargo.toml's release profile does not reach them: a release strips symbols here, for all of
+// them alike (scripts/check-package.mjs refuses a packaged binary that still has them).
+const cargoEnv = { ...process.env, CARGO_TARGET_DIR: "target/backend", ...(release ? { CARGO_PROFILE_RELEASE_STRIP: "symbols" } : {}) };
 execFileSync(
   "cargo",
   ["build", ...(release ? ["--release"] : []), "--manifest-path", "crates/key-desktop-host/Cargo.toml"],
   {
     cwd: root,
     stdio: "inherit",
-    env: { ...process.env, CARGO_TARGET_DIR: "target/backend" },
+    env: cargoEnv,
   },
 );
 
@@ -21,7 +25,7 @@ execFileSync(
 execFileSync(
   "cargo",
   ["build", ...(release ? ["--release"] : []), "--manifest-path", "crates/key-kernel/Cargo.toml", "--bin", "key-kernel-host"],
-  { cwd: root, stdio: "inherit", env: { ...process.env, CARGO_TARGET_DIR: "target/backend" } },
+  { cwd: root, stdio: "inherit", env: cargoEnv },
 );
 
 // The WASM plugin host (crates/key-plugin-host, K8): main supervises it; it runs the plugin
@@ -29,7 +33,7 @@ execFileSync(
 execFileSync(
   "cargo",
   ["build", ...(release ? ["--release"] : []), "-p", "key-plugin-host", "--bin", "key-plugin-host"],
-  { cwd: root, stdio: "inherit", env: { ...process.env, CARGO_TARGET_DIR: "target/backend" } },
+  { cwd: root, stdio: "inherit", env: cargoEnv },
 );
 
 // The `key` command-line tool (plugins/org.key.cli/crates/key-cli, its own workspace): Key.app ships it as
@@ -37,7 +41,7 @@ execFileSync(
 execFileSync(
   "cargo",
   ["build", ...(release ? ["--release"] : []), "--manifest-path", "plugins/org.key.cli/crates/key-cli/Cargo.toml"],
-  { cwd: root, stdio: "inherit", env: { ...process.env, CARGO_TARGET_DIR: "target/backend" } },
+  { cwd: root, stdio: "inherit", env: cargoEnv },
 );
 
 // The office editors' host (plugins/org.key.office/crates/key-office: DOCX through vendor/key-docx, Key's WordCraft fork,
@@ -67,8 +71,7 @@ if (!missing.length) {
       cwd: root,
       stdio: "inherit",
       env: {
-        ...process.env,
-        CARGO_TARGET_DIR: "target/backend",
+        ...cargoEnv,
         ...(haveLanguageData ? { CRAFT_I18N_DIR: languageData } : {}),
         ...(release ? { CRAFT_I18N_REQUIRED: "1" } : {}),
       },
@@ -81,7 +84,7 @@ if (!missing.length) {
 execFileSync("cargo", ["build", ...(release ? ["--release"] : []), "--manifest-path", "plugins/org.key.agent/crates/key-agent-core/Cargo.toml"], {
   cwd: root,
   stdio: "inherit",
-  env: { ...process.env, CARGO_TARGET_DIR: "target/backend" },
+  env: cargoEnv,
 });
 execFileSync(process.execPath, [`${root}tools/key-agent/runtime-build.mjs`, `${root}target/key-agent-runtime`], { cwd: root, stdio: "inherit" });
 
