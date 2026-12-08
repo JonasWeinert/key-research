@@ -185,17 +185,21 @@ function ResultCard({ items }: { items: ToolItem[] }) {
   for (const i of items) { const text = describe(i).text; counted.set(text, (counted.get(text) ?? 0) + 1); }
   const words = [...counted].map(([text, n]) => (n > 1 ? `${text} (${n} times)` : text));
   const link = resultLink(items);
+  // Edits in an open Word document or deck are undone in its editor (its own undo history),
+  // not from Key's library history; Undo here covers the rest.
+  const inLibrary = items.filter((i) => !(i.call && toolKey(i.call.name).startsWith("office")));
   return (
     <div className={`kx-agent-result${done ? " is-undone" : ""}`}>
       <span className="kx-agent-result-mark"><Icon name={done ? "retry" : "check"} size={12} /></span>
       <div className="kx-agent-result-text">
         <span className="kx-agent-result-words">{done ? `Undone: ${words.join(", ")}` : words.join(", ")}</span>
         {problem && <span className="kx-agent-result-problem">{problem}</span>}
+        {!done && inLibrary.length < items.length && <span className="kx-agent-result-hint">Undo document edits in the document with ⌘Z</span>}
       </div>
       {!done && link && <button type="button" className="kx-agent-button is-small" onClick={() => open(link)}>Open</button>}
-      {!done && (
+      {!done && inLibrary.length > 0 && (
         <button type="button" className="kx-agent-button is-small" disabled={busy} title="Undo (⌘Z)"
-          onClick={() => { setBusy(true); setProblem(null); undo(items).catch((e: Error) => setProblem(e.message)).finally(() => setBusy(false)); }}>
+          onClick={() => { setBusy(true); setProblem(null); undo(inLibrary).catch((e: Error) => setProblem(e.message)).finally(() => setBusy(false)); }}>
           Undo
         </button>
       )}

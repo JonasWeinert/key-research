@@ -35,6 +35,12 @@ export function itemsOf(args: Record<string, unknown>): { key: string; ids: stri
   }
   return null;
 }
+/** The works a citation call cites: `items` given as `{ id }` objects (office.citation.cite). */
+export function citedIds(args: Record<string, unknown>): string[] {
+  const items = args.items;
+  if (!Array.isArray(items)) return [];
+  return items.flatMap((it) => (it && typeof it === "object" && typeof (it as { id?: unknown }).id === "string" ? [(it as { id: string }).id] : [])).slice(0, 20);
+}
 /** Reads that give an item's title by its id, tried in order. */
 const TITLE_READS = ["library.source.get", "library.document.get", "note.get"];
 async function titlesOf(actions: ApiActions, clientId: string, workspaceId: string, ids: string[]): Promise<{ id: string; title: string }[]> {
@@ -122,7 +128,9 @@ export function toolsOpener(sessions: () => ApiSessions | undefined, core: Agent
       wrap: (actions, clientId) => (lookup = (ids) => titlesOf(actions, clientId, workspaceId, ids), reporting(withholding(gate = new AgentToolGate(actions, core, (id) => (id === clientId ? threadId : null), async (approval, signal) => {
         const listed = itemsOf(approval.arguments);
         const items = listed ? await titlesOf(actions, clientId, workspaceId, listed.ids) : undefined;
-        const answer = await service.requestDecision(threadId, { ...approvalCard(approval), ...(items && listed ? { items, itemsKey: listed.key } : {}) }, signal);
+        const cited = citedIds(approval.arguments);
+        const works = cited.length ? (await titlesOf(actions, clientId, workspaceId, cited)).map((w) => w.title) : undefined;
+        const answer = await service.requestDecision(threadId, { ...approvalCard(approval), ...(items && listed ? { items, itemsKey: listed.key } : {}), ...(works ? { works } : {}) }, signal);
         if (!answer.allow) return "deny";
         if (!listed || !answer.keep) return "allowOnce";
         const keep = listed.ids.filter((id) => answer.keep!.includes(id));

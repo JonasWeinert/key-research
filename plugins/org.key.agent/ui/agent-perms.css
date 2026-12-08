@@ -15,6 +15,9 @@
 .kx-agent-approval-item { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kx-agent-tracked { padding: var(--kx-space-2) var(--kx-space-3); border-radius: var(--kx-radius-sm); border: 0.5px solid var(--kx-line); background: var(--kx-bg); font-size: var(--kx-font-size-body); line-height: 1.5; max-height: 200px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .kx-agent-tracked ins { text-decoration: underline; text-decoration-color: var(--kx-accent); color: var(--kx-accent-text); background: var(--kx-accent-soft); }
+.kx-agent-approval-cite { padding: var(--kx-space-2) var(--kx-space-3); border-radius: var(--kx-radius-sm); border: 0.5px solid var(--kx-line); background: var(--kx-bg); font-size: var(--kx-font-size-body); line-height: 1.5; }
+.kx-agent-approval-cite p { margin: 0 0 var(--kx-space-1); }
+.kx-agent-approval-cite ul { margin: 0; padding-left: var(--kx-space-4); }
 .kx-agent-tracked del { text-decoration: line-through; color: var(--kx-red); }
 .kx-agent-tracked.is-lines > * { display: block; min-height: 1.5em; }
 .kx-agent-tracked.is-lines > span { color: var(--kx-text-2); }
@@ -93,6 +96,7 @@
 .kx-agent-result-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .kx-agent-result-words { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kx-agent-result.is-undone .kx-agent-result-words { color: var(--kx-text-2); }
+.kx-agent-result-hint { font-size: var(--kx-font-size-caption); color: var(--kx-text-2); }
 .kx-agent-result-problem { font-size: var(--kx-font-size-caption); color: var(--kx-red); }
 
 .kx-agent-changes, .kx-agent-activity { display: flex; flex-direction: column; min-height: 0; height: 100%; font-size: var(--kx-font-size-small); }

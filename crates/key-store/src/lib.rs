@@ -21,6 +21,7 @@ mod formula_scope;
 mod formula_values;
 pub mod find;
 mod openalex;
+pub use openalex::item_type_of_work;
 mod properties;
 mod relations;
 mod search;
@@ -373,6 +374,11 @@ pub struct ListQuery {
     /// Filters picked from search suggestions; all must match.
     #[serde(default)]
     pub filters: Vec<Filter>,
+    /// Filters typed as in the search field (`journal:lancet`, `author:smith`, `year:2015..2020`,
+    /// `-tag:draft`, `has:pdf`, `oa:gold OR oa:green`): added to `filters`; the words that are
+    /// not a filter are searched as `text`.
+    #[serde(default)]
+    pub query: Option<String>,
     #[serde(default)]
     pub year_from: Option<i64>,
     #[serde(default)]
@@ -519,6 +525,9 @@ pub struct Note {
 pub struct Facet {
     pub value: String,
     pub count: i64,
+    /// The item it names, where it has one (a journal's venue, an author's person).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -528,6 +537,12 @@ pub struct Facets {
     pub item_types: Vec<Facet>,
     pub kinds: Vec<Facet>,
     pub years: Vec<Facet>,
+    /// Journals, books and conferences (container titles), most sources first.
+    #[serde(default)]
+    pub journals: Vec<Facet>,
+    /// Authors (identified people), most sources first.
+    #[serde(default)]
+    pub authors: Vec<Facet>,
 }
 
 /// A chunk of extracted text. `embedding` is optional so text can be searchable
@@ -1013,7 +1028,35 @@ impl Store {
         .map_err(e)
     }
 
+    /// `query` with its typed filters read (`query.query`) and added to its filters.
+    fn typed<'q>(&self, query: &'q ListQuery) -> Result<std::borrow::Cow<'q, ListQuery>> {
+        let Some(typed) = query.query.as_deref().map(str::trim).filter(|q| !q.is_empty()) else { return Ok(std::borrow::Cow::Borrowed(query)) };
+        let known = self.known_names()?;
+        let today = known.today.unwrap_or_else(crate::field_query::today);
+        let mut out = query.clone();
+        out.query = None;
+        let rest = match crate::field_query::read(typed, Some(&known), today) {
+            Some(read) => {
+                out.filters.extend(read.filters.iter().map(filters::from_query));
+                let mut rest = String::new();
+                let mut at = 0;
+                for &(a, b) in &read.spans {
+                    rest.push_str(&typed[at..a]);
+                    at = b;
+                }
+                rest.push_str(&typed[at..]);
+                rest.split_whitespace().filter(|w| !matches!(w.to_ascii_uppercase().as_str(), "AND" | "OR")).collect::<Vec<_>>().join(" ")
+            }
+            None => typed.to_string(),
+        };
+        if !rest.is_empty() {
+            out.text = Some(match out.text.as_deref().map(str::trim).filter(|t| !t.is_empty()) { Some(t) => format!("{t} {rest}"), None => rest });
+        }
+        Ok(std::borrow::Cow::Owned(out))
+    }
+
     pub fn list_sources(&self, query: &ListQuery) -> Result<SourcePage> {
+        let query = &*self.typed(query)?;
         // Sorting, filtering or grouping by a formula reads stored values: a small backlog
         // (an edit just made) is stored first, a large refill is not waited for.
         if query.group.iter().chain(query.sorts.iter().map(|k| &k.field)).chain(query.sort.iter()).any(|f| f.starts_with("property:"))
@@ -1172,6 +1215,7 @@ impl Store {
     }
 
     pub fn facets(&self, query: &ListQuery) -> Result<Facets> {
+        let query = &*self.typed(query)?;
         let db = self.read()?;
         let (clause, values) = where_clause(query);
         // The view is evaluated once; every facet is counted from it in a single pass.
@@ -1186,10 +1230,10 @@ impl Store {
             .map_err(e)?;
         let rows = statement
             .query_map(params_from_iter(values.iter()), |r| {
-                Ok((r.get::<_, String>(0)?, Facet { value: r.get::<_, Option<String>>(1)?.unwrap_or_default(), count: r.get(2)? }))
+                Ok((r.get::<_, String>(0)?, Facet { value: r.get::<_, Option<String>>(1)?.unwrap_or_default(), count: r.get(2)?, id: None }))
             })
             .map_err(e)?;
-        let mut facets = Facets { tags: Vec::new(), item_types: Vec::new(), kinds: Vec::new(), years: Vec::new() };
+        let mut facets = Facets { tags: Vec::new(), item_types: Vec::new(), kinds: Vec::new(), years: Vec::new(), journals: Vec::new(), authors: Vec::new() };
         for row in rows {
             let (group, facet) = row.map_err(e)?;
             match group.as_str() {
@@ -1205,6 +1249,23 @@ impl Store {
         facets.item_types.sort_by(by_count);
         facets.kinds.sort_by(by_count);
         facets.years.sort_by(|a, b| b.value.cmp(&a.value));
+        // Journals by their title as written (with the venue's id when it is known), and authors
+        // as identified people: the filters `journal:` / `venue` and `person` take them.
+        let named = |sql: &str| -> Result<Vec<Facet>> {
+            let mut st = db.prepare(&sql.replace("{clause}", &clause)).map_err(e)?;
+            let rows = st
+                .query_map(params_from_iter(values.iter()), |r| Ok(Facet { value: r.get(0)?, count: r.get(1)?, id: r.get(2)? }))
+                .map_err(e)?;
+            rows.collect::<std::result::Result<Vec<_>, _>>().map_err(e)
+        };
+        facets.journals = named(
+            "SELECT s.container_title, count(*), max(s.venue_id) FROM sources s {clause} AND coalesce(s.container_title, '') <> ''
+             GROUP BY lower(s.container_title) ORDER BY count(*) DESC, s.container_title LIMIT 500",
+        )?;
+        facets.authors = named(
+            "SELECT p.name, count(DISTINCT s.id), p.id FROM sources s JOIN source_people sp ON sp.source_id = s.id JOIN people p ON p.id = sp.person_id {clause}
+             GROUP BY p.id ORDER BY count(DISTINCT s.id) DESC, p.name LIMIT 500",
+        )?;
         Ok(facets)
     }
 

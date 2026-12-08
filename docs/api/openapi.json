@@ -39683,6 +39683,165 @@
         "x-key-target": "desktop"
       }
     },
+    "/v1/actions/library.source.text": {
+      "post": {
+        "operationId": "library.source.text",
+        "summary": "Read a source's text",
+        "description": "A source's text page by page, as Key read it for search: pages are counted from 1 as printed in the viewer (fromPage, toPage; up to 30 pages and about 60,000 characters per call, nextPage says where to go on). Each page comes with its key:// link, which opens the reader there; add &quote=<exact words, URL-encoded> to it to have the reader find and flash a quote.",
+        "tags": [
+          "library"
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "query",
+            "required": true,
+            "description": "The workspace the call acts in (also for actions whose own parameters name none).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "fromPage": {
+                    "minimum": 1,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "id": {
+                    "description": "The source's id",
+                    "type": "string"
+                  },
+                  "toPage": {
+                    "minimum": 1,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "workspaceId": {
+                    "description": "The explicit workspace id; never the aggregate all scope",
+                    "not": {
+                      "const": "all"
+                    },
+                    "pattern": "\\S",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "workspaceId",
+                  "id"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "nextPage": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "pageCount": {
+                          "type": "integer"
+                        },
+                        "pages": {
+                          "items": {
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "pages"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "result"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "invalid_params (400), unknown_action or not_found (404), target_unavailable (409), execution_failed (422); 401/403 for the token or grant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "const": false
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "action": {
+                          "type": "string"
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-key-mutates": false,
+        "x-key-target": "desktop"
+      }
+    },
     "/v1/actions/library.summary.get": {
       "post": {
         "operationId": "library.summary.get",
@@ -41579,7 +41738,7 @@
       "post": {
         "operationId": "library.source.list",
         "summary": "List sources",
-        "description": "Read one workspace's paged sources using the existing filters, ordered sorts and grouping.",
+        "description": "Lists one workspace's sources as the library does, paged (total is the count). Filter by `query`, the search field's syntax: journal:lancet, author:smith, year:2015..2020, type:article, tag:methods, -tag:draft, has:pdf, is:starred, oa:gold OR oa:green, added:last-week (other words are searched as text); and/or by `filters`, each {field, op, value, negate?}: fields creator, container (journal), title, abstract, tag, collection, year, itemType, person and venue (ids from library.source.facets), publisher, oaStatus, language, added, starred, hasPdf …; ops is, contains (the default), gt, gte, lt, lte, between (\"a..b\"), empty, notEmpty; `any` matches if one of its filters does.",
         "tags": [
           "library"
         ],
@@ -41637,10 +41796,6 @@
                         ]
                       }
                     },
-                    "required": [
-                      "field",
-                      "value"
-                    ],
                     "type": "object"
                   }
                 },
@@ -41698,6 +41853,13 @@
                   "offset": {
                     "minimum": 0,
                     "type": "integer"
+                  },
+                  "query": {
+                    "description": "Filters typed as in the library's search field, e.g. journal:lancet year:2020..2024 -tag:draft; journal:<id> or author:<id> with an id from library.source.facets",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "scope": {
                     "type": [
@@ -41876,7 +42038,7 @@
       "post": {
         "operationId": "library.source.facets",
         "summary": "Library facets",
-        "description": "Count existing source facets using the same explicit query as the library.",
+        "description": "Counts the sources a query matches (the parameters of library.source.list, `query` included) by tag, item type, kind, year, journal (with its venue id when known) and author (with the person's id).",
         "tags": [
           "library"
         ],
@@ -41934,10 +42096,6 @@
                         ]
                       }
                     },
-                    "required": [
-                      "field",
-                      "value"
-                    ],
                     "type": "object"
                   }
                 },
@@ -41995,6 +42153,13 @@
                   "offset": {
                     "minimum": 0,
                     "type": "integer"
+                  },
+                  "query": {
+                    "description": "Filters typed as in the library's search field, e.g. journal:lancet year:2020..2024 -tag:draft; journal:<id> or author:<id> with an id from library.source.facets",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "scope": {
                     "type": [
@@ -42328,10 +42493,6 @@
                         ]
                       }
                     },
-                    "required": [
-                      "field",
-                      "value"
-                    ],
                     "type": "object"
                   }
                 },
@@ -127835,6 +127996,9 @@
                       "workspaceId",
                       "view"
                     ]
+                  },
+                  "ownSetup": {
+                    "type": "boolean"
                   },
                   "instructions": {
                     "type": "string",

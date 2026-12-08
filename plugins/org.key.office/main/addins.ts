@@ -43,7 +43,8 @@ const versionIn = (text: string, pattern: RegExp) => text.match(pattern)?.[1] ??
 /** Word: the manifest in its sideload folder, its task pane served by Key's local API, and Key
  *  Cite in Word's Normal template (copies of the template as it was go to `backups`). */
 export function wordApp(api: () => LocalApiState, backups: string): ExternalApp {
-  const appPath = () => process.env.KEY_WORD_APP || "/Applications/Microsoft Word.app";
+  // A test run never touches the Mac's own Word (its template, its add-in folder) unless told to.
+  const appPath = () => process.env.KEY_WORD_APP || (process.env.KEY_TEST_RUN_DIR ? "" : "/Applications/Microsoft Word.app");
   const manifestOf = (file: string) => (existsSync(file) && statSync(file).isDirectory() ? join(file, "manifest.xml") : file);
   const target = (wef: string) => join(wef, "key-cite.manifest.xml");
   const versionOf = (file: string) => {
@@ -60,7 +61,8 @@ export function wordApp(api: () => LocalApiState, backups: string): ExternalApp 
     running: () => processRunning(join(appPath(), "Contents/MacOS/Microsoft Word")),
     versionOf,
     // Installed, and Normal.dotm does not carry Key Cite yet: it goes in while Word is closed.
-    pending: (wef) => existsSync(target(wef)) && existsSync(normalTemplate()) && !templateHasKeyCite(),
+    // An unreadable template is not pending: Key does not ask again on every status check.
+    pending: (wef) => existsSync(target(wef)) && existsSync(normalTemplate()) && templateHasKeyCite() === false,
     prepare: (wef) => void addKeyCite(normalTemplate(), backups, versionOf(target(wef)) ?? "1.0.0.0"),
     install: (bundle, wef) => {
       const manifest = readFileSync(manifestOf(bundle), "utf8").replaceAll("{{ORIGIN}}", `http://127.0.0.1:${api().port}`);
@@ -84,7 +86,7 @@ const LIBREOFFICE_ID = "dev.key.cite";
 /** LibreOffice: the extension installed with its own `unopkg add` while it is closed. `staging`
  *  holds a package that waits for LibreOffice to close. */
 export function libreOfficeApp(staging: string): ExternalApp {
-  const appPath = () => process.env.KEY_LIBREOFFICE_APP || "/Applications/LibreOffice.app";
+  const appPath = () => process.env.KEY_LIBREOFFICE_APP || (process.env.KEY_TEST_RUN_DIR ? "" : "/Applications/LibreOffice.app");
   const staged = join(staging, "key-cite.oxt");
   const unopkg = () => join(appPath(), "Contents/MacOS/unopkg");
   const running = () => processRunning(join(appPath(), "Contents/MacOS/soffice"));

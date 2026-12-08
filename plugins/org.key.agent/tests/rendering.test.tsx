@@ -2,7 +2,7 @@
 // Tool row words, Markdown, diffs and terminal colours.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { classify, describe as label, groupLabel, program } from "../ui/labels";
-import { LinkContext, Markdown } from "../ui/markdown";
+import { AUTHOR_YEAR, LinkContext, Markdown, pickByTitle } from "../ui/markdown";
 import { ansi, parsePatch } from "../ui/Panes";
 import { ToolGroup, ToolRow } from "../ui/ToolRows";
 import type { ToolItem } from "../ui/model";
@@ -13,6 +13,25 @@ afterEach(cleanup);
 
 const tool = (over: Partial<ToolItem>): ToolItem => ({
   kind: "tool", id: "t", at: 1000, turn: 1, tool: "command", title: "", detail: null, status: "completed", output: "", endedAt: 1400, call: null, decision: null, ...over,
+});
+
+describe("works named in an answer", () => {
+  const names = (text: string) => [...text.matchAll(AUTHOR_YEAR)].map((m) => `${m[1]} ${m[2]}`);
+  it("finds a first author and year however the agent writes them", () => {
+    expect(names("Lagarde 2021 and Lagarde et al. (2021) agree; (Verbraak et al., 2019) and Hao & Cui, 2020 differ.")).toEqual(["Lagarde 2021", "Lagarde 2021", "Verbraak 2019", "Hao 2020"]);
+    expect(names("Since 2020 the device costs less than 2,000 dollars.")).toEqual(["Since 2020"]);
+  });
+  it("tells two works by the same author and year apart by the title written after the name", () => {
+    const two = [{ id: "a", title: "Why inequality could spread COVID-19" }, { id: "b", title: "Inequality in child health" }];
+    expect(pickByTitle(two, ', "Why inequality could spread COVID-19" (The Lancet Public Health)')).toBe("a");
+    expect(pickByTitle(two, " found the same.")).toBeNull();
+    expect(pickByTitle([two[1]], " found the same.")).toBe("b");
+  });
+  it("doesn't repeat a chip's page in plain text after it", async () => {
+    const container = await render(<Markdown text={"Yield was [57%](key://source/s1#page:6&quote=yield) (p. 7). Then (p. 8) stays."} />);
+    expect(container.textContent).not.toContain("(p. 7)");
+    expect(container.textContent).toContain("(p. 8)");
+  });
 });
 
 describe("tool rows in words", () => {

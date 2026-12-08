@@ -291,6 +291,7 @@ IdeasListParams = TypedDict("IdeasListParams", {"workspaceId": str}, total=False
 IdeasPromotedParams = TypedDict("IdeasPromotedParams", {"sourceId": str, "workspaceId": str}, total=False)
 LibrarySourceGetParams = TypedDict("LibrarySourceGetParams", {"id": str, "workspaceId": str}, total=False)
 LibrarySourceOpenAtParams = TypedDict("LibrarySourceOpenAtParams", {"locator": Optional[Dict[str, Any]], "sourceId": str, "workspaceId": str}, total=False)
+LibrarySourceTextParams = TypedDict("LibrarySourceTextParams", {"fromPage": Optional[int], "id": str, "toPage": Optional[int], "workspaceId": str}, total=False)
 LibrarySummaryGetParams = TypedDict("LibrarySummaryGetParams", {"workspaceId": str}, total=False)
 LibraryItemTypeListParams = TypedDict("LibraryItemTypeListParams", {"workspaceId": str}, total=False)
 LibraryItemTypeFieldsSetParams = TypedDict("LibraryItemTypeFieldsSetParams", {"fields": Optional[List[str]], "itemType": str, "workspaceId": str}, total=False)
@@ -305,8 +306,8 @@ LibraryCollectionReorderParams = TypedDict("LibraryCollectionReorderParams", {"i
 LibraryCollectionDeleteParams = TypedDict("LibraryCollectionDeleteParams", {"id": str, "workspaceId": str}, total=False)
 LibraryCollectionSetMembershipParams = TypedDict("LibraryCollectionSetMembershipParams", {"collectionId": str, "ids": List[str], "present": Optional[bool], "workspaceId": str}, total=False)
 LinkHighlightUsesParams = TypedDict("LinkHighlightUsesParams", {"highlightId": str, "sourceId": str, "workspaceId": str}, total=False)
-LibrarySourceListParams = TypedDict("LibrarySourceListParams", {"collectionId": Optional[str], "descending": bool, "filters": List[Dict[str, Any]], "group": Optional[str], "ids": Optional[List[str]], "itemType": Optional[str], "kind": Optional[str], "limit": Optional[int], "offset": int, "scope": Optional[str], "sort": Optional[str], "sorts": List[Dict[str, Any]], "tag": Optional[str], "tagExact": bool, "text": Optional[str], "workspaceId": str, "yearFrom": Optional[int], "yearTo": Optional[int]}, total=False)
-LibrarySourceFacetsParams = TypedDict("LibrarySourceFacetsParams", {"collectionId": Optional[str], "descending": bool, "filters": List[Dict[str, Any]], "group": Optional[str], "ids": Optional[List[str]], "itemType": Optional[str], "kind": Optional[str], "limit": Optional[int], "offset": int, "scope": Optional[str], "sort": Optional[str], "sorts": List[Dict[str, Any]], "tag": Optional[str], "tagExact": bool, "text": Optional[str], "workspaceId": str, "yearFrom": Optional[int], "yearTo": Optional[int]}, total=False)
+LibrarySourceListParams = TypedDict("LibrarySourceListParams", {"collectionId": Optional[str], "descending": bool, "filters": List[Dict[str, Any]], "group": Optional[str], "ids": Optional[List[str]], "itemType": Optional[str], "kind": Optional[str], "limit": Optional[int], "offset": int, "query": Optional[str], "scope": Optional[str], "sort": Optional[str], "sorts": List[Dict[str, Any]], "tag": Optional[str], "tagExact": bool, "text": Optional[str], "workspaceId": str, "yearFrom": Optional[int], "yearTo": Optional[int]}, total=False)
+LibrarySourceFacetsParams = TypedDict("LibrarySourceFacetsParams", {"collectionId": Optional[str], "descending": bool, "filters": List[Dict[str, Any]], "group": Optional[str], "ids": Optional[List[str]], "itemType": Optional[str], "kind": Optional[str], "limit": Optional[int], "offset": int, "query": Optional[str], "scope": Optional[str], "sort": Optional[str], "sorts": List[Dict[str, Any]], "tag": Optional[str], "tagExact": bool, "text": Optional[str], "workspaceId": str, "yearFrom": Optional[int], "yearTo": Optional[int]}, total=False)
 LibrarySourceCreateParams = TypedDict("LibrarySourceCreateParams", {"source": Dict[str, Any], "workspaceId": str}, total=False)
 LibrarySourceSearchParams = TypedDict("LibrarySourceSearchParams", {"collectionId": Optional[str], "descending": bool, "filters": List[Dict[str, Any]], "group": Optional[str], "ids": Optional[List[str]], "itemType": Optional[str], "kind": Optional[str], "limit": Optional[int], "mode": Optional[str], "offset": int, "passagesPerSource": Optional[int], "scope": Optional[str], "sort": Optional[str], "sorts": List[Dict[str, Any]], "tag": Optional[str], "tagExact": bool, "text": str, "workspaceId": str, "yearFrom": Optional[int], "yearTo": Optional[int]}, total=False)
 LibraryTagListParams = TypedDict("LibraryTagListParams", {"workspaceId": str}, total=False)
@@ -853,7 +854,7 @@ AccessProxyImportParams = TypedDict("AccessProxyImportParams", {"workspaceId": s
 AgentProvidersParams = TypedDict("AgentProvidersParams", {}, total=False)
 AgentThreadsParams = TypedDict("AgentThreadsParams", {}, total=False)
 AgentThreadParams = TypedDict("AgentThreadParams", {"id": str}, total=False)
-AgentCreateParams = TypedDict("AgentCreateParams", {"title": str, "provider": Literal["codex", "claude", "acp"], "access": Literal["ask", "auto", "full"], "model": str, "command": List[str], "cwd": str, "context": Dict[str, Any], "instructions": str}, total=False)
+AgentCreateParams = TypedDict("AgentCreateParams", {"title": str, "provider": Literal["codex", "claude", "acp"], "access": Literal["ask", "auto", "full"], "model": str, "command": List[str], "cwd": str, "context": Dict[str, Any], "ownSetup": bool, "instructions": str}, total=False)
 AgentSendParams = TypedDict("AgentSendParams", {"id": str, "message": str}, total=False)
 AgentInterruptParams = TypedDict("AgentInterruptParams", {"id": str}, total=False)
 AgentRespondParams = TypedDict("AgentRespondParams", {"id": str, "requestId": str, "decision": Literal["allow", "deny", "allowOnce", "allowThread", "allowWorkspace"], "scope": Literal["once", "thread", "workspace"], "note": str, "keep": List[str]}, total=False)
@@ -1006,7 +1007,7 @@ class AgentActions(Namespace):
         return self._run("agent.thread", params, kwargs)
 
     def create(self, params: Optional[AgentCreateParams] = None, /, **kwargs: Any) -> Any:
-        "Start agent thread\n\nStart a thread with a coding agent in a folder, with the window's view as context and Key's tools for that workspace.\n\nAction `agent.create` (writes).\n\nParameters:\n    title (string)\n    provider (one of \"codex\", \"claude\", \"acp\", required)\n    access (one of \"ask\", \"auto\", \"full\", required)\n    model (string)\n    command (array)\n    cwd (string)\n    context (object, required)\n    instructions (string)"
+        "Start agent thread\n\nStart a thread with a coding agent in a folder, with the window's view as context and Key's tools for that workspace.\n\nAction `agent.create` (writes).\n\nParameters:\n    title (string)\n    provider (one of \"codex\", \"claude\", \"acp\", required)\n    access (one of \"ask\", \"auto\", \"full\", required)\n    model (string)\n    command (array)\n    cwd (string)\n    context (object, required)\n    ownSetup (boolean)\n    instructions (string)"
         return self._run("agent.create", params, kwargs)
 
     def send(self, params: Optional[AgentSendParams] = None, /, **kwargs: Any) -> Any:
@@ -2297,6 +2298,10 @@ class LibraryActions(Namespace):
         "Find a cited place\n\nWhere a citation's locator (page, chapter, section, part, figure, table, paragraph) is in a source's file: a page through the PDF's page labels, a chapter or section through the outline or the headings found, a figure or table through its caption, a paragraph through the analysed paragraphs. What isn't found gives the start of the file and a note.\n\nAction `library.source.openAt`.\n\nParameters:\n    locator (object or null)\n    sourceId (string, required)"
         return self._run("library.source.openAt", params, kwargs)
 
+    def source_text(self, params: Optional[LibrarySourceTextParams] = None, /, **kwargs: Any) -> Any:
+        "Read a source's text\n\nA source's text page by page, as Key read it for search: pages are counted from 1 as printed in the viewer (fromPage, toPage; up to 30 pages and about 60,000 characters per call, nextPage says where to go on). Each page comes with its key:// link, which opens the reader there; add &quote=<exact words, URL-encoded> to it to have the reader find and flash a quote.\n\nAction `library.source.text`.\n\nParameters:\n    fromPage (integer or null)\n    id (string, required): The source's id\n    toPage (integer or null)"
+        return self._run("library.source.text", params, kwargs)
+
     def summary_get(self, params: Optional[LibrarySummaryGetParams] = None, /, **kwargs: Any) -> Any:
         "Library summary\n\nRead the existing source and note counts for one workspace.\n\nAction `library.summary.get`."
         return self._run("library.summary.get", params, kwargs)
@@ -2350,11 +2355,11 @@ class LibraryActions(Namespace):
         return self._run("library.collection.setMembership", params, kwargs)
 
     def source_list(self, params: Optional[LibrarySourceListParams] = None, /, **kwargs: Any) -> Any:
-        "List sources\n\nRead one workspace's paged sources using the existing filters, ordered sorts and grouping.\n\nAction `library.source.list`.\n\nParameters:\n    collectionId (string or null)\n    descending (boolean)\n    filters (array)\n    group (string or null)\n    ids (array or null)\n    itemType (string or null)\n    kind (string or null)\n    limit (integer or null)\n    offset (integer)\n    scope (string or null)\n    sort (string or null)\n    sorts (array)\n    tag (string or null)\n    tagExact (boolean)\n    text (string or null)\n    yearFrom (integer or null)\n    yearTo (integer or null)"
+        "List sources\n\nLists one workspace's sources as the library does, paged (total is the count). Filter by `query`, the search field's syntax: journal:lancet, author:smith, year:2015..2020, type:article, tag:methods, -tag:draft, has:pdf, is:starred, oa:gold OR oa:green, added:last-week (other words are searched as text); and/or by `filters`, each {field, op, value, negate?}: fields creator, container (journal), title, abstract, tag, collection, year, itemType, person and venue (ids from library.source.facets), publisher, oaStatus, language, added, starred, hasPdf …; ops is, contains (the default), gt, gte, lt, lte, between (\"a..b\"), empty, notEmpty; `any` matches if one of its filters does.\n\nAction `library.source.list`.\n\nParameters:\n    collectionId (string or null)\n    descending (boolean)\n    filters (array)\n    group (string or null)\n    ids (array or null)\n    itemType (string or null)\n    kind (string or null)\n    limit (integer or null)\n    offset (integer)\n    query (string or null): Filters typed as in the library's search field, e.g. journal:lancet year:2020..2024 -tag:draft; journal:<id> or author:<id> with an id from library.source.facets\n    scope (string or null)\n    sort (string or null)\n    sorts (array)\n    tag (string or null)\n    tagExact (boolean)\n    text (string or null)\n    yearFrom (integer or null)\n    yearTo (integer or null)"
         return self._run("library.source.list", params, kwargs)
 
     def source_facets(self, params: Optional[LibrarySourceFacetsParams] = None, /, **kwargs: Any) -> Any:
-        "Library facets\n\nCount existing source facets using the same explicit query as the library.\n\nAction `library.source.facets`.\n\nParameters:\n    collectionId (string or null)\n    descending (boolean)\n    filters (array)\n    group (string or null)\n    ids (array or null)\n    itemType (string or null)\n    kind (string or null)\n    limit (integer or null)\n    offset (integer)\n    scope (string or null)\n    sort (string or null)\n    sorts (array)\n    tag (string or null)\n    tagExact (boolean)\n    text (string or null)\n    yearFrom (integer or null)\n    yearTo (integer or null)"
+        "Library facets\n\nCounts the sources a query matches (the parameters of library.source.list, `query` included) by tag, item type, kind, year, journal (with its venue id when known) and author (with the person's id).\n\nAction `library.source.facets`.\n\nParameters:\n    collectionId (string or null)\n    descending (boolean)\n    filters (array)\n    group (string or null)\n    ids (array or null)\n    itemType (string or null)\n    kind (string or null)\n    limit (integer or null)\n    offset (integer)\n    query (string or null): Filters typed as in the library's search field, e.g. journal:lancet year:2020..2024 -tag:draft; journal:<id> or author:<id> with an id from library.source.facets\n    scope (string or null)\n    sort (string or null)\n    sorts (array)\n    tag (string or null)\n    tagExact (boolean)\n    text (string or null)\n    yearFrom (integer or null)\n    yearTo (integer or null)"
         return self._run("library.source.facets", params, kwargs)
 
     def source_create(self, params: Optional[LibrarySourceCreateParams] = None, /, **kwargs: Any) -> Any:
@@ -5110,6 +5115,7 @@ ACTIONS: Dict[str, bool] = {
     "ideas.promoted": True,
     "library.source.get": True,
     "library.source.openAt": True,
+    "library.source.text": True,
     "library.summary.get": True,
     "library.itemType.list": True,
     "library.itemType.fields.set": True,

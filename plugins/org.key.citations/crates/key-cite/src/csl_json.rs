@@ -153,7 +153,12 @@ pub fn abbreviate(item: &mut Json, lookup: impl Fn(&str, &str) -> Option<String>
 pub fn from_source(source: &Source) -> Json {
     let mut item = Map::new();
     let field = |name: &str| source.field(name).map(str::trim).filter(|v| !v.is_empty());
-    let item_type = field("itemType").unwrap_or(match source.kind.as_str() {
+    // A dropped PDF stays "document" until enriched; one enriched before enrichment set the type
+    // still says what it is in its work type.
+    let typed = field("itemType").filter(|t| *t != "document").or_else(|| {
+        key_store::item_type_of_work(field("workType"), field("containerTitle").map(|_| "journal"))
+    });
+    let item_type = typed.or(field("itemType")).unwrap_or(match source.kind.as_str() {
         "web" => "webpage",
         "video" => "video",
         "audio" => "audio",

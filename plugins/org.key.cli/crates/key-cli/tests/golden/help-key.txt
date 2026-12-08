@@ -10,6 +10,8 @@ Commands:
   search       Search the library
   add          Add works by DOI, arXiv id, ISBN, URL or file
   open         Open a source in Key by id or search
+  read         Print a source's text, page by page (pages counted from 1)
+  context      Show what is open in Key's windows
   cite         Format citations and bibliographies
   bib          Export bibliographies
   collections  List, create and fill collections

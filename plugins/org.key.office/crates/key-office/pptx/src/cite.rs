@@ -381,6 +381,19 @@ fn plain_look(p: &Presentation, place: &Place, para: usize, props: &RunProps) ->
 /// Replaces characters `start..end` of paragraph `para` with `text` linked to `href`, in the
 /// formatting of the text there (without its link), keeping that text's colour and underline.
 /// Returns the new end.
+/// Where a citation appended at `at` goes: before a closing full stop, after a space.
+fn end_of_sentence(body: &mut TextBody, at: (usize, usize)) -> (usize, usize) {
+    let t: Vec<char> = body.paragraphs.get(at.0).map(|p| p.text().chars().collect()).unwrap_or_default();
+    let mut i = at.1.min(t.len());
+    if i > 1 && t[i - 1] == '.' && t[i - 2] != '.' {
+        i -= 1;
+    }
+    if i > 0 && !t[i - 1].is_whitespace() && !matches!(t[i - 1], '(' | '[') {
+        return ed::insert(body, (at.0, i), " ", None);
+    }
+    (at.0, i)
+}
+
 fn put_citation(p: &mut Presentation, place: &Place, para: usize, start: usize, end: usize, text: &str, href: &str) -> Option<(usize, usize)> {
     // A rewritten citation keeps its own look (its first character's), a new one takes the text's.
     let pos = (para, if end > start { start + 1 } else { start });
@@ -588,6 +601,8 @@ pub fn dispatch(e: &mut DocEntry, command: &str, a: &Value) -> Result<Value, Str
             let parts = pieces_arg(a)?;
             // A selected shape with text: the citation goes at its end.
             let st = e.s.active().ok_or("no presentation open")?;
+            // Appended to a shape's text: nothing in it was selected, or the call named the shape.
+            let appended = st.selection.text.is_none() || a.get("append").and_then(Value::as_bool) == Some(true);
             if st.selection.text.is_none() {
                 let [id] = st.selection.shapes.as_slice() else { return Err("put the insertion point in text first".into()) };
                 let id = id.0;
@@ -604,6 +619,9 @@ pub fn dispatch(e: &mut DocEntry, command: &str, a: &Value) -> Result<Value, Str
                 }
                 // A range over several paragraphs is cut back to them first.
                 let (a, b) = if a.0 != b.0 { (ed::delete(body, a, b), ed::delete(body, a, a)) } else { (a, b) };
+                // At the end of a shape's sentence the citation goes before its full stop, a space
+                // after the word: "… DR (Doe, 2020)." rather than "… DR.(Doe, 2020)".
+                let (a, b) = if appended && a == b { (end_of_sentence(body, a), end_of_sentence(body, a)) } else { (a, b) };
                 let end = match &parts {
                     Some(list) => put_pieces(p, &place, a.0, a.1, b.1.max(a.1), list),
                     None => put_citation(p, &place, a.0, a.1, b.1.max(a.1), &text, &href),

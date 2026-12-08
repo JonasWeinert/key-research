@@ -377,6 +377,10 @@ fn insert(c: &Ctx, p: &Value) -> Result<Value, String> {
     let pieces = pieces_of(&items, p.get("pieces"))?;
     place(c, doc, p)?;
     let mut args = json!({"doc": doc, "href": href, "text": p["text"]});
+    // PPTX: a named slide or shape takes the citation at the end of its text.
+    if c.kind(doc)? != "docx" && (p.get("slide").is_some() || p.get("anchor").is_some()) {
+        args["append"] = json!(true);
+    }
     if let Some(pieces) = pieces {
         args["pieces"] = pieces;
     }

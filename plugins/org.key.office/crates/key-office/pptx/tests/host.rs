@@ -483,6 +483,20 @@ fn unsaved_edits_survive_as_a_recovery_copy() {
 }
 
 #[test]
+fn a_citation_appended_to_a_shape_goes_before_its_full_stop() {
+    let mut h = H::new();
+    let doc = h.open();
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 1}}));
+    let body = h.shape(doc, 1, "Content Placeholder 2")["id"].as_u64().unwrap();
+    h.call("cmd.run", json!({"doc": doc, "id": "text.set", "params": {"id": body, "text": "Screening works."}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "text.exit"}));
+    h.call("cmd.run", json!({"doc": doc, "id": "edit.select", "params": {"ids": [body]}}));
+    let href = "key://source/8f2c1a?cite=%5B%7B%22id%22%3A%228f2c1a%22%7D%5D";
+    h.call("cite.insert", json!({"doc": doc, "href": href, "text": "(Smith 2020)"}));
+    assert_eq!(h.shape(doc, 1, "Content Placeholder 2")["text"], "Screening works (Smith 2020).");
+}
+
+#[test]
 fn citations_on_slides_insert_list_update_and_round_trip() {
     let mut h = H::new();
     let doc = h.open();

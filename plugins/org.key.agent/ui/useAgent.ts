@@ -25,6 +25,8 @@ export type JournalEntry = { seq: number; kind: string; label: string; count: nu
 export type AgentViewContext = {
   workspaceId: string; view: string; documentKind: string | null; activeResourceId: string | null;
   selection: { resourceIds: string[]; text: string | null } | null;
+  /** The open document's or file's name, for its chip only (not sent to the agent's session). */
+  title?: string | null;
 };
 /** What the window shows, in words, for the composer's context chips (not sent to main). */
 export type ContextLabels = { view: string | null; selection: string | null };

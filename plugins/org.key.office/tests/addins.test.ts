@@ -123,6 +123,28 @@ describe("Key Cite's installs", () => {
     expect(readdirSync(backups)).toHaveLength(2);
   });
 
+  it("does not count a template it can't read as waiting for Key Cite, and does not hang on it", () => {
+    const { addins } = setup();
+    mkdirSync(process.env.KEY_WORD_APP!);
+    // Not a zip (as good as a template macOS won't let Key read): Key can't tell, so it leaves it.
+    writeFileSync(process.env.KEY_WORD_NORMAL!, "not a zip");
+    expect(addins.install("word")).toMatchObject({ state: "installed" });
+    expect(addins.status("word")).toMatchObject({ state: "installed" });
+    expect(readFileSync(process.env.KEY_WORD_NORMAL!, "utf8")).toBe("not a zip");
+  });
+
+  it("leaves the Mac's own Word and LibreOffice alone in a test run", () => {
+    const { addins } = setup();
+    for (const name of ["KEY_WORD_APP", "KEY_LIBREOFFICE_APP"] as const) delete process.env[name];
+    process.env.KEY_TEST_RUN_DIR = root;
+    try {
+      expect(addins.status("word")).toMatchObject({ state: "no-app" });
+      expect(addins.status("libreoffice")).toMatchObject({ state: "no-app" });
+    } finally {
+      delete process.env.KEY_TEST_RUN_DIR;
+    }
+  });
+
   it("keeps the template's other add-ins when Key Cite comes and goes", () => {
     const { addins } = setup();
     mkdirSync(process.env.KEY_WORD_APP!);
@@ -151,7 +173,7 @@ describe("Key Cite's installs", () => {
     expect(addins.install("libreoffice")).toMatchObject({ state: "installed", installedVersion: "1.0.0" });
     expect(existsSync(join(cache, "key-cite.oxt"))).toBe(true);
     expect(existsSync(join(root, "plugins/org.key.office/addins/key-cite.oxt"))).toBe(false);
-  });
+  }, 30_000); // real processes: slow when the whole suite runs at once
 
   it("offers Install in a sheet and says where Key Cite shows", async () => {
     mkdirSync(process.env.KEY_WORD_APP!);

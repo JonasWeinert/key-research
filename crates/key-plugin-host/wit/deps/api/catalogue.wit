@@ -183,6 +183,7 @@ interface %agent {
         %command: option<list<string>>,
         %cwd: option<string>,
         %context: json,
+        %own-setup: option<bool>,
         %instructions: option<string>,
     }
 
@@ -4011,9 +4012,10 @@ interface %library-source {
         %filters: option<json>,
         %sorts: option<json>,
         %workspace-id: string,
+        %query: option<string>,
     }
 
-    /// Count existing source facets using the same explicit query as the library.
+    /// Counts the sources a query matches (the parameters of library.source.list, `query` included) by tag, item type, kind, year, journal (with its venue id when known) and author (with the person's id).
     %facets: func(params: %facets-params) -> result<json, action-error>;
 
     record %get-params {
@@ -4075,9 +4077,10 @@ interface %library-source {
         %filters: option<json>,
         %sorts: option<json>,
         %workspace-id: string,
+        %query: option<string>,
     }
 
-    /// Read one workspace's paged sources using the existing filters, ordered sorts and grouping.
+    /// Lists one workspace's sources as the library does, paged (total is the count). Filter by `query`, the search field's syntax: journal:lancet, author:smith, year:2015..2020, type:article, tag:methods, -tag:draft, has:pdf, is:starred, oa:gold OR oa:green, added:last-week (other words are searched as text); and/or by `filters`, each {field, op, value, negate?}: fields creator, container (journal), title, abstract, tag, collection, year, itemType, person and venue (ids from library.source.facets), publisher, oaStatus, language, added, starred, hasPdf …; ops is, contains (the default), gt, gte, lt, lte, between ("a..b"), empty, notEmpty; `any` matches if one of its filters does.
     %list: func(params: %list-params) -> result<json, action-error>;
 
     record %network-params {
@@ -4183,6 +4186,16 @@ interface %library-source {
     /// Add and remove tags as one existing manual batch edit.
     /// Mutates.
     %tag: func(params: %tag-params) -> result<json, action-error>;
+
+    record %text-params {
+        %id: string,
+        %from-page: option<s64>,
+        %to-page: option<s64>,
+        %workspace-id: string,
+    }
+
+    /// A source's text page by page, as Key read it for search: pages are counted from 1 as printed in the viewer (fromPage, toPage; up to 30 pages and about 60,000 characters per call, nextPage says where to go on). Each page comes with its key:// link, which opens the reader there; add &quote=<exact words, URL-encoded> to it to have the reader find and flash a quote.
+    %text: func(params: %text-params) -> result<json, action-error>;
 
     record %trash-params {
         %ids: list<string>,

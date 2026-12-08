@@ -4,6 +4,7 @@ Usage: key mcp [OPTIONS]
 
 Options:
       --print-config  Print an MCP client configuration for this command instead of serving
+      --all-tools     List every action as a tool (default: the core set, with find and run for the rest)
   -h, --help          Print help
 
 Global options:

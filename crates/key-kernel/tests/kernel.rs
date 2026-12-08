@@ -247,6 +247,22 @@ fn agent_sessions_get_the_kernels_grant_and_ask_their_owner() {
     assert_eq!(k.decide(agent("note.delete", json!({"workspaceId": "w1", "id": "n"}))).verdict, Verdict::Confirm { by: Asker::Owner, reason: "destructive".into() });
     assert_eq!(k.decide(agent("os.dialog.open", json!({"windowId": 1}))).verdict, Verdict::Confirm { by: Asker::Key, reason: "sealed".into() });
     assert_eq!(code(&k.decide(agent("os.url.open", json!({"windowId": 1, "url": "https://x"}))).verdict), "scope_denied");
+    // A document open in the session's own workspace, its file outside the session's folder:
+    // the agent may work on it; one shown in another workspace stays out of reach.
+    let outside = std::env::temp_dir().to_string_lossy().into_owned();
+    let doc = |owner: &str| {
+        let mut c = agent("office.text.find", json!({"workspaceId": "w1", "doc": 3}));
+        c.spec = serde_json::from_value(json!({"name": "office.text.find", "mutates": false, "target": "office"})).unwrap();
+        c.facts.document = Some(serde_json::from_value(json!({"owner": owner, "path": format!("{outside}/draft.docx")})).unwrap());
+        c
+    };
+    assert_eq!(code(&k.decide(doc("w1")).verdict), "allow");
+    assert!(matches!(k.decide(doc("w2")).verdict, Verdict::Refuse { ref message, .. } if message == "Document is outside this client's workspace grant"));
+    // An API client with the same workspace still needs the file inside its folders.
+    let mut client = doc("w1");
+    client.caller = Caller::Api { client_id: "c1".into() };
+    client.grant = Some(grant.clone());
+    assert_eq!(code(&k.decide(client).verdict), "scope_denied");
     k.close_caller(&Caller::Agent { session_id: "s1".into() });
     assert!(matches!(k.decide(agent("library.summary.get", json!({"workspaceId": "w1"}))).verdict, Verdict::Refuse { status: 401, .. }));
 }

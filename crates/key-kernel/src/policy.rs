@@ -316,8 +316,10 @@ pub fn confine(path: &str, roots: &[String], output: bool) -> Result<(), String>
 
 const GENERIC_OFFICE: &[&str] = &["office.engine.command", "office.engine.query", "office.batch.run"];
 
-/// Office's file and document rules for an external caller.
-pub fn office_refusal(grant: &Grant, workspace_id: &str, name: &str, params: &serde_json::Map<String, Value>, document: Option<&DocumentFacts>) -> Option<Verdict> {
+/// Office's file and document rules for an external caller. `agent`: an agent session in Key
+/// may work on a document open in its own workspace's windows wherever its file is (the person
+/// opened it there); other files still have to be inside the grant's folders.
+pub fn office_refusal(grant: &Grant, workspace_id: &str, name: &str, params: &serde_json::Map<String, Value>, document: Option<&DocumentFacts>, agent: bool) -> Option<Verdict> {
     let roots = &grant.file_roots;
     if GENERIC_OFFICE.contains(&name) && (grant.workspace_ids.is_some() || grant.action_names.is_some() || !roots.iter().any(|r| r == "/")) {
         return Some(refuse(403, "scope_denied", "Generic Office operations require all workspaces, all actions and the filesystem root"));
@@ -330,7 +332,8 @@ pub fn office_refusal(grant: &Grant, workspace_id: &str, name: &str, params: &se
         if document.is_none_or(|d| d.unavailable) {
             return Some(refuse(409, "target_unavailable", "The Office document is unavailable"));
         }
-        if let Some(path) = document.and_then(|d| d.path.as_deref()).filter(|p| !p.is_empty())
+        let open_here = agent && owner == Some(workspace_id) && !workspace_id.is_empty();
+        if let Some(path) = document.and_then(|d| d.path.as_deref()).filter(|p| !p.is_empty() && !open_here)
             && let Err(e) = confine(path, roots, false)
         {
             return Some(refuse(403, "scope_denied", e));
@@ -406,7 +409,7 @@ pub(crate) fn decide_granted(call: &Call, grant: &Grant, name: &str, params: &Va
         }
     }
     if route == Some(Route::Office)
-        && let Some(v) = office_refusal(grant, workspace.unwrap_or(""), name, p, call.facts.document.as_ref())
+        && let Some(v) = office_refusal(grant, workspace.unwrap_or(""), name, p, call.facts.document.as_ref(), matches!(call.caller, Caller::Agent { .. }))
     {
         return v;
     }

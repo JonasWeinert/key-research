@@ -15,12 +15,15 @@ pub struct Filter {
     /// url | citationKey | publisherName; dates (ms or YYYY[-MM[-DD]], ranges "a..b"): added | modified | read;
     /// numbers: pageCount | notesCount | highlightsCount | commentsCount; yes/no ("true" | "false"):
     /// starred | hasFile | hasPdf | hasWebPage | hasFullText | zotero | duplicate; another source (id, citation key, DOI or title):
-    /// cites | citedBy | related; and `any`: at least one of the filters in `any` matches.
+    /// cites | citedBy | related; and `any`: at least one of the filters in `any` matches (a
+    /// filter with `any` and no field is that group).
+    #[serde(default)]
     pub field: String,
     /// is | contains (default) | exact (a tag without the tags under it) | gt | gte | lt | lte
     /// | between ("a..b") | empty | notEmpty
     #[serde(default)]
     pub op: Option<String>,
+    #[serde(default)]
     pub value: String,
     /// The property name, for `field = "property"`; a creator's role for `creator`.
     #[serde(default)]
@@ -35,6 +38,28 @@ pub struct Filter {
     /// "rating>3" compares numbers and "due<2026-01-01" dates.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value_type: Option<String>,
+}
+
+/// A filter as the search field read it (`journal:lancet`), as the store applies it.
+pub(crate) fn from_query(q: &crate::smart_query::QueryFilter) -> Filter {
+    // `journal:<id>` or `author:<id>` (ids from the facets) filters by that journal or person, as
+    // the sidebar does; a name still matches by `contains`.
+    let id = q.value.len() == 24 && q.value.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+    let (field, op) = match (q.field.as_str(), id) {
+        ("container", true) => ("venue".to_string(), None),
+        ("creator", true) => ("person".to_string(), None),
+        ("publisher" | "institution" | "topic" | "keyword" | "funder", true) => (q.field.clone(), Some("is".to_string())),
+        _ => (q.field.clone(), (!q.op.is_empty()).then(|| q.op.clone())),
+    };
+    Filter {
+        field,
+        op,
+        value: q.value.clone(),
+        key: q.key.clone(),
+        negate: q.negate,
+        any: q.any.iter().map(from_query).collect(),
+        value_type: q.value_type.clone(),
+    }
 }
 
 /// A creator's display name from its JSON: the literal name, or "Given Family".

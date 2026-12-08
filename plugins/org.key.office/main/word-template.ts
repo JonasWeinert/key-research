@@ -32,10 +32,13 @@ export function normalTemplate(): string {
   return process.env.KEY_WORD_NORMAL || join(homedir(), "Library/Group Containers/UBF8T346G9.Office/User Content.localized/Templates.localized/Normal.dotm");
 }
 
-const entries = (file: string): string[] => execFileSync("unzip", ["-Z1", file], { encoding: "utf8" }).split("\n").filter(Boolean);
+// Normal.dotm sits in Office's group container: reading it can wait on a macOS privacy prompt,
+// so no read may hold the main process for long.
+const UNZIP_TIMEOUT = 5000;
+const entries = (file: string): string[] => execFileSync("unzip", ["-Z1", file], { encoding: "utf8", timeout: UNZIP_TIMEOUT }).split("\n").filter(Boolean);
 // unzip reads a name as a pattern ([Content_Types].xml has brackets); zip -nw takes names as they are.
 const literal = (entry: string) => entry.replace(/[[\]*?\\]/g, "\\$&");
-const read = (file: string, entry: string): string => execFileSync("unzip", ["-p", file, literal(entry)], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+const read = (file: string, entry: string): string => execFileSync("unzip", ["-p", file, literal(entry)], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: UNZIP_TIMEOUT });
 const webextensionParts = (names: string[]) => names.filter((n) => /^word\/webextensions\/[^/]+\.xml$/.test(n) && n !== TASKPANES);
 
 /** The template's parts that are Key Cite's (any name Word gave them). */
@@ -43,9 +46,14 @@ function keyCiteParts(file: string, names = entries(file)): string[] {
   return webextensionParts(names).filter((n) => read(file, n).includes(KEY_CITE_ID));
 }
 
-/** Whether Normal.dotm carries Key Cite. */
-export function templateHasKeyCite(file = normalTemplate()): boolean {
-  return existsSync(file) && keyCiteParts(file).length > 0;
+/** Whether Normal.dotm carries Key Cite; null when it can't be read (no access, or no answer). */
+export function templateHasKeyCite(file = normalTemplate()): boolean | null {
+  if (!existsSync(file)) return false;
+  try {
+    return keyCiteParts(file).length > 0;
+  } catch {
+    return null;
+  }
 }
 
 /** A copy of the template as it is, in Key's folder (kept: Key never deletes them). */

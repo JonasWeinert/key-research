@@ -17,7 +17,7 @@ const VIEW_OF_SECTION: Record<string, string> = {
 };
 
 const openItem = (content: PanelContext["content"]): string | null => {
-  for (const key of ["sourceId", "noteId", "canvasId"]) if (typeof content?.[key] === "string" && content[key]) return content[key] as string;
+  for (const key of ["sourceId", "noteId", "canvasId", "fileId"]) if (typeof content?.[key] === "string" && content[key]) return content[key] as string;
   return null;
 };
 
@@ -28,7 +28,9 @@ export const PDF_HASH = "pdf-hash:";
 /** What the agent sees: the focused view, its document and the selection. */
 export function agentContext(cx: Pick<PanelContext, "workspaceId" | "content" | "documentViewId" | "selection"> & { reader?: PanelContext["reader"] }): AgentViewContext {
   const section = cx.content?.section;
-  const ids = cx.selection.slice(0, 64);
+  // A document's or file's own item (its source or linked file) is what the view already says.
+  const own = section === "document" || section === "file" ? [cx.content?.sourceId, cx.content?.fileId].filter((v): v is string => typeof v === "string") : [];
+  const ids = cx.selection.filter((id) => !own.includes(id)).slice(0, 64);
   if (!section && cx.reader?.kind === "pdf") {
     const hash = cx.reader.viewId.split(":").pop() ?? "";
     return { workspaceId: cx.workspaceId, view: "source", documentKind: "pdf", activeResourceId: hash ? PDF_HASH + hash : null, selection: ids.length ? { resourceIds: ids, text: null } : null };
@@ -40,5 +42,13 @@ export function agentContext(cx: Pick<PanelContext, "workspaceId" | "content" | 
     // The open item: an Office document's view, else the tab's source, note or canvas.
     activeResourceId: cx.documentViewId ?? openItem(cx.content) ?? null,
     selection: ids.length ? { resourceIds: ids, text: null } : null,
+    title: section === "document" || section === "file" ? fileTitle(cx.content) : null,
   };
+}
+
+/** A document's or file's name for its chip: the tab's title, else the file's name. */
+function fileTitle(content: PanelContext["content"]): string | null {
+  if (typeof content?.title === "string" && content.title.trim()) return content.title.trim();
+  const path = typeof content?.path === "string" ? content.path : "";
+  return path.split(/[\\/]/).pop() || null;
 }

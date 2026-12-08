@@ -1658,7 +1658,7 @@
       {
         "name": "library.source.list",
         "title": "List sources",
-        "description": "Read one workspace's paged sources using the existing filters, ordered sorts and grouping.",
+        "description": "Lists one workspace's sources as the library does, paged (total is the count). Filter by `query`, the search field's syntax: journal:lancet, author:smith, year:2015..2020, type:article, tag:methods, -tag:draft, has:pdf, is:starred, oa:gold OR oa:green, added:last-week (other words are searched as text); and/or by `filters`, each {field, op, value, negate?}: fields creator, container (journal), title, abstract, tag, collection, year, itemType, person and venue (ids from library.source.facets), publisher, oaStatus, language, added, starred, hasPdf …; ops is, contains (the default), gt, gte, lt, lte, between (\"a..b\"), empty, notEmpty; `any` matches if one of its filters does.",
         "mutates": false,
         "params": {
           "$defs": {
@@ -1699,10 +1699,6 @@
                   ]
                 }
               },
-              "required": [
-                "field",
-                "value"
-              ],
               "type": "object"
             }
           },
@@ -1825,6 +1821,13 @@
               },
               "pattern": "\\S",
               "type": "string"
+            },
+            "query": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Filters typed as in the library's search field, e.g. journal:lancet year:2020..2024 -tag:draft; journal:<id> or author:<id> with an id from library.source.facets"
             }
           },
           "required": [
@@ -1874,7 +1877,7 @@
       {
         "name": "library.source.facets",
         "title": "Library facets",
-        "description": "Count existing source facets using the same explicit query as the library.",
+        "description": "Counts the sources a query matches (the parameters of library.source.list, `query` included) by tag, item type, kind, year, journal (with its venue id when known) and author (with the person's id).",
         "mutates": false,
         "params": {
           "$defs": {
@@ -1915,10 +1918,6 @@
                   ]
                 }
               },
-              "required": [
-                "field",
-                "value"
-              ],
               "type": "object"
             }
           },
@@ -2041,6 +2040,13 @@
               },
               "pattern": "\\S",
               "type": "string"
+            },
+            "query": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Filters typed as in the library's search field, e.g. journal:lancet year:2020..2024 -tag:draft; journal:<id> or author:<id> with an id from library.source.facets"
             }
           },
           "required": [
@@ -2147,10 +2153,6 @@
                   ]
                 }
               },
-              "required": [
-                "field",
-                "value"
-              ],
               "type": "object"
             }
           },

@@ -67,7 +67,9 @@
   "parameterMapped": [
     "ui.source.open",
     "ui.content.open",
-    "ui.tab.splitRight"
+    "ui.tab.splitRight",
+    "office.citation.zoteroField",
+    "citations.zoteroField"
   ],
-  "aliases": 197
+  "aliases": 205
 }

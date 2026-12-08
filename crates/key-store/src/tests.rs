@@ -1202,6 +1202,7 @@ fn openalex_work_fills_blanks_and_links_people_venue_topics_and_citations() {
     assert_eq!(source.fields["citedByCount"], json!(1238));
     assert_eq!(source.field("enrichStatus"), Some("done"));
     assert!(source.field("abstract").unwrap_or_default().starts_with("Despite growing interest in Open Access"));
+    assert_eq!(source.field("itemType"), Some("article"), "a dropped PDF becomes the journal article OpenAlex says it is");
     assert_eq!(source.creators.len(), 2, "the user's creators are kept");
 
     let graph = store.source_graph(&source.id).unwrap();
@@ -1802,4 +1803,45 @@ fn the_first_page_of_another_work_fills_nothing_and_known_authors_stay() {
     assert_eq!(same.field("abstract"), Some("We study whether cash transfers improve child health."));
     assert_eq!(same.creators.len(), 1, "the library's authors stay");
     assert_eq!(same.title(), "Cash transfers and child health");
+}
+
+#[test]
+fn a_typed_query_filters_as_the_search_field_does_and_facets_name_journals_and_authors() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    for (title, journal, family, year) in [
+        ("Why inequality could spread COVID-19", "The Lancet Public Health", "Ahmed", 2020),
+        ("High-quality health systems", "The Lancet Global Health", "Kruk", 2018),
+        ("Screening for retinopathy", "Diabetes Care", "Verbraak", 2019),
+    ] {
+        store.insert_source(input(json!({"kind": "reference", "title": title, "containerTitle": journal, "creators": [{"family": family, "given": "A."}], "year": year}))).unwrap();
+    }
+    let titles = |q: &str| {
+        let page = store.list_sources(&ListQuery { query: Some(q.into()), ..Default::default() }).unwrap();
+        let mut t: Vec<String> = page.items.iter().map(|s| s.title().to_string()).collect();
+        t.sort();
+        t
+    };
+    assert_eq!(titles("journal:lancet"), ["High-quality health systems", "Why inequality could spread COVID-19"]);
+    assert_eq!(titles("journal:lancet year:2019..2021"), ["Why inequality could spread COVID-19"]);
+    assert_eq!(titles("-journal:lancet"), ["Screening for retinopathy"]);
+    // Words that are no filter are searched as text.
+    assert_eq!(titles("journal:lancet inequality"), ["Why inequality could spread COVID-19"]);
+
+    let facets = store.facets(&ListQuery { query: Some("journal:lancet".into()), ..Default::default() }).unwrap();
+    let journals: Vec<&str> = facets.journals.iter().map(|f| f.value.as_str()).collect();
+    assert_eq!(journals.len(), 2);
+    assert!(journals.iter().all(|j| j.contains("Lancet")), "{journals:?}");
+    assert!(store.facets(&ListQuery::default()).unwrap().journals.iter().any(|f| f.value == "Diabetes Care" && f.count == 1));
+    let authors = store.facets(&ListQuery::default()).unwrap().authors;
+    assert!(authors.iter().any(|a| a.value.contains("Verbraak") && a.id.is_some()), "{authors:?}");
+    // An id from the facets filters by that person (or journal), as the sidebar does.
+    let verbraak = authors.iter().find(|a| a.value.contains("Verbraak")).and_then(|a| a.id.clone()).unwrap();
+    assert_eq!(titles(&format!("author:{verbraak}")), ["Screening for retinopathy"]);
+    assert!(titles("journal:4220fee3122180d0c58ec084").is_empty());
+    // OR across fields, typed or as a group with no field of its own.
+    assert_eq!(titles(&format!("journal:diabetes OR author:{verbraak} OR author:kruk")), ["High-quality health systems", "Screening for retinopathy"]);
+    let group: crate::Filter = serde_json::from_value(json!({"any": [{"field": "container", "value": "diabetes"}, {"field": "creator", "value": "kruk"}]})).unwrap();
+    let page = store.list_sources(&ListQuery { filters: vec![group], ..Default::default() }).unwrap();
+    assert_eq!(page.items.len(), 2);
 }

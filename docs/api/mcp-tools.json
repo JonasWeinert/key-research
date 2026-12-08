@@ -27300,6 +27300,123 @@
       }
     },
     {
+      "name": "library_source_text",
+      "title": "Read a source's text",
+      "description": "A source's text page by page, as Key read it for search: pages are counted from 1 as printed in the viewer (fromPage, toPage; up to 30 pages and about 60,000 characters per call, nextPage says where to go on). Each page comes with its key:// link, which opens the reader there; add &quote=<exact words, URL-encoded> to it to have the reader find and flash a quote.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "fromPage": {
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The source's id",
+            "type": "string"
+          },
+          "toPage": {
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "nextPage": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pageCount": {
+                "type": "integer"
+              },
+              "pages": {
+                "items": {
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "pages"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
       "name": "library_summary_get",
       "title": "Library summary",
       "description": "Read the existing source and note counts for one workspace.",
@@ -28600,7 +28717,7 @@
     {
       "name": "library_source_list",
       "title": "List sources",
-      "description": "Read one workspace's paged sources using the existing filters, ordered sorts and grouping.",
+      "description": "Lists one workspace's sources as the library does, paged (total is the count). Filter by `query`, the search field's syntax: journal:lancet, author:smith, year:2015..2020, type:article, tag:methods, -tag:draft, has:pdf, is:starred, oa:gold OR oa:green, added:last-week (other words are searched as text); and/or by `filters`, each {field, op, value, negate?}: fields creator, container (journal), title, abstract, tag, collection, year, itemType, person and venue (ids from library.source.facets), publisher, oaStatus, language, added, starred, hasPdf …; ops is, contains (the default), gt, gte, lt, lte, between (\"a..b\"), empty, notEmpty; `any` matches if one of its filters does.",
       "inputSchema": {
         "$defs": {
           "filter": {
@@ -28640,10 +28757,6 @@
                 ]
               }
             },
-            "required": [
-              "field",
-              "value"
-            ],
             "type": "object"
           }
         },
@@ -28701,6 +28814,13 @@
           "offset": {
             "minimum": 0,
             "type": "integer"
+          },
+          "query": {
+            "description": "Filters typed as in the library's search field, e.g. journal:lancet year:2020..2024 -tag:draft; journal:<id> or author:<id> with an id from library.source.facets",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "scope": {
             "type": [
@@ -28853,7 +28973,7 @@
     {
       "name": "library_source_facets",
       "title": "Library facets",
-      "description": "Count existing source facets using the same explicit query as the library.",
+      "description": "Counts the sources a query matches (the parameters of library.source.list, `query` included) by tag, item type, kind, year, journal (with its venue id when known) and author (with the person's id).",
       "inputSchema": {
         "$defs": {
           "filter": {
@@ -28893,10 +29013,6 @@
                 ]
               }
             },
-            "required": [
-              "field",
-              "value"
-            ],
             "type": "object"
           }
         },
@@ -28954,6 +29070,13 @@
           "offset": {
             "minimum": 0,
             "type": "integer"
+          },
+          "query": {
+            "description": "Filters typed as in the library's search field, e.g. journal:lancet year:2020..2024 -tag:draft; journal:<id> or author:<id> with an id from library.source.facets",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "scope": {
             "type": [
@@ -29201,10 +29324,6 @@
                 ]
               }
             },
-            "required": [
-              "field",
-              "value"
-            ],
             "type": "object"
           }
         },
@@ -91831,6 +91950,9 @@
               "workspaceId",
               "view"
             ]
+          },
+          "ownSetup": {
+            "type": "boolean"
           },
           "instructions": {
             "type": "string",

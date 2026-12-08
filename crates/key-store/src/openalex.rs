@@ -32,6 +32,23 @@ fn text(value: &Json, key: &str) -> Option<String> {
 }
 
 /// The plain abstract from OpenAlex's inverted index.
+/// Key's item type for an OpenAlex work type (and its venue's type), for a source still typed
+/// "document" (a dropped PDF): the type its citations are written as. None leaves it as it is.
+pub fn item_type_of_work(work_type: Option<&str>, venue_type: Option<&str>) -> Option<&'static str> {
+    Some(match work_type? {
+        "article" | "review" | "letter" | "editorial" | "erratum" if venue_type == Some("conference") => "conference-paper",
+        "article" | "review" | "letter" | "editorial" | "erratum" => "article",
+        "book-chapter" => "chapter",
+        "book" | "monograph" => "book",
+        "preprint" => "preprint",
+        "dissertation" => "thesis",
+        "report" => "report",
+        "dataset" => "dataset",
+        "standard" => "report",
+        _ => return None,
+    })
+}
+
 pub fn abstract_text(index: &Json) -> Option<String> {
     let map = index.as_object()?;
     let mut words: Vec<(i64, &str)> = Vec::new();
@@ -391,6 +408,7 @@ impl Store {
                pages = coalesce(nullif(pages, ''), ?16), date = coalesce(nullif(date, ''), ?17), year = coalesce(year, ?18),
                title = CASE WHEN trim(title) = '' THEN coalesce(?19, title) ELSE title END, abstract = coalesce(nullif(abstract, ''), ?20),
                container_title = coalesce(nullif(container_title, ''), ?21), issn = coalesce(nullif(issn, ''), ?22), publisher = coalesce(nullif(publisher, ''), ?23),
+               item_type = CASE WHEN item_type = 'document' THEN coalesce(?24, item_type) ELSE item_type END,
                updated_at = ?9
              WHERE id = ?1",
             params![
@@ -417,6 +435,7 @@ impl Store {
                 venue.and_then(|v| text(v, "display_name")),
                 venue.and_then(|v| text(v, "issn_l")),
                 venue.and_then(|v| text(v, "host_organization_name")),
+                item_type_of_work(text(work, "type").as_deref(), venue.and_then(|v| text(v, "type")).as_deref()),
             ],
         )
         .map_err(e)?;

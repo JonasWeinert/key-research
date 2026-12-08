@@ -238,29 +238,114 @@ const entity = (raw: string) => {
   return ENTITIES[name] ?? raw;
 };
 
-/** Plain text, with bare key:// links made clickable. */
-function plain(text: string, key: number): ReactNode {
-  if (!text.includes("key://")) return text;
+/** Plain text, with bare key:// links made clickable and a library work named by author and
+ *  year ("Lagarde 2021", "Lagarde et al. (2021)") linked to it. Not inside a link's own words. */
+function plain(text: string, key: number, inLink = false): ReactNode {
+  if (!text.includes("key://")) return inLink ? text : <Fragment key={key}>{authorYears(text)}</Fragment>;
   const parts = text.split(/(key:\/\/[a-z]+\/[^\s)\]>"'`]+)/);
-  return <Fragment key={key}>{parts.map((part, i) => (i % 2 ? <Anchor key={i} href={part}>{part}</Anchor> : part))}</Fragment>;
+  return <Fragment key={key}>{parts.map((part, i) => (i % 2 ? <Anchor key={i} href={part}>{part}</Anchor> : inLink ? part : <Fragment key={i}>{authorYears(part)}</Fragment>))}</Fragment>;
+}
+
+/** "Lagarde 2021", "Lagarde et al. 2021", "Lagarde et al., 2021", "Lagarde et al. (2021)",
+ *  "Lagarde and Smith (2021)", "Lagarde & Smith, 2021": the first author's family name and the year. */
+export const AUTHOR_YEAR = /\b(\p{Lu}[\p{L}'’-]+)(?:\s+(?:et\s+al\.?|(?:and|&)\s+\p{Lu}[\p{L}'’-]+))?,?\s+\(?((?:19|20)\d{2})[a-z]?\)?/gu;
+/** Capitalised words that come before a year without naming anyone. */
+const NOT_NAMES = new Set(["In", "On", "At", "By", "Since", "From", "Until", "Before", "After", "During", "Of", "And", "The", "Table", "Figure", "Fig", "Page", "Year", "Summer", "Winter", "Spring", "Autumn", "Fall",
+  "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December", "Jan", "Feb", "Mar", "Apr", "Jun", "Jul", "Aug", "Sep", "Sept", "Oct", "Nov", "Dec"]);
+
+function authorYears(text: string): ReactNode[] | string {
+  AUTHOR_YEAR.lastIndex = 0;
+  if (!AUTHOR_YEAR.test(text)) return text;
+  const out: ReactNode[] = [];
+  let at = 0;
+  for (const m of text.matchAll(AUTHOR_YEAR)) {
+    if (NOT_NAMES.has(m[1])) continue;
+    const start = m.index ?? 0;
+    // "(Lagarde et al., 2021)": the chip takes the words, the brackets stay text.
+    let words = m[0];
+    if (words.endsWith(")") && !words.includes("(")) words = words.slice(0, -1);
+    out.push(text.slice(at, start), <AuthorYear key={start} name={m[1]} year={Number(m[2])} words={words} after={text.slice(start + words.length, start + words.length + 240)} />);
+    at = start + words.length;
+  }
+  out.push(text.slice(at));
+  return out;
+}
+
+const works = new Map<string, Promise<Candidate[]>>();
+const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+type Candidate = { id: string; title: string };
+/** The library works whose first author is `name` and whose year is `year`. */
+function worksByAuthorYear(workspaceId: string, name: string, year: number): Promise<Candidate[]> {
+  const key = `${workspaceId}\u0000${fold(name)}\u0000${year}`;
+  let found = works.get(key);
+  if (!found) {
+    found = libraryAction("library.source.list" as never, { workspaceId, text: name, yearFrom: year, yearTo: year, limit: 10 } as never).then(
+      (result) => {
+        const items = ((result as { items?: unknown[] } | null)?.items ?? []) as { id?: string; title?: string; creators?: { family?: string; literal?: string }[] }[];
+        return items.filter((it) => {
+          const first = it.creators?.[0];
+          const family = first?.family ?? first?.literal?.split(/\s+/).pop() ?? "";
+          return typeof it.id === "string" && fold(family) === fold(name);
+        }).map((it) => ({ id: it.id!, title: it.title ?? "" }));
+      },
+      () => [],
+    );
+    works.set(key, found);
+    setTimeout(() => works.delete(key), 5 * 60_000);
+  }
+  return found;
+}
+
+/** Which of several works the words after a mention name by title ("Ahmed et al. 2020, "Why
+ *  inequality could spread COVID-19""): the one whose title's start they contain. */
+export function pickByTitle(candidates: Candidate[], after: string): string | null {
+  if (candidates.length === 1) return candidates[0].id;
+  const words = fold(after).replace(/[^\p{L}\p{N}]+/gu, " ");
+  const named = candidates.filter((c) => {
+    const start = fold(c.title).replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(" ").slice(0, 5).join(" ");
+    return start.length >= 8 && words.includes(start);
+  });
+  return named.length === 1 ? named[0].id : null;
+}
+
+/** An author-year mention: a citation chip when the library has exactly that work (or the title
+ *  after it says which), else text. */
+function AuthorYear({ name, year, words, after }: { name: string; year: number; words: string; after: string }) {
+  const workspaceId = useContext(QuoteContext);
+  const [id, setId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!workspaceId) return;
+    let live = true;
+    void worksByAuthorYear(workspaceId, name, year).then((found) => { if (live) setId(pickByTitle(found, after)); });
+    return () => { live = false; };
+  }, [workspaceId, name, year, after]);
+  return id ? <Anchor href={`key://source/${encodeURIComponent(id)}`}>{words}</Anchor> : <>{words}</>;
 }
 
 const SKIP = new Set(["EmphasisMark", "CodeMark", "LinkMark", "HeaderMark", "QuoteMark", "ListMark", "StrikethroughMark", "TableDelimiter", "TaskMarker", "LinkTitle", "LinkLabel"]);
 
 /** The inline content of `node` between `from` and `to`. */
-function inline(text: string, node: SyntaxNode, from = node.from, to = node.to): ReactNode[] {
+function inline(text: string, node: SyntaxNode, from = node.from, to = node.to, inLink = false): ReactNode[] {
   const out: ReactNode[] = [];
   let at = from;
+  // A chip that shows "p. 7" is not followed by the same "(p. 7)" again in plain text.
+  let chipPage: number | null = null;
+  const rest = (from: number, upTo: number) => {
+    let words = text.slice(from, upTo);
+    if (chipPage !== null) words = words.replace(new RegExp(`^\\s*\\(pp?\\.\\s*${chipPage}\\)`), "");
+    chipPage = null;
+    return words;
+  };
   for (let child = node.firstChild; child; child = child.nextSibling) {
     if (child.to <= from || child.from >= to) continue;
-    if (child.from > at) out.push(plain(text.slice(at, child.from), at));
+    if (child.from > at) out.push(plain(rest(at, child.from), at, inLink));
     at = Math.max(at, child.to);
     if (SKIP.has(child.name)) continue;
     const k = child.from;
     switch (child.name) {
-      case "Emphasis": out.push(<em key={k}>{inline(text, child)}</em>); break;
-      case "StrongEmphasis": out.push(<strong key={k}>{inline(text, child)}</strong>); break;
-      case "Strikethrough": out.push(<del key={k}>{inline(text, child)}</del>); break;
+      case "Emphasis": out.push(<em key={k}>{inline(text, child, child.from, child.to, inLink)}</em>); break;
+      case "StrongEmphasis": out.push(<strong key={k}>{inline(text, child, child.from, child.to, inLink)}</strong>); break;
+      case "Strikethrough": out.push(<del key={k}>{inline(text, child, child.from, child.to, inLink)}</del>); break;
       case "InlineCode": {
         const raw = text.slice(child.from, child.to);
         const ticks = /^`+/.exec(raw)?.[0].length ?? 1;
@@ -270,9 +355,11 @@ function inline(text: string, node: SyntaxNode, from = node.from, to = node.to):
       case "Link": case "Image": {
         const url = child.getChild("URL");
         const marks = child.getChildren("LinkMark");
-        const label = marks.length >= 2 ? inline(text, child, marks[0].to, marks[1].from) : [text.slice(child.from, child.to)];
+        const label = marks.length >= 2 ? inline(text, child, marks[0].to, marks[1].from, true) : [text.slice(child.from, child.to)];
         const href = url ? text.slice(url.from, url.to).replace(/^<|>$/g, "") : "";
         out.push(href ? <Anchor key={k} href={href}>{label}</Anchor> : <Fragment key={k}>{label}</Fragment>);
+        const page = keyLink(href)?.page;
+        chipPage = page === null || page === undefined ? null : page + 1;
         break;
       }
       case "Autolink": {
@@ -289,10 +376,10 @@ function inline(text: string, node: SyntaxNode, from = node.from, to = node.to):
       case "Escape": out.push(text.slice(child.from + 1, child.to)); break;
       case "Entity": out.push(entity(text.slice(child.from, child.to))); break;
       case "HardBreak": out.push(<br key={k} />); break;
-      default: out.push(plain(text.slice(child.from, child.to), k));
+      default: out.push(plain(text.slice(child.from, child.to), k, inLink));
     }
   }
-  if (at < to) out.push(plain(text.slice(at, to), at));
+  if (at < to) out.push(plain(rest(at, to), at, inLink));
   return out;
 }
 

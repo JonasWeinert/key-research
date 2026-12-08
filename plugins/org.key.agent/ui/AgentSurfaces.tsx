@@ -163,6 +163,7 @@ export function useContextChips(given: AgentViewContext) {
   const allowed = useMemo(() => (withheld ? ids.filter((id) => !withheld.has(id)) : []), [ids, withheld]);
   const shared: AgentViewContext = useMemo(() => ({
     ...context,
+    title: undefined,
     ...(viewHidden ? { view: "home", documentKind: null, activeResourceId: null } : {}),
     selection: selectionHidden || !allowed.length ? null : { resourceIds: allowed, text: context.selection?.text ?? null },
   }), [context, viewHidden, selectionHidden, allowed]);
@@ -170,7 +171,7 @@ export function useContextChips(given: AgentViewContext) {
   const view = VIEW_LABEL[context.view];
   const openTitle = useItemTitle(context.workspaceId, context.view, context.activeResourceId);
   if (view && context.view !== "home" && !viewHidden) {
-    chips.push({ id: "view", icon: view.icon, label: openTitle ?? view.label, title: "The agent sees this view and gets the tools that fit it", onRemove: () => setHidden((h) => ({ ...h, view: viewKey })) });
+    chips.push({ id: "view", icon: view.icon, label: openTitle ?? context.title ?? view.label, title: "The agent sees this view and gets the tools that fit it", onRemove: () => setHidden((h) => ({ ...h, view: viewKey })) });
   }
   // The open item selected in its own view is one thing: its chip says it once.
   const onlyOpen = allowed.length === 1 && allowed[0] === context.activeResourceId && !viewHidden;

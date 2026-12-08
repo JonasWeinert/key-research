@@ -86,7 +86,7 @@ export async function invokeTool(actions: Pick<ExternalActions, "run"> & Partial
  *  rest of the catalogue is one `key_find_actions` and `key_run_action` away, so a model is not
  *  handed ~900 tools to choose from. `?tools=all` lists every action instead. */
 export const CORE_ACTIONS = [
-  "library.find", "library.source.get", "library.source.text", "annotation.highlight.list",
+  "library.find", "library.source.list", "library.source.facets", "library.source.get", "library.source.text", "annotation.highlight.list",
   "note.list", "note.get", "note.save",
   "library.source.tag", "library.tag.list",
   "library.collection.list", "library.collection.create", "library.collection.setMembership",
@@ -96,17 +96,21 @@ export const FIND_TOOL = "key_find_actions";
 export const RUN_TOOL = "key_run_action";
 
 /** How to cite what a reading or search result gives, added to that result for the model. */
-const CITE_PAGE = "When you use these pages, cite them without being asked: put [p. N](link&quote=<words>) right after the sentence it supports. N is the page number, link the page's \"link\", and <words> 4 to 15 words, URL-encoded, copied unchanged as one unbroken run from that page's text where the point is made (also when you summarise rather than quote). Clicking it opens the PDF at that page with those words selected.";
-const CITE_FIND = "When you use these passages, cite them without being asked: put [p. N](key://source/<id>#<anchor>&quote=<words>) right after the sentence it supports. N is the anchor's page + 1, and <words> 4 to 15 words, URL-encoded, copied unchanged as one unbroken run from the passage (also when you summarise). If a passage has no anchor, read the page with library_source_text and cite its link.";
+const CITE_PAGE = "When you use these pages in an answer, cite them without being asked (in a Word document, cite as Key citations instead: see the brief): put [p. N](link&quote=<words>) right after the sentence it supports. N is the page number, link the page's \"link\", and <words> 4 to 15 words, URL-encoded, copied unchanged as one unbroken run from that page's text where the point is made (also when you summarise rather than quote). Clicking it opens the PDF at that page with those words selected.";
+const CITE_FIND = "When you use these passages in an answer, cite them without being asked (in a Word document, cite as Key citations instead: see the brief): put [p. N](key://source/<id>#<anchor>&quote=<words>) right after the sentence it supports. N is the anchor's page + 1, and <words> 4 to 15 words, URL-encoded, copied unchanged as one unbroken run from the passage (also when you summarise). If a passage has no anchor, read the page with library_source_text and cite its link.";
 export const CITE_HINTS: Record<string, string> = { "library.source.text": CITE_PAGE, "library.find": CITE_FIND };
 
 /** What every MCP client is told about Key's tools (the server's instructions). */
 export const KEY_TOOLS_BRIEF = `Key is a research app; these tools reach the person's library in one workspace (sources, notes, highlights, tags, collections).
 - Read a source: library_source_text {id, fromPage, toPage} gives its text page by page (pages 1-based; ask for a few at a time). Search the library: library_find {text}; inside one source: library_find {text, item: {kind: "source", id}}. Highlights: annotation_highlight_list.
+- List, filter and count as the person does in the library: library_source_list {query: "journal:lancet year:2020..2024 -tag:draft"} (the search field's syntax: journal:, author:, year:, type:, tag:, has:pdf, is:starred, oa:, added:; or structured filters) gives the matching sources and their total; library_source_facets with the same query counts them by journal, author, year, type and tag, with journal and author ids; journal:<id> or author:<id> then filters by that one; "A OR B" matches either. Use these for "how many", "which journals", "everything by X": library_find is for what a text says.
 - Notes: note_save without sourceId creates a note of its own in the workspace (give it a title); with sourceId the note belongs to that source. To change a note, read it with note_get and save the whole new body with its id.
 - Tags and collections: library_source_tag and library_collection_setMembership take many ids: change every item in one call.
 - Anything else: key_find_actions finds any of Key's other actions by words and returns its parameters; key_run_action runs it.
-- Always cite, unasked: every claim, figure or quote from a source gets a link to the spot, written [p. 3](<link>&quote=<words>). The link is the page's "link" from library_source_text, or key://source/<id>#<anchor> for a library_find passage; <words> are 4 to 15 words, URL-encoded, copied unchanged as one unbroken run from the text the tool returned where the point is made, also when you summarise. Clicking it opens the PDF there with those words selected. Never invent a page number.`;
+- Always cite, unasked. In your answers, every claim, figure or quote from a source gets a link to the spot, written [p. 3](<link>&quote=<words>). The link is the page's "link" from library_source_text, or key://source/<id>#<anchor> for a library_find passage; <words> are 4 to 15 words, URL-encoded, copied unchanged as one unbroken run from the text the tool returned where the point is made, also when you summarise. Clicking it opens the PDF there with those words selected. Never invent a page number.
+- Whenever you name a work from the library, in a list, a comparison or in passing, write its name as a link to it: [Lagarde et al., 2021](key://source/<id>), the first author's family name and the year. Never name a library work in plain text, bold or italics without its link.
+- Word documents and slide decks open in Key's own editors (not Word or PowerPoint): your changes show there at once, the person can undo them with ⌘Z, and you can fix anything yourself with the office_ tools. On a slide, office_citation_cite with the slide and shape puts the citation at the end of that text, before its full stop.
+- In a Word document never write key:// links or Markdown. Write each citation as plain author-year text, e.g. "(Verbraak et al., 2019)", then run office_citation_scan and, for each match, office_citation_cite with its replace: they become Key citations, with the bibliography kept up to date. Change text with office_text_find and office_text_replaceAll (exact text), or office_text_insert.`;
 
 const metaTools = () => [
   {

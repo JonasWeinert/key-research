@@ -33,7 +33,10 @@ describe("org.key.agent contributions", () => {
     expect(agentContext({ ...base, content: { section: "canvas" } }).view).toBe("note");
     expect(agentContext({ ...base, content: undefined }).view).toBe("home");
     expect(agentContext({ ...base, content: { section: "document", path: "/a/Deck.pptx" }, documentViewId: "v1", selection: ["s1"] })).toEqual({
-      workspaceId: "w", view: "document", documentKind: "pptx", activeResourceId: "v1", selection: { resourceIds: ["s1"], text: null },
+      workspaceId: "w", view: "document", documentKind: "pptx", activeResourceId: "v1", selection: { resourceIds: ["s1"], text: null }, title: "Deck.pptx",
     });
+    // The document's own file is what the view already says: not a second "selected item".
+    expect(agentContext({ ...base, content: { section: "document", path: "/a/Draft.docx", fileId: "f1" }, documentViewId: "v2", selection: ["f1"] }).selection).toBeNull();
+    expect(agentContext({ ...base, content: { section: "file", path: "/a/Notes.pdf", fileId: "f2" }, selection: [] })).toMatchObject({ view: "files", activeResourceId: "f2", title: "Notes.pdf" });
   });
 });

@@ -58,6 +58,8 @@ export type ApprovalItem = Base & {
   toolId: string | null;
   /** The real items it touches, for the card's checkboxes. */
   items?: ApprovalListed[] | null;
+  /** The works a citation call cites, by title. */
+  works?: string[] | null;
   /** Why it asks (again): a revoke of the grant that would have answered it. */
   reason?: string | null;
   /** The kind of action, as Settings lists it ("library", "notes", "files", …). */
@@ -241,6 +243,7 @@ export function apply(state: Conversation, event: Event, now = Date.now()): Conv
         action: nullable(event.action), input: (event.input as Record<string, unknown>) ?? null, destructive: event.destructive === true,
         toolId: row >= 0 ? state.items[row].id : null,
         items: Array.isArray(event.items) ? (event.items as ApprovalListed[]) : null,
+        works: Array.isArray(event.works) ? (event.works as string[]) : null,
         reason: nullable(event.reason), permission: nullable(event.permission),
       };
       return { ...state, items: [...state.items, approval] };

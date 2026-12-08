@@ -60,9 +60,25 @@ export function question(item: ApprovalItem): { ask: string; target: string | nu
   }
   const tags = tagChange(item);
   if (tags) return { ask: tags.ask, target: null, mono: false, thread: `Allow “${item.title}” in this thread` };
+  const text = documentTextChange(item);
+  if (text) return { ask: text.del === null ? "Add text to the document?" : "Change text in the document?", target: null, mono: false, thread: `Allow “${item.title}” in this thread` };
+  if (item.action === "office.citation.cite") return { ask: "Add a citation to the document?", target: null, mono: false, thread: "Allow citations in this thread" };
+  const slideAsk = slideQuestion(item);
+  if (slideAsk) return { ask: slideAsk.ask, target: null, mono: false, thread: item.destructive ? null : `Allow “${item.title}” in this thread` };
   if (item.action) return { ask: `${item.title}?`, target: null, mono: false, thread: item.destructive ? null : `Allow “${item.title}” in this thread` };
   const words = ruleWords(item.title);
   return { ask: words.endsWith("?") ? words : `${words}?`, target: words === item.title ? null : item.title, mono: words !== item.title, thread: `Allow “${words}” in this thread` };
+}
+
+/** A presentation edit in plain words: which box or slide, and where it goes. */
+function slideQuestion(item: Pick<ApprovalItem, "action" | "input">): { ask: string; label: string } | null {
+  const input = item.input ?? {};
+  switch (item.action) {
+    case "office.text.set": return { ask: "Replace the text in this box?", label: "Replace text" };
+    case "office.slide.move": return typeof input.to === "number" ? { ask: `Move this slide to position ${input.to + 1}?`, label: "Move slide" } : { ask: "Move this slide?", label: "Move slide" };
+    case "office.slide.notes": return { ask: "Set this slide’s speaker notes?", label: "Set notes" };
+    default: return null;
+  }
 }
 
 /** The primary button: the action itself, with the number of items it will touch. */
@@ -71,6 +87,11 @@ export function actionLabel(item: ApprovalItem, count: number | null): string {
   if (item.tool === "command") return "Run command";
   const tags = tagChange(item);
   if (tags && count !== null) return `${tags.verb} ${count} ${count === 1 ? "source" : "sources"}`;
+  const text = documentTextChange(item);
+  if (text) return text.del === null ? "Add text" : "Change text";
+  if (item.action === "office.citation.cite") return "Cite";
+  const slide = slideQuestion(item);
+  if (slide) return slide.label;
   const title = (item.action ? item.title : ruleWords(item.title)).replace(/\?$/, "");
   if (count === null) return title;
   const plural = /\b(sources|items|notes|documents|collections|tags|files)\b/i;
@@ -153,9 +174,42 @@ function NoteChange({ input }: { input: Record<string, unknown> }) {
   );
 }
 
+/** A text edit in an open document, as the words it takes out and puts in. */
+export function documentTextChange(item: Pick<ApprovalItem, "action" | "input">): { del: string | null; ins: string } | null {
+  const input = item.input;
+  if (!input) return null;
+  const str = (v: unknown) => (typeof v === "string" ? v : null);
+  if (item.action === "office.text.replaceAll" && str(input.text) !== null && str(input.with) !== null) return { del: str(input.text), ins: str(input.with)! };
+  if (item.action === "office.text.insert" && str(input.text) !== null) return { del: null, ins: str(input.text)! };
+  return null;
+}
+
+/** Document edits through Office's text actions are one undo step in the editor. */
+const undoableInDocument = (item: Pick<ApprovalItem, "action">) => item.action === "office.text.replaceAll" || item.action === "office.text.insert";
+
 function Preview({ item, diffs }: { item: ApprovalItem; diffs: Diff[] }) {
   const diff = diffs.filter((d) => d.itemId === item.toolId || d.itemId === item.id);
   if (diff.length) return <div className="kx-agent-approval-preview">{diff.map((d) => <DiffBody key={d.path} diff={d} limit={40} />)}</div>;
+  if (item.action === "office.citation.cite" && item.input) {
+    const replace = item.input.replace as { text?: unknown } | undefined;
+    const at = typeof replace?.text === "string" ? replace.text : null;
+    return (
+      <div className="kx-agent-approval-cite">
+        <p>{at ? <>“{at}” becomes a Key citation of:</> : "A Key citation at the cursor, of:"}</p>
+        <ul>{(item.works?.length ? item.works : [`${Array.isArray(item.input.items) ? item.input.items.length : 1} work(s)`]).map((w, i) => <li key={i}>{w}</li>)}</ul>
+      </div>
+    );
+  }
+  const text = documentTextChange(item);
+  if (text) {
+    return (
+      <div className="kx-agent-tracked" aria-label="Proposed change">
+        {text.del !== null && <del>{text.del.slice(0, 2000)}</del>}
+        {text.del !== null && " "}
+        <ins>{text.ins.slice(0, 4000)}</ins>
+      </div>
+    );
+  }
   if (item.permission === "notes" && item.input) {
     if (typeof item.input.id === "string" && typeof item.input.body === "string") return <NoteChange input={item.input} />;
     const tracked = <TrackedChange input={item.input} />;
@@ -227,6 +281,8 @@ export function ApprovalCard({ item, diffs, index, count, onAnswer, autoFocus = 
   const [scope, setScope] = useState<Scope>("allowOnce");
   const [keep, setKeep] = useState<Set<string>>(() => new Set((item.items ?? []).map((i) => i.id)));
   const q = question(item);
+  // A text change in an open document is undone there with ⌘Z: not weighted as destructive.
+  const danger = item.destructive && !undoableInDocument(item);
   const listed = item.items?.length ?? 0;
   useEffect(() => {
     if (!autoFocus) return;
@@ -243,7 +299,7 @@ export function ApprovalCard({ item, diffs, index, count, onAnswer, autoFocus = 
   };
   // The agent's own line: what it is trying to do.
   const why = item.action ? item.detail?.split("\n").filter((line) => line && !line.startsWith("{") && line !== item.action && !/^\s|^}/.test(line) && line !== "This can’t be undone.")[0] : item.detail;
-  const weight = item.destructive ? "is-destructive" : item.tool === "command" ? "is-command" : item.permission === "notes" ? "is-edit" : item.permission === "library" ? "is-quiet" : "";
+  const weight = danger ? "is-destructive" : item.tool === "command" ? "is-command" : item.permission === "notes" || undoableInDocument(item) ? "is-edit" : item.permission === "library" ? "is-quiet" : "";
   return (
     <section
       className={`kx-agent-approval kx-agent-ask ${weight}`}
@@ -259,7 +315,7 @@ export function ApprovalCard({ item, diffs, index, count, onAnswer, autoFocus = 
       }}
     >
       <header>
-        <span className="kx-agent-approval-icon"><AgentIcon name={item.destructive ? "warning" : item.tool === "command" ? "terminal" : item.tool === "fileChange" || item.permission === "notes" ? "pen" : "key"} size={16} /></span>
+        <span className="kx-agent-approval-icon"><AgentIcon name={danger ? "warning" : item.tool === "command" ? "terminal" : item.tool === "fileChange" || item.permission === "notes" || undoableInDocument(item) ? "pen" : "key"} size={16} /></span>
         <span className="kx-agent-approval-ask">{q.ask}</span>
         {count > 1 && <span className="kx-agent-approval-count">{index + 1} of {count}</span>}
       </header>
@@ -268,7 +324,8 @@ export function ApprovalCard({ item, diffs, index, count, onAnswer, autoFocus = 
         {why && <p className="kx-agent-approval-detail">{why}</p>}
         {q.target && <div id={`${item.id}-target`} className={`kx-agent-approval-target${q.mono ? " is-mono" : ""}`} title={q.target}>{q.target}</div>}
         <Items item={item} keep={keep} setKeep={setKeep} />
-        {item.destructive && <p className="kx-agent-approval-warning"><Icon name="warning" size={12} />This can’t be undone.</p>}
+        {danger && <p className="kx-agent-approval-warning"><Icon name="warning" size={12} />This can’t be undone.</p>}
+        {undoableInDocument(item) && <p className="kx-agent-approval-detail">Undo it in the document with ⌘Z.</p>}
         <Preview item={item} diffs={diffs} />
         {((item.cwd && item.tool !== "tool") || !noting) && (
           <div className="kx-agent-approval-meta">
@@ -285,7 +342,7 @@ export function ApprovalCard({ item, diffs, index, count, onAnswer, autoFocus = 
         <button type="button" className="kx-agent-button" onClick={decline} title="Decline (Esc)">{note.trim() ? "Decline with note" : "Decline"}</button>
         {!noting && !item.destructive && <ScopeMenu scope={scope} onScope={setScope} item={item} />}
         {!noting && (
-          <button ref={primary} type="button" className={`kx-agent-button is-primary${item.destructive ? " is-danger" : ""}`} title={`${SCOPE_LABEL[item.destructive ? "allowOnce" : scope]} (Return)`} disabled={listed > 0 && keep.size === 0} onClick={allow}>
+          <button ref={primary} type="button" className={`kx-agent-button is-primary${danger ? " is-danger" : ""}`} title={`${SCOPE_LABEL[item.destructive ? "allowOnce" : scope]} (Return)`} disabled={listed > 0 && keep.size === 0} onClick={allow}>
             {actionLabel(item, listed ? keep.size : null)}
           </button>
         )}

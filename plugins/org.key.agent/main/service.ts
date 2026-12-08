@@ -63,6 +63,8 @@ export type AgentApprovalCard = {
   title: string; detail: string | null; action?: string; input?: Record<string, unknown>; destructive?: boolean;
   /** The real items the call touches, for the card's checkboxes; `key` names the argument. */
   items?: { id: string; title: string }[]; itemsKey?: string;
+  /** The works a citation call cites, by title (not choosable: a citation is one whole). */
+  works?: string[];
 };
 /** The person's answer, with the items they kept when the card listed some. */
 export type AgentApprovalAnswer = { allow: boolean; keep?: string[] };
@@ -346,7 +348,7 @@ export class AgentService {
     const decided = this.decide(threadId, "tool", card.title, card.action, card.destructive === true);
     const extra = {
       ...(card.action ? { action: card.action } : {}), ...(card.input ? { input: card.input } : {}), ...(card.destructive ? { destructive: true } : {}),
-      ...(card.items?.length ? { items: card.items, itemsKey: card.itemsKey ?? null } : {}), permission: decided.permission, ...(decided.reason ? { reason: decided.reason } : {}),
+      ...(card.items?.length ? { items: card.items, itemsKey: card.itemsKey ?? null } : {}), ...(card.works?.length ? { works: card.works } : {}), permission: decided.permission, ...(decided.reason ? { reason: decided.reason } : {}),
     };
     const requested = { type: "approval.requested", sessionId: threadId, requestId, kind: "tool", title: card.title, detail: card.detail, cwd: null, ...extra } as AgentRuntimeEvent;
     // Settings or a grant answer at once; the thread still shows what ran and how it was allowed.

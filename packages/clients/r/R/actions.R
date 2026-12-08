@@ -4031,6 +4031,21 @@ key_library_source_open_at <- function(client, locator = NULL, sourceId = NULL, 
   key_run(client, "library.source.openAt", c(list(locator = locator, sourceId = sourceId), list(...)))
 }
 
+#' Read a source's text
+#'
+#' A source's text page by page, as Key read it for search: pages are counted from 1 as printed in the viewer (fromPage, toPage; up to 30 pages and about 60,000 characters per call, nextPage says where to go on). Each page comes with its key:// link, which opens the reader there; add &quote=<exact words, URL-encoded> to it to have the reader find and flash a quote. Action `library.source.text`.
+#'
+#' @param client A client from [key_client()].
+#' @param fromPage integer or null.
+#' @param id string, required. The source's id
+#' @param toPage integer or null.
+#' @param ... Other parameters, by name.
+#' @return The action's result, parsed from JSON.
+#' @export
+key_library_source_text <- function(client, fromPage = NULL, id = NULL, toPage = NULL, ...) {
+  key_run(client, "library.source.text", c(list(fromPage = fromPage, id = id, toPage = toPage), list(...)))
+}
+
 #' Library summary
 #'
 #' Read the existing source and note counts for one workspace. Action `library.summary.get`.
@@ -4223,7 +4238,7 @@ key_link_highlight_uses <- function(client, highlightId = NULL, sourceId = NULL,
 
 #' List sources
 #'
-#' Read one workspace's paged sources using the existing filters, ordered sorts and grouping. Action `library.source.list`.
+#' Lists one workspace's sources as the library does, paged (total is the count). Filter by `query`, the search field's syntax: journal:lancet, author:smith, year:2015..2020, type:article, tag:methods, -tag:draft, has:pdf, is:starred, oa:gold OR oa:green, added:last-week (other words are searched as text); and/or by `filters`, each {field, op, value, negate?}: fields creator, container (journal), title, abstract, tag, collection, year, itemType, person and venue (ids from library.source.facets), publisher, oaStatus, language, added, starred, hasPdf …; ops is, contains (the default), gt, gte, lt, lte, between ("a..b"), empty, notEmpty; `any` matches if one of its filters does. Action `library.source.list`.
 #'
 #' @param client A client from [key_client()].
 #' @param collectionId string or null.
@@ -4235,6 +4250,7 @@ key_link_highlight_uses <- function(client, highlightId = NULL, sourceId = NULL,
 #' @param kind string or null.
 #' @param limit integer or null.
 #' @param offset integer.
+#' @param query string or null. Filters typed as in the library's search field, e.g. journal:lancet year:2020..2024 -tag:draft; journal:<id> or author:<id> with an id from library.source.facets
 #' @param scope string or null.
 #' @param sort string or null.
 #' @param sorts array.
@@ -4246,13 +4262,13 @@ key_link_highlight_uses <- function(client, highlightId = NULL, sourceId = NULL,
 #' @param ... Other parameters, by name.
 #' @return The action's result, parsed from JSON.
 #' @export
-key_library_source_list <- function(client, collectionId = NULL, descending = NULL, filters = NULL, group = NULL, ids = NULL, itemType = NULL, kind = NULL, limit = NULL, offset = NULL, scope = NULL, sort = NULL, sorts = NULL, tag = NULL, tagExact = NULL, text = NULL, yearFrom = NULL, yearTo = NULL, ...) {
-  key_run(client, "library.source.list", c(list(collectionId = collectionId, descending = descending, filters = key_array(filters), group = group, ids = key_array(ids), itemType = itemType, kind = kind, limit = limit, offset = offset, scope = scope, sort = sort, sorts = key_array(sorts), tag = tag, tagExact = tagExact, text = text, yearFrom = yearFrom, yearTo = yearTo), list(...)))
+key_library_source_list <- function(client, collectionId = NULL, descending = NULL, filters = NULL, group = NULL, ids = NULL, itemType = NULL, kind = NULL, limit = NULL, offset = NULL, query = NULL, scope = NULL, sort = NULL, sorts = NULL, tag = NULL, tagExact = NULL, text = NULL, yearFrom = NULL, yearTo = NULL, ...) {
+  key_run(client, "library.source.list", c(list(collectionId = collectionId, descending = descending, filters = key_array(filters), group = group, ids = key_array(ids), itemType = itemType, kind = kind, limit = limit, offset = offset, query = query, scope = scope, sort = sort, sorts = key_array(sorts), tag = tag, tagExact = tagExact, text = text, yearFrom = yearFrom, yearTo = yearTo), list(...)))
 }
 
 #' Library facets
 #'
-#' Count existing source facets using the same explicit query as the library. Action `library.source.facets`.
+#' Counts the sources a query matches (the parameters of library.source.list, `query` included) by tag, item type, kind, year, journal (with its venue id when known) and author (with the person's id). Action `library.source.facets`.
 #'
 #' @param client A client from [key_client()].
 #' @param collectionId string or null.
@@ -4264,6 +4280,7 @@ key_library_source_list <- function(client, collectionId = NULL, descending = NU
 #' @param kind string or null.
 #' @param limit integer or null.
 #' @param offset integer.
+#' @param query string or null. Filters typed as in the library's search field, e.g. journal:lancet year:2020..2024 -tag:draft; journal:<id> or author:<id> with an id from library.source.facets
 #' @param scope string or null.
 #' @param sort string or null.
 #' @param sorts array.
@@ -4275,8 +4292,8 @@ key_library_source_list <- function(client, collectionId = NULL, descending = NU
 #' @param ... Other parameters, by name.
 #' @return The action's result, parsed from JSON.
 #' @export
-key_library_source_facets <- function(client, collectionId = NULL, descending = NULL, filters = NULL, group = NULL, ids = NULL, itemType = NULL, kind = NULL, limit = NULL, offset = NULL, scope = NULL, sort = NULL, sorts = NULL, tag = NULL, tagExact = NULL, text = NULL, yearFrom = NULL, yearTo = NULL, ...) {
-  key_run(client, "library.source.facets", c(list(collectionId = collectionId, descending = descending, filters = key_array(filters), group = group, ids = key_array(ids), itemType = itemType, kind = kind, limit = limit, offset = offset, scope = scope, sort = sort, sorts = key_array(sorts), tag = tag, tagExact = tagExact, text = text, yearFrom = yearFrom, yearTo = yearTo), list(...)))
+key_library_source_facets <- function(client, collectionId = NULL, descending = NULL, filters = NULL, group = NULL, ids = NULL, itemType = NULL, kind = NULL, limit = NULL, offset = NULL, query = NULL, scope = NULL, sort = NULL, sorts = NULL, tag = NULL, tagExact = NULL, text = NULL, yearFrom = NULL, yearTo = NULL, ...) {
+  key_run(client, "library.source.facets", c(list(collectionId = collectionId, descending = descending, filters = key_array(filters), group = group, ids = key_array(ids), itemType = itemType, kind = kind, limit = limit, offset = offset, query = query, scope = scope, sort = sort, sorts = key_array(sorts), tag = tag, tagExact = tagExact, text = text, yearFrom = yearFrom, yearTo = yearTo), list(...)))
 }
 
 #' Create source
@@ -12332,12 +12349,13 @@ key_agent_thread <- function(client, id = NULL, ...) {
 #' @param command array.
 #' @param cwd string.
 #' @param context object, required.
+#' @param ownSetup boolean.
 #' @param instructions string.
 #' @param ... Other parameters, by name.
 #' @return The action's result, parsed from JSON.
 #' @export
-key_agent_create <- function(client, title = NULL, provider = NULL, access = NULL, model = NULL, command = NULL, cwd = NULL, context = NULL, instructions = NULL, ...) {
-  key_run(client, "agent.create", c(list(title = title, provider = provider, access = access, model = model, command = key_array(command), cwd = cwd, context = context, instructions = instructions), list(...)))
+key_agent_create <- function(client, title = NULL, provider = NULL, access = NULL, model = NULL, command = NULL, cwd = NULL, context = NULL, ownSetup = NULL, instructions = NULL, ...) {
+  key_run(client, "agent.create", c(list(title = title, provider = provider, access = access, model = model, command = key_array(command), cwd = cwd, context = context, ownSetup = ownSetup, instructions = instructions), list(...)))
 }
 
 #' Send to agent
@@ -13802,6 +13820,7 @@ key_actions_workspace <- c(
   "ideas.promoted" = TRUE,
   "library.source.get" = TRUE,
   "library.source.openAt" = TRUE,
+  "library.source.text" = TRUE,
   "library.summary.get" = TRUE,
   "library.itemType.list" = TRUE,
   "library.itemType.fields.set" = TRUE,
