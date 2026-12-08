@@ -40,6 +40,7 @@ const plugin: MainPlugin = {
       service.usage = (tokens) => context.usage?.({ tokens });
       service.permissions = PermissionStore.at(context.directory);
       service.openTools = toolsOpener(() => context.service<ApiSessions>(API_SESSIONS_SEAM), core, service, () => neverShare.get());
+      service.toolsBrief = () => context.service<ApiSessions>(API_SESSIONS_SEAM)?.toolsBrief;
       parts = { core, runtime, service };
       return service;
     };

@@ -11,6 +11,7 @@ import { kernel as processKernel, type KernelClient } from "../../../apps/key-of
 import { ExternalActions, type ExternalActionDependencies } from "./dispatch";
 import { ApiHttpHandler } from "./http";
 import { ApiMcp } from "./mcp";
+import { KEY_TOOLS_BRIEF } from "./tools";
 
 interface Entry { client: ApiClient; digest: Buffer; options: ApiSessionOptions; mcp: ApiMcp }
 const digest = (token: string) => createHash("sha256").update(token).digest();
@@ -23,6 +24,7 @@ export interface ApiSessionDependencies extends Omit<ExternalActionDependencies,
 }
 
 export class ApiSessionHost implements ApiSessions {
+  readonly toolsBrief = KEY_TOOLS_BRIEF;
   private readonly sessions = new Map<string, Entry>();
   private readonly actions: ExternalActions;
   private readonly handler: ApiHttpHandler;

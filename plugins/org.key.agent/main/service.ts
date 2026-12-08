@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import type { AgentContext, AgentDecision, AgentSession, AgentTranscriptEntry } from "./protocol";
 import { PermissionStore, permissionKind, revokeReason, type PermissionKind, type PermissionLevel, type PermissionPreset, type PermissionVia } from "./permissions";
 import type { AgentCore } from "./tools";
-import { KEY_BRIEF, contextBlock, contextIds } from "./brief";
+import { keyBrief, contextBlock, contextIds } from "./brief";
 import type { AgentAccess, AgentCatalog, AgentProviderId, AgentProviderStatus, AgentRuntime, AgentRuntimeEvent } from "./runtime";
 
 /** What a thread is doing now: its turn runs, it waits on the user, or it is quiet. */
@@ -142,6 +142,8 @@ export class AgentService {
   private readonly deskWrites = new Map<string, Promise<AgentDeskState>>();
   /** Opens Key's tools for a session; set by org.key.agent once org.key.api is there. */
   openTools?: AgentToolsOpener;
+  /** What org.key.api says about Key's tools, for the brief; set with `openTools`. */
+  toolsBrief?: () => string | null | undefined;
   /** Books a turn's tokens on the kernel's ledger (the plugin's `usage`). */
   usage?: (tokens: number) => void;
   /** The titles of library items by id, through the thread's own Key tools (set when they open). */
@@ -394,7 +396,7 @@ export class AgentService {
     const first = !entries.some((entry) => entry.type === "user");
     const parts: string[] = [];
     // Claude Code has the brief in its system prompt; other agents get it with the first message.
-    if (this.briefing && first && setup?.provider !== "claude") parts.push(`About Key (from Key):\n${KEY_BRIEF}`);
+    if (this.briefing && first && setup?.provider !== "claude") parts.push(`About Key (from Key):\n${keyBrief(this.toolsBrief?.())}`);
     if (first && typeof setup?.instructions === "string" && setup.instructions) parts.push(`Standing instructions for this thread (from Key's settings):\n${setup.instructions}`);
     // What the window shows, when it changed since the agent was last told.
     const block = options.note || !this.briefing ? null : await this.describeContext(id, session?.context);
@@ -659,7 +661,7 @@ export class AgentService {
         ...(rewind && typeof ready?.nativeId === "string" ? { rewind } : {}),
         ...(snapshots ? { snapshots } : {}),
         ...(tools ? { mcp: [{ name: "key", ...tools.mcp }] } : {}),
-        ...(setup.provider === "claude" ? { systemPrompt: KEY_BRIEF, ...(setup.ownSetup === true ? {} : { isolated: true }) } : {}),
+        ...(setup.provider === "claude" ? { systemPrompt: keyBrief(this.toolsBrief?.()), ...(setup.ownSetup === true ? {} : { isolated: true }) } : {}),
       }).catch(async (error) => { await this.closeTools(id); throw error; });
       this.live.add(id);
       // A new agent process has not been told the view yet.

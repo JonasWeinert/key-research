@@ -104,7 +104,7 @@ describe.skipIf(agentHostMissing !== null)("AgentService", () => {
 
 describe("Key's brief and the context block", () => {
   it("names the view, the open item with its title and the selection", async () => {
-    const { contextBlock, contextIds, KEY_BRIEF } = await import("../main/brief");
+    const { contextBlock, contextIds, keyBrief } = await import("../main/brief");
     const context = { workspaceId: "w", view: "source", documentKind: "pdf", activeResourceId: "s1", selection: { resourceIds: ["s1", "s2"], text: "peer effects" } };
     expect(contextIds(context as never)).toEqual(["s1", "s2"]);
     const block = contextBlock(context as never, new Map([["s1", "SHIELD-RT"]]))!;
@@ -112,7 +112,14 @@ describe("Key's brief and the context block", () => {
     expect(block).toContain("selected: s1 \"SHIELD-RT\"; s2");
     expect(block).toContain('selected text: "peer effects"');
     expect(contextBlock({ workspaceId: "w", view: "home", documentKind: null, activeResourceId: null, selection: null } as never, new Map())).toBeNull();
-    expect(KEY_BRIEF).toMatch(/library_source_text/);
-    expect(KEY_BRIEF).toMatch(/Do not search the disk/);
+    // The tools' lines come from org.key.api through its sessions seam, without their heading.
+    const brief = keyBrief("Key is a research app; these tools reach the library.\n- Read a source: library_source_text {id}");
+    expect(brief).toMatch(/- Read a source: library_source_text/);
+    expect(brief).not.toMatch(/these tools reach the library/);
+    expect(brief).toMatch(/Do not search the disk/);
+    // Without them (org.key.api is off) the brief names no tools and has no empty line.
+    expect(keyBrief()).not.toMatch(/library_source_text/);
+    expect(keyBrief().split("\n").slice(2).every((line) => line.startsWith("- "))).toBe(true);
+    expect(keyBrief()).toMatch(/Do not search the disk/);
   });
 });

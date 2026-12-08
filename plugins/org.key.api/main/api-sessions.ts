@@ -43,5 +43,9 @@ export interface ApiSession {
 }
 
 export interface ApiSessions {
+  /** What Key tells every MCP client about its tools: a heading line, then one line per point.
+   *  A plugin whose agent has its own prompt puts these lines there (and opens its sessions
+   *  with `instructions: null`). */
+  readonly toolsBrief: string;
   open(options: ApiSessionOptions): Promise<ApiSession>;
 }
