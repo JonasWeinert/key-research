@@ -253,7 +253,7 @@
 .kx-demo .ol-files .bibf em { margin-left: auto; font-style: normal; font-weight: 600; color: var(--kxd-c22); opacity: 0; transform: scale(.7); transition: .25s var(--kx-ease); }
 .kx-demo .s-bib .ol-files .bibf { background: var(--kxd-c21); }
 .kx-demo .s-bib .ol-files .bibf em { opacity: 1; transform: none; }
-.kx-demo .ol-src { padding: 10px 8px 0 0; font: 9px/17px ui-monospace, "SF Mono", Menlo, monospace; border-right: .5px solid var(--kxd-c45); white-space: nowrap; overflow: hidden; }
+.kx-demo .ol-src { /* ui-standards: allow a miniature of an editor, drawn at demo scale */ padding: 10px 8px 0 0; font: 9px/17px var(--kx-font-mono); border-right: .5px solid var(--kxd-c45); white-space: nowrap; overflow: hidden; }
 .kx-demo .ol-src .ln { display: inline-block; width: 24px; text-align: right; margin-right: 8px; color: var(--kxd-c47); }
 .kx-demo .ol-src .ck { display: none; background: var(--kxd-c48); color: var(--kxd-c22); border-radius: 2px; }
 .kx-demo .s-cited .ol-src .ck { display: inline; animation: kxd-popin .25s var(--kx-ease); }

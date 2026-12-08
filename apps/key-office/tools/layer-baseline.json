@@ -4,6 +4,7 @@
     "apps/key-office/apps/key/src/main/app-settings.ts -> apps/key-office/apps/key/src/shared/keyboard-settings.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/main/app-settings.ts -> apps/key-office/apps/key/src/shared/spelling.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/renderer/actions.ts -> apps/key-office/apps/key/src/shared/actions-ui.ts (org.key.kernel -> org.key.shell)",
+    "apps/key-office/apps/key/src/renderer/pdf-window.ts -> plugins/org.key.pdf/ui/window.tsx (org.key.shell -> org.key.pdf)",
     "plugins/org.key.bibtex/crates/key-bibsync -> plugins/org.key.citations/crates/key-biblio (org.key.bibtex -> org.key.citations)"
   ],
   "reasons": [
@@ -18,6 +19,10 @@
     {
       "match": "key-bibsync -> plugins/org.key.citations/crates/key-biblio",
       "reason": "BibTeX files edit .bib text span by span with key-biblio's parser, so linked .bib files keep syncing while Citations is off (plugin-packages.md §27). A kernel bibliography parser crate split out of key-biblio would remove it."
+    },
+    {
+      "match": "src/renderer/pdf-window.ts -> plugins/org.key.pdf/ui/window.tsx",
+      "reason": "The PDF tab's page (pdf.html) is the shell's, and this one-line module is how it loads the PDF plugin's window: an import resolves in the dev server and in the build, where a script address that climbs above the renderer folder only works in the build. It has to sit in the renderer folder, so no plugin package can own it."
     }
   ]
 }
