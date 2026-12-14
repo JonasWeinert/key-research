@@ -11,10 +11,10 @@ workspaces alike). The release host is about 75 MB instead of 145 MB and much fa
 library, source pages 21 → 3 ms, tag index 26 → 3 ms, search 9 → 3 ms; indexing
 three PDFs 29 s → 13 s (`node scripts/bench-host.cjs <debug host> <release host>`).
 
-The current macOS artifact is an **unsigned development build**, using the
-optimized Rust host. Signing,
-notarization, installer updates and cross-platform qualification remain
-separate release work. Do not describe this as a signed production release.
+`dist:mac` makes an **unsigned development build**, using the optimized Rust host.
+`dist:mac:signed` makes the same build signed with a Developer ID, hardened runtime,
+notarized and stapled (see Signing below). Installer updates and cross-platform
+qualification remain separate release work.
 
 The package includes:
 
@@ -50,6 +50,30 @@ package model weights. It does not replace an existing source library.
 Workspaces and their SQLite databases live outside the application bundle.
 
 PDF imports and text extraction use Key's Rust PDFium backend.
+
+## Signing and notarization
+
+`npm run dist:mac:signed` (from `apps/key-office`) runs the `dist:mac` steps with
+`scripts/package-mac-signed.mjs` in place of the plain electron-builder call. That script checks
+the certificate is in the keychain, has electron-builder sign every binary in the bundle with
+hardened runtime and `build/entitlements.mac.plist` (JIT only), notarizes with a notarytool
+keychain profile and staples the ticket, then checks the app with `codesign --verify --deep
+--strict`, `stapler validate` and `spctl --assess`. `check-package.mjs` runs after it as usual.
+
+- `KEY_MAC_IDENTITY`: the certificate without its "Developer ID Application: " prefix. If unset,
+  `package-mac-signed.mjs` auto-selects when a single Developer ID Application certificate is
+  installed in the keychain.
+- `KEY_NOTARY_PROFILE`: the notarytool profile. Default `key-notary`.
+- `KEY_NOTARIZE=0`: sign only. macOS then opens the app only through Open Anyway.
+
+One-time setup on a Mac that signs: the Developer ID Application certificate and its private key
+in the login keychain (`security find-identity -v -p codesigning` lists it), and the profile saved
+with `xcrun notarytool store-credentials key-notary --apple-id <Apple ID> --team-id <TEAM_ID>`
+and an app-specific password. Notarizing fails with HTTP 403 while the team has an
+agreement to accept on developer.apple.com.
+
+A signed build keeps its secrets in the Keychain instead of the local store
+(`src/main/secrets.ts`, `isStablySigned`).
 
 ## Passkeys in the browser (signing)
 

@@ -28,7 +28,8 @@
     "test:ui-standards": "node --test tools/check-ui-standards.test.mjs",
     "test:package-imports": "node --test tools/check-package-imports.test.mjs",
     "notices": "node tools/gen-third-party-notices.mjs",
-    "dist:mac": "npm run notices && npm run build && npm run dist:mac -w @key/electron"
+    "dist:mac": "npm run notices && npm run build && npm run dist:mac -w @key/electron",
+    "dist:mac:signed": "npm run notices && npm run build && npm run dist:mac:signed -w @key/electron"
   },
   "overrides": {
     "nanoid@3": "^3.3.17",

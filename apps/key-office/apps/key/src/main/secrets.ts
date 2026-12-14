@@ -326,7 +326,12 @@ export function isStablySigned(report: string) {
 
 function codesignReport(bundle: string) {
   return new Promise<string>((resolve, reject) =>
-    execFile("/usr/bin/codesign", ["-dv", "--verbose=2", bundle], { timeout: 5000 }, (error, stdout, stderr) => (error ? reject(error) : resolve(`${stdout}\n${stderr}`))),
+    execFile("/usr/bin/codesign", ["--verify", "--strict", bundle], { timeout: 5000 }, (verifyError) => {
+      if (verifyError) return reject(verifyError);
+      execFile("/usr/bin/codesign", ["-dv", "--verbose=2", bundle], { timeout: 5000 }, (error, stdout, stderr) =>
+        error ? reject(error) : resolve(`${stdout}\n${stderr}`),
+      );
+    }),
   );
 }
 

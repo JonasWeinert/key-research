@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Hardened-runtime entitlements for the signed Key.app and its helpers (PACKAGING.md, Signing).
+     V8 (Electron renderer helpers) and Wasmtime (key-plugin-host) need MAP_JIT, so
+     entitlementsInherit carries allow-jit for nested helpers as well. If Intel (x64) builds are
+     shipped, also evaluate com.apple.security.cs.allow-unsigned-executable-memory. Key's browser
+     grants pages no camera, microphone, location or USB, and Key sends no Apple Events. Add an
+     entitlement only with the feature that needs it. -->
+<plist version="1.0">
+  <dict>
+    <key>com.apple.security.cs.allow-jit</key>
+    <true/>
+  </dict>
+</plist>

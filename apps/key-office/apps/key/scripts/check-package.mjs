@@ -16,7 +16,10 @@ import { llamaRuntimeFiles } from "./stage-llama.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const update = args.includes("--update");
-const app = resolve(args.find((arg) => !arg.startsWith("--")) ?? join(here, "../release/mac-arm64/Key.app"));
+const defaultApps = process.arch === "arm64"
+  ? [join(here, "../release/mac-arm64/Key.app"), join(here, "../release/mac/Key.app")]
+  : [join(here, "../release/mac/Key.app"), join(here, "../release/mac-arm64/Key.app")];
+const app = resolve(args.find((arg) => !arg.startsWith("--")) ?? defaultApps.find((p) => existsSync(p)) ?? defaultApps[0]);
 const resources = join(app, "Contents/Resources");
 const budgetPath = join(here, "package-budget.json");
 const problems = [];
