@@ -21,7 +21,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # On a push to main, .github/ci-tests.yml decides which test jobs run.
+  config:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      connectors: ${{ steps.read.outputs.connectors }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/ci-tests.yml
+          sparse-checkout-cone-mode: false
+      - id: read
+        run: |
+          for job in connectors; do
+            if [ "$GITHUB_EVENT_NAME" = push ]; then value=$(yq ".main_push.$job // false" .github/ci-tests.yml); else value=true; fi
+            echo "$job=$value" >> "$GITHUB_OUTPUT"
+          done
+
   check:
+    needs: config
+    if: needs.config.outputs.connectors == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -50,7 +70,8 @@ jobs:
 
   publish:
     needs: check
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Also when check was skipped by .github/ci-tests.yml, never when it failed.
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && (needs.check.result == 'success' || needs.check.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

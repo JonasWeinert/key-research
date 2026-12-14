@@ -1,7 +1,7 @@
 # The merge gate's headless steps on macOS (scripts/merge-gate.mjs --ci): typecheck, layers,
 # ownership, UI standards, theme colours, build, every Rust workspace's tests, vitest, the
 # capability ledger, the API clients against a regenerated catalogue, the add-ins' own tests
-# (integrations/) and the behaviour-changes log. Red tests fail unless tests/quarantine.json lists them. The core-flows smoke drives the
+# (integrations/) and the behaviour-changes log. On a push to main, .github/ci-tests.yml says which jobs run. Red tests fail unless tests/quarantine.json lists them. The core-flows smoke drives the
 # real app and runs in its own job.
 name: gate
 
@@ -27,7 +27,28 @@ env:
   KEY_GATE_BRANCH: ${{ github.event_name == 'pull_request' && github.head_ref || 'main' }}
 
 jobs:
+  # On a push to main, .github/ci-tests.yml decides which test jobs run.
+  config:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      gate: ${{ steps.read.outputs.gate }}
+      smoke: ${{ steps.read.outputs.smoke }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/ci-tests.yml
+          sparse-checkout-cone-mode: false
+      - id: read
+        run: |
+          for job in gate smoke; do
+            if [ "$GITHUB_EVENT_NAME" = push ]; then value=$(yq ".main_push.$job // false" .github/ci-tests.yml); else value=true; fi
+            echo "$job=$value" >> "$GITHUB_OUTPUT"
+          done
+
   gate:
+    needs: config
+    if: needs.config.outputs.gate == 'true'
     runs-on: macos-15
     timeout-minutes: 120
     steps:
@@ -69,7 +90,8 @@ jobs:
           if-no-files-found: ignore
 
   smoke:
-    needs: gate
+    needs: [config, gate]
+    if: needs.config.outputs.smoke == 'true'
     runs-on: macos-15
     timeout-minutes: 90
     steps:

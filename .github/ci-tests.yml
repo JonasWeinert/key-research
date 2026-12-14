@@ -1,0 +1,10 @@
+# Which test jobs run on a push to main. Each workflow reads this file in its first job and skips
+# a test job set to false. Pull requests and manual runs (workflow_dispatch) are not affected.
+main_push:
+  # gate.yml: the merge gate's headless steps (scripts/merge-gate.mjs --ci).
+  gate: false
+  # gate.yml: core flows in the real app. Runs only after gate, so it needs gate: true as well.
+  smoke: false
+  # connectors.yml: engine tests, spec validation and fixture tests. The bundle is still
+  # published on main when this is false (its own verify step still runs).
+  connectors: false
