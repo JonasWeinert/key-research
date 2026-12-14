@@ -52,7 +52,7 @@
   background: var(--key-ui-bg);
   border: 1px solid var(--key-ui-border);
   border-radius: var(--kx-radius-xl);
-  box-shadow: 0 24px 80px #0002;
+  box-shadow: var(--kx-shadow-dialog);
   padding: 24px;
 }
 .key-ui-root .key-shell-dialog h2 {
@@ -262,7 +262,7 @@
   border: 1px solid var(--key-ui-border);
   border-radius: var(--kx-radius-xl);
   background: var(--key-ui-bg);
-  box-shadow: 0 12px 40px #0002;
+  box-shadow: var(--kx-shadow-dropdown);
 }
 .key-ui-root .key-workspace-options > input {
   width: 100%;

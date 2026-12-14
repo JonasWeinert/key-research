@@ -37,7 +37,7 @@
   color: var(--key-ui-text, #222);
   border: 1px solid var(--key-ui-border, #e8e8e8);
   border-radius: var(--kx-radius-xl);
-  box-shadow: 0 8px 32px rgb(0 0 0 / 12%);
+  box-shadow: var(--key-elevation-3);
   backdrop-filter: none;
   font-family: var(--key-ui-font, sans-serif);
 }

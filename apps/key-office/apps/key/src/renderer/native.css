@@ -146,6 +146,20 @@
   --kx-video-backdrop: #000;
   --kx-video-badge: rgb(0 0 0 / 0.72);
   --kx-video-badge-text: #fff;
+  --kx-video-control-bg: rgb(0 0 0 / 0.42);
+  --kx-video-osd-bg: rgb(0 0 0 / 0.55);
+  --kx-video-caption-bg: rgb(0 0 0 / 0.62);
+  --kx-video-handle-ink: rgb(255 255 255 / 0.85);
+  --kx-scrim: rgb(0 0 0 / 0.22);
+  --kx-scrim-strong: rgb(0 0 0 / 0.33);
+  --kx-btn-primary-shadow: 0 0.5px 1px rgb(0 0 0 / 0.15), inset 0 0.5px 0 rgb(255 255 255 / 0.18);
+  --kx-btn-primary-kbd: rgb(255 255 255 / 0.18);
+  --kx-scroll-edge-shadow: rgb(0 0 0 / 0.09);
+  --kx-shadow-modal: 0 30px 80px -20px rgb(0 0 0 / 0.3);
+  --kx-shadow-drawer: 12px 0 48px rgb(0 0 0 / 0.13);
+  --kx-shadow-switch: 0 1px 2px rgb(0 0 0 / 0.25);
+  --kx-shadow-dialog: 0 24px 80px rgb(0 0 0 / 0.13);
+  --kx-shadow-dropdown: 0 12px 40px rgb(0 0 0 / 0.13);
   --kx-kind-note: #77777d;
   --kx-kind-report: #4f7ea8;
   --kx-kind-ink: #ffffff;
@@ -333,6 +347,20 @@
   --kx-video-backdrop: #000;
   --kx-video-badge: rgb(0 0 0 / 0.72);
   --kx-video-badge-text: #fff;
+  --kx-video-control-bg: rgb(0 0 0 / 0.42);
+  --kx-video-osd-bg: rgb(0 0 0 / 0.55);
+  --kx-video-caption-bg: rgb(0 0 0 / 0.62);
+  --kx-video-handle-ink: rgb(255 255 255 / 0.85);
+  --kx-scrim: rgb(0 0 0 / 0.22);
+  --kx-scrim-strong: rgb(0 0 0 / 0.33);
+  --kx-btn-primary-shadow: 0 0.5px 1px rgb(0 0 0 / 0.15), inset 0 0.5px 0 rgb(255 255 255 / 0.18);
+  --kx-btn-primary-kbd: rgb(255 255 255 / 0.18);
+  --kx-scroll-edge-shadow: rgb(0 0 0 / 0.09);
+  --kx-shadow-modal: 0 30px 80px -20px rgb(0 0 0 / 0.3);
+  --kx-shadow-drawer: 12px 0 48px rgb(0 0 0 / 0.13);
+  --kx-shadow-switch: 0 1px 2px rgb(0 0 0 / 0.25);
+  --kx-shadow-dialog: 0 24px 80px rgb(0 0 0 / 0.13);
+  --kx-shadow-dropdown: 0 12px 40px rgb(0 0 0 / 0.13);
   --kx-kind-note: #a1a1a8;
   --kx-kind-report: #86b2d8;
   --kx-kind-ink: #111114;
@@ -519,6 +547,20 @@
     --kx-video-backdrop: #000;
     --kx-video-badge: rgb(0 0 0 / 0.72);
     --kx-video-badge-text: #fff;
+    --kx-video-control-bg: rgb(0 0 0 / 0.42);
+    --kx-video-osd-bg: rgb(0 0 0 / 0.55);
+    --kx-video-caption-bg: rgb(0 0 0 / 0.62);
+    --kx-video-handle-ink: rgb(255 255 255 / 0.85);
+    --kx-scrim: rgb(0 0 0 / 0.22);
+    --kx-scrim-strong: rgb(0 0 0 / 0.33);
+    --kx-btn-primary-shadow: 0 0.5px 1px rgb(0 0 0 / 0.15), inset 0 0.5px 0 rgb(255 255 255 / 0.18);
+    --kx-btn-primary-kbd: rgb(255 255 255 / 0.18);
+    --kx-scroll-edge-shadow: rgb(0 0 0 / 0.09);
+    --kx-shadow-modal: 0 30px 80px -20px rgb(0 0 0 / 0.3);
+    --kx-shadow-drawer: 12px 0 48px rgb(0 0 0 / 0.13);
+    --kx-shadow-switch: 0 1px 2px rgb(0 0 0 / 0.25);
+    --kx-shadow-dialog: 0 24px 80px rgb(0 0 0 / 0.13);
+    --kx-shadow-dropdown: 0 12px 40px rgb(0 0 0 / 0.13);
     --kx-kind-note: #a1a1a8;
     --kx-kind-report: #86b2d8;
     --kx-kind-ink: #111114;
@@ -672,7 +714,7 @@
 }
 :is(.key-shell, .key-global-drawer) .kui-button[data-variant="primary"] {
   color: var(--kx-accent-ink);
-  box-shadow: 0 0.5px 1px rgb(0 0 0 / 0.15), inset 0 0.5px 0 rgb(255 255 255 / 0.18);
+  box-shadow: var(--kx-btn-primary-shadow);
 }
 :is(.key-shell, .key-global-drawer) .kui-button:active:not(:disabled) {
   transform: none;
@@ -1895,7 +1937,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   position: absolute;
   inset: 0 auto 0 0;
   width: 5px;
-  background: linear-gradient(to right, rgb(0 0 0 / 0.09), transparent);
+  background: linear-gradient(to right, var(--kx-scroll-edge-shadow), transparent);
 }
 .kx-cover[data-tone="1"] {
   background: var(--kx-cover-1);
@@ -2023,7 +2065,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   --kx-glyph-caret: currentColor;
   color: var(--kx-accent-ink);
   font: 500 var(--kx-font-size-body) var(--kx-font);
-  box-shadow: 0 0.5px 1px rgb(0 0 0 / 0.15), inset 0 0.5px 0 rgb(255 255 255 / 0.18);
+  box-shadow: var(--kx-btn-primary-shadow);
   cursor: default;
 }
 .kx-button-primary:hover {
@@ -3033,7 +3075,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 /* Modals dim the whole window, chrome included; only the native traffic lights stay live. */
 .key-global-drawer-scrim {
   inset: 0;
-  background: rgb(0 0 0 / 0.22);
+  background: var(--kx-scrim);
   backdrop-filter: none;
   -webkit-app-region: no-drag;
 }
@@ -3045,7 +3087,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   border: 0;
   border-radius: var(--kx-radius-lg);
   background: var(--kx-bg-sunken);
-  box-shadow: var(--kx-shadow-pop), 0 30px 80px -20px rgb(0 0 0 / 0.3);
+  box-shadow: var(--kx-shadow-pop), var(--kx-shadow-modal);
   font: var(--kx-font-size-body)/1.4 var(--kx-font);
   color: var(--kx-text);
   transform-origin: 50% 0;
@@ -3382,7 +3424,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   height: 15px;
   border-radius: 50%;
   background: var(--kx-accent-ink);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  box-shadow: var(--kx-shadow-switch);
   transition: transform 180ms var(--kx-spring);
 }
 .kx-switch:checked {
@@ -3476,7 +3518,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
 .key-global-dialog.key-global-drawer {
   border: 0;
   border-radius: var(--kx-radius-lg);
-  box-shadow: var(--kx-shadow-pop), 0 30px 80px -20px rgb(0 0 0 / 0.3);
+  box-shadow: var(--kx-shadow-pop), var(--kx-shadow-modal);
 }
 .key-global-drawer :is(.key-roadmap, .key-shell-dialog, .key-agent-fill-dialog) {
   border: 0;

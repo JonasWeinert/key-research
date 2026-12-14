@@ -329,13 +329,13 @@
   border-radius: 8px;
   animation: kui-pulse 1.8s ease-in-out infinite;
 }
-.kui-spinner {
-  width: 14px;
-  height: 14px;
-  border: 1.5px solid currentColor;
-  border-right-color: transparent;
-  border-radius: 50%;
-  animation: kui-spin 0.9s linear infinite;
+.kui-wait {
+  flex: 0 0 auto;
+}
+.kui-wait-arc {
+  transform-box: view-box;
+  transform-origin: 8px 8px;
+  animation: kui-wait-arc 1.05s linear infinite;
 }
 .kui-disclosure > button {
   width: 100%;
@@ -344,7 +344,7 @@
 .kui-disclosure > div {
   padding: 12px 0;
 }
-@keyframes kui-spin {
+@keyframes kui-wait-arc {
   to {
     transform: rotate(360deg);
   }
@@ -356,7 +356,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   :is(.key-ui-root)
-    :is(.kui-button, .kui-skeleton, .kui-spinner) {
+    :is(.kui-button, .kui-skeleton, .kui-wait-arc) {
     animation: none;
     transition: none;
     transform: none;

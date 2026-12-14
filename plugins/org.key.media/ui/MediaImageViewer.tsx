@@ -1,4 +1,5 @@
 import { registerSurfaceCommands } from "../../../apps/key-office/apps/key/src/renderer/commands/surface-commands";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import React, { useEffect, useRef, useState } from "react";
 import { fitScale, focusRegion, imagePoint, initialImageView, regionBetween, zoomImage } from "./media-image";
 import type { MediaAnnotation, RegionAnchor } from "./media-types";
@@ -46,7 +47,7 @@ export function MediaImageViewer({ src, title, width = 800, height = 600, annota
     const scale = fitScale(size.width, size.height, viewport.width, viewport.height, view.rotation) * view.zoom;
     return <section className="kx-media" aria-label="Image reader">
     <div className="kx-media-toolbar" role="toolbar" aria-label="Image controls">
-      <button onClick={() => setView(v => zoomImage(v, 1 / 1.25))} data-command-id="media.image.zoomOut" aria-label="Zoom out">−</button><output aria-label="Image zoom">{Math.round(view.zoom * 100)}%</output><button onClick={() => setView(v => zoomImage(v, 1.25))} data-command-id="media.image.zoomIn" aria-label="Zoom in">+</button>
+      <button onClick={() => setView(v => zoomImage(v, 1 / 1.25))} data-command-id="media.image.zoomOut" aria-label="Zoom out"><Icon name="zoomOut" size={14} /></button><output aria-label="Image zoom">{Math.round(view.zoom * 100)}%</output><button onClick={() => setView(v => zoomImage(v, 1.25))} data-command-id="media.image.zoomIn" aria-label="Zoom in"><Icon name="zoomIn" size={14} /></button>
       <button onClick={() => setView(v => ({ ...initialImageView, rotation: v.rotation }))} data-command-id="media.image.fit">Fit</button><button onClick={() => setView(v => ({ ...v, rotation: (v.rotation + 90) % 360, panX: 0, panY: 0 }))} data-command-id="media.image.rotate">Rotate</button>
       {onSelect && <button data-command-id="media.image.annotate" aria-pressed={select} onClick={() => setSelect(v => !v)}>Annotate region</button>}
     </div>

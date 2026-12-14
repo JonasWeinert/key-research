@@ -22,6 +22,23 @@ export type ButtonProps = ComponentPropsWithoutRef<"button"> & {
   density?: Density;
   loading?: boolean;
 };
+function ButtonWaiting() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" strokeLinecap="round" className="kui-wait" aria-hidden="true" focusable="false">
+      <circle cx="8" cy="8" r="5.75" stroke="currentColor" opacity="0.16" strokeWidth="1.6" />
+      <path d="M8 2.25A5.75 5.75 0 0 1 13.75 8" stroke="var(--kx-glyph-caret, currentColor)" strokeWidth="1.6" className="kui-wait-arc" />
+    </svg>
+  );
+}
+
+function DisclosureChevron({ open }: { open: boolean }) {
+  return (
+    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.73" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d={open ? "M3.5 6L8 10.5L12.5 6" : "M6 3.5L10.5 8L6 12.5"} />
+    </svg>
+  );
+}
+
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   function Button(
     {
@@ -46,7 +63,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         aria-busy={loading || undefined}
         disabled={disabled || loading}
       >
-        {loading && <span className="kui-spinner" aria-hidden="true" />}
+        {loading && <ButtonWaiting />}
         {children}
       </button>
     );
@@ -229,7 +246,7 @@ export function Disclosure({
         aria-controls={id}
         onClick={() => setOpen((v) => !v)}
       >
-        <span aria-hidden="true">{open ? "⌄" : "›"}</span>
+        <DisclosureChevron open={open} />
         {title}
       </Button>
       <div id={id} hidden={!open}>

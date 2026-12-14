@@ -3,7 +3,7 @@
   inset: 40px 0 0;
   z-index: 1000;
   border: 0;
-  background: #0003;
+  background: var(--kx-scrim);
   backdrop-filter: blur(3px);
   cursor: default;
 }
@@ -18,7 +18,7 @@
   flex-direction: column;
   background: var(--surface, #fff);
   color: var(--text-primary, #232425);
-  box-shadow: 12px 0 48px #0002;
+  box-shadow: var(--kx-shadow-drawer);
   border-right: 1px solid var(--border, #e3e6ea);
   overflow: hidden;
   font: var(--kx-font-size-body) var(--key-ui-font, var(--kx-font));

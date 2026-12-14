@@ -91,8 +91,8 @@ export function ListCheckbox(props: Parameters<typeof Checkbox>[0]) {
       }}
     >
       {show && (
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d={indeterminate ? "M6 12h12" : "M5 13l4 4L19 7"} />
+        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5 * Math.min(1.22, Math.max(0.8, Math.sqrt(16 / 12)))} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+          <path d={indeterminate ? "M3.5 8H12.5" : "M3 8.5L6.5 12L13 4.5"} />
         </svg>
       )}
     </button>

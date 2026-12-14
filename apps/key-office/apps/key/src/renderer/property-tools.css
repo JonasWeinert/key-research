@@ -2,7 +2,7 @@
   position: fixed;
   inset: 0;
   z-index: 1000;
-  background: #0005;
+  background: var(--kx-scrim-strong);
   display: grid;
   place-items: center;
   padding: 24px;
@@ -24,7 +24,7 @@
   border: 1px solid var(--border, #ddd);
   border-radius: var(--kx-radius-md);
   background: var(--surface, #fff);
-  box-shadow: 0 6px 18px #00000008;
+  box-shadow: var(--kx-shadow-card);
   margin: 8px 0;
 }
 .key-property-manager header {
