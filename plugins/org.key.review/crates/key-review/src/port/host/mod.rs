@@ -70,7 +70,7 @@ impl OpenAlex {
 
 /// A Crossref notice on a DOI: retraction, withdrawal, expression of concern, correction …
 #[derive(Clone, Debug, serde::Deserialize)]
-pub(crate) struct Notice {
+pub struct Notice {
     pub kind: String,
     pub doi: Option<String>,
     pub date: Option<String>,

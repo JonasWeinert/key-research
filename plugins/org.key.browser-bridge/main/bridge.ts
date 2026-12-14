@@ -183,6 +183,9 @@ export class BrowserBridge {
     }
     await new Promise<void>((done) => {
       const server = createServer((request, response) => void this.handle(request, response).catch(() => !response.writableEnded && response.writeHead(500).end()));
+      server.headersTimeout = 10_000;
+      server.requestTimeout = 30_000;
+      server.maxConnections = 64;
       server.on("error", () => {
         this.listening = false;
         done();
@@ -197,6 +200,7 @@ export class BrowserBridge {
   }
   stop() {
     this.server?.close();
+    this.server?.closeAllConnections?.();
     this.server = undefined;
     this.listening = false;
   }

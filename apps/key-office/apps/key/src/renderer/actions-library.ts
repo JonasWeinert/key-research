@@ -144,7 +144,7 @@ export interface LibraryActionContract {
   "library.outline.get": [Id, OutlineEntry[] | null];
   "library.outline.set": [{ id: string; entries: OutlineEntry[] | null }, OutlineEntry[] | null];
   // Read Aloud in the PDF reader and reading mode (org.key.pdf read_aloud.rs).
-  "pdf.readAloud.start": [{ reader: string; items: ReadAloudItem[]; skip?: ReadAloudSkip; from?: { item: number; offset?: number } | null; rate?: number | null; voice?: string | null; command?: string | null }, ReadAloudStatus];
+  "pdf.readAloud.start": [{ reader: string; items: ReadAloudItem[]; skip?: ReadAloudSkip; from?: { item: number; offset?: number } | null; rate?: number | null; voice?: string | null }, ReadAloudStatus];
   "pdf.readAloud.control": [{ action: "playPause" | "next" | "previous" | "stop" | "rate"; rate?: number | null }, ReadAloudStatus];
   "pdf.readAloud.status": [Empty, ReadAloudStatus];
   "pdf.readAloud.voices": [Empty, { voices: ReadAloudVoice[] }];

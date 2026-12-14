@@ -29,6 +29,7 @@ key_plugin::register! {
         "native_open_buffer", "native_render", "native_cancel_render", "native_text", "native_search",
         "native_hibernate", "native_close", "pdf_engine", "pdf_export_annotated",
         "read_aloud_start", "read_aloud_control", "read_aloud_status", "read_aloud_voices",
+        "read_aloud_set_command",
     ],
     start: Pdf::start,
     // Read Aloud (read_aloud.rs): the reader's sentences spoken by the system (key-speech).
@@ -224,6 +225,7 @@ impl Instance for Pdf {
             "read_aloud_control" => self.read_aloud.control(args).map(Payload::Json),
             "read_aloud_status" => Ok(Payload::Json(self.read_aloud.status())),
             "read_aloud_voices" => Ok(Payload::Json(read_aloud::ReadAloud::voices())),
+            "read_aloud_set_command" => self.read_aloud.set_command(args).map(Payload::Json),
             _ => return None,
         })
     }

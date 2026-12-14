@@ -61345,7 +61345,7 @@
       "post": {
         "operationId": "pdf.readAloud.start",
         "summary": "Read aloud",
-        "description": "Read a reader's text aloud with the system's speech (or the user's own speech command), sentence by sentence, from an item and UTF-16 offset or from the top. items are reading mode's items (key-reflow); figures, tables, equations and algorithms are never read; skip leaves out headings, footnotes, line numbers, and citations with the reference list. Replaces any reading in progress.",
+        "description": "Read a reader's text aloud with the system's speech (or the user's configured speech command), sentence by sentence, from an item and UTF-16 offset or from the top. items are reading mode's items (key-reflow); figures, tables, equations and algorithms are never read; skip leaves out headings, footnotes, line numbers, and citations with the reference list. Replaces any reading in progress.",
         "tags": [
           "pdf"
         ],
@@ -61367,12 +61367,6 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
-                  "command": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
                   "from": {
                     "properties": {
                       "item": {

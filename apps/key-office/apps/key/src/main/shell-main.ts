@@ -16,6 +16,7 @@ import {
   dialog,
   Menu,
   screen,
+  session,
   shell as systemShell,
   clipboard,
   nativeImage,
@@ -35,6 +36,7 @@ import { kernel, type KernelClient } from "./kernel/client";
 import type { EventBus } from "./kernel/bus";
 import type { NativePluginStates } from "./kernel/native-plugins";
 import { registerKernelIpc } from "./kernel/ipc";
+import { isLockedDownSession } from "./plugin-runtime/sandbox";
 import { registerThemeIpc, type ThemeService } from "./themes";
 import { appInfo, type AppSettingsStore } from "./app-settings";
 import { SpellingService, spellingEnv } from "./spelling";
@@ -3994,6 +3996,7 @@ function early(lent: KernelEarly): ShellHooks {
     frontContents: () => (liveShells().length ? focusedShell() : undefined)?.window.webContents,
     focusedWorkspace: () => focusedShell()?.workspaceId,
     openWorkspaces: () => liveShells().map((w) => w.workspaceId).filter((id): id is string => !!id),
+    ownsAppSurface: (sender) => Boolean(shellBySender(sender) || [...views.values()].some((v) => v.kind !== "web" && v.view?.webContents.id === sender)),
     /** The frontmost workspace window, brought forward (one is opened when none is): where a
      *  client's call of a `shellOnly` action runs. */
     frontWindow: (): number => {
@@ -4044,6 +4047,7 @@ async function start(services: KernelServices): Promise<unknown> {
     changed: () => {
       for (const v of views.values()) if (v.findPdf && v.pdfFor) void findPdfLandedSnapshot(v);
     },
+    readAloudCommand: () => appSettings.get().reader.readAloud.command,
   } satisfies FindPdfAppServices);
   void tempPdfs.list().catch(() => undefined);
   browserService = new BrowserService((id) => tempPdfs.incomingPath(id), {
@@ -4142,23 +4146,75 @@ async function start(services: KernelServices): Promise<unknown> {
     Object.assign(globalThis, {
       keyBrowser: { service: browserService, temp: tempPdfs, clean: cleanTempPdfs, network: (name: string | null) => (simulateNetwork(name), proxyService?.refreshNetwork()) },
     });
+  // Harden Key's defaultSession: deny device/display/media prompts, allow clipboard only for app pages,
+  // and set a baseline CSP on Key's own renderer documents.
+  const isAppOrigin = (url: string) => {
+    if (url.startsWith("file://")) return true;
+    const devUrl = process.env.ELECTRON_RENDERER_URL;
+    if (!devUrl) return false;
+    try {
+      return new URL(url).origin === new URL(devUrl).origin;
+    } catch {
+      return false;
+    }
+  };
+  const DEFAULT_ALLOWED_PERMISSIONS = new Set(["clipboard-read", "clipboard-sanitized-write"]);
+  session.defaultSession.setPermissionRequestHandler((contents, permission, callback) => {
+    callback(DEFAULT_ALLOWED_PERMISSIONS.has(permission) && isAppOrigin(contents.getURL()));
+  });
+  session.defaultSession.setPermissionCheckHandler((_contents, permission, requestingOrigin) => {
+    return DEFAULT_ALLOWED_PERMISSIONS.has(permission) && isAppOrigin(requestingOrigin);
+  });
+  session.defaultSession.setDevicePermissionHandler(() => false);
+  session.defaultSession.setDisplayMediaRequestHandler((_request, callback) => callback({}));
+  const devMode = !app.isPackaged && !!process.env.ELECTRON_RENDERER_URL;
+  const appCsp = [
+    "default-src 'self' key-media: data: blob:",
+    `script-src 'self' 'wasm-unsafe-eval'${devMode ? " 'unsafe-inline'" : ""}`,
+    "style-src 'self' 'unsafe-inline' key-media:",
+    "img-src 'self' key-media: data: blob: https: http:",
+    "media-src 'self' key-media: data: blob: https: http:",
+    "font-src 'self' key-media: data:",
+    "worker-src 'self' blob:",
+    "frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com blob: data:",
+    `connect-src 'self' key-media: data: blob: https://www.youtube.com https://vimeo.com${devMode ? " ws://localhost:* http://localhost:* ws://127.0.0.1:* http://127.0.0.1:*" : ""}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join("; ");
+  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    if (details.resourceType !== "mainFrame" || !isAppOrigin(details.url)) return callback({});
+    const headers = { ...(details.responseHeaders ?? {}) };
+    if (!Object.keys(headers).some((k) => k.toLowerCase() === "content-security-policy")) {
+      headers["Content-Security-Policy"] = [appCsp];
+    }
+    callback({ responseHeaders: headers });
+  });
   // Pages of the app itself (the shell, readers, editors) never become browsers: a link
   // they open, or follow away from the app, opens as a browser tab.
   app.on("web-contents-created", (_event, contents) => {
-    if (creatingPage() || contents.session === browserSession()) return;
+    contents.on("will-attach-webview", (event) => event.preventDefault());
+    if (creatingPage() || contents.session === browserSession() || isLockedDownSession(contents.session)) return;
     contents.setWindowOpenHandler(({ url }) => {
       openLink(url);
       return { action: "deny" };
     });
     contents.on("will-navigate", (event) => {
-      if (!webUrl(event.url)) return;
-      try {
-        if (new URL(contents.getURL()).origin === new URL(event.url).origin) return;
-      } catch {
-        /* no page yet */
+      const current = contents.getURL();
+      if (!current || current === "about:blank") return;
+      if (webUrl(event.url)) {
+        try {
+          if (new URL(current).origin === new URL(event.url).origin) return;
+        } catch {
+          /* no page yet */
+        }
+        event.preventDefault();
+        openLink(event.url);
+        return;
       }
+      // Allow in-page hash navigation on the same loaded local file.
+      if (event.url.startsWith("file://") && current.startsWith("file://") && event.url.split("#")[0] === current.split("#")[0]) return;
       event.preventDefault();
-      openLink(event.url);
     });
   });
   const cleanupEvery = Math.max(1000, Math.min(60 * 60_000, (Number(process.env.KEY_BROWSER_TEMP_TTL_MS) || DEFAULT_TTL) / 2));
@@ -4662,6 +4718,8 @@ async function start(services: KernelServices): Promise<unknown> {
     if (JSON.stringify(before.linkPlacement) !== JSON.stringify(next.linkPlacement)) emit("link-placement-changed", next.linkPlacement);
     if (JSON.stringify(before.reader) !== JSON.stringify(next.reader))
       for (const view of views.values()) if (view.kind !== "web") view.view?.webContents.send("reader-settings-changed", next.reader);
+    if (before.reader.readAloud.command !== next.reader.readAloud.command && appPlugins.isActive("org.key.pdf"))
+      void registry.broadcast("read_aloud_set_command", { command: next.reader.readAloud.command || null }).catch(() => {});
     // Every view shows the same tips (explain.tsx keeps a copy).
     if (JSON.stringify(before.tips) !== JSON.stringify(next.tips)) emit("tips-changed", next.tips);
     if (!before.zoteroSync && next.zoteroSync) void syncZotero(true);

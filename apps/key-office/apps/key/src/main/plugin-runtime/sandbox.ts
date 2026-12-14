@@ -22,8 +22,16 @@ const WORKER_CSP = `default-src 'none'; script-src ${POOL_ORIGIN}; worker-src 'n
 const response = (body: string, type: string, csp: string) =>
   new Response(body, { headers: { "content-type": `${type}; charset=utf-8`, "content-security-policy": csp, "x-content-type-options": "nosniff", "cache-control": "no-store", "cross-origin-resource-policy": "same-origin" } });
 
+const lockedDownSessions = new WeakSet<Session>();
+
+/** Whether `ses` was locked down for a plugin sandbox pool or plugin webview. */
+export function isLockedDownSession(ses: Session): boolean {
+  return lockedDownSessions.has(ses);
+}
+
 /** Locks a session down to its own scheme: no network, no permissions, no downloads. */
 export function lockDownSession(ses: Session, allowed: (url: string) => boolean) {
+  lockedDownSessions.add(ses);
   ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
   ses.setPermissionCheckHandler(() => false);
   ses.setDevicePermissionHandler(() => false);

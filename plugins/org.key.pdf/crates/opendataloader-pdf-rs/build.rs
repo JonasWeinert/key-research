@@ -5,9 +5,27 @@ use std::process::Command;
 
 const PDFIUM_RELEASE_TAG: &str = "chromium/7834";
 
+fn sha256_file(path: &Path) -> Option<String> {
+    let output = if cfg!(target_os = "macos") {
+        Command::new("shasum").args(["-a", "256"]).arg(path).output().ok()?
+    } else if cfg!(target_os = "windows") {
+        Command::new("certutil").args(["-hashfile"]).arg(path).arg("SHA256").output().ok()?
+    } else {
+        Command::new("sha256sum").arg(path).output().ok()?
+    };
+    if !output.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    text.split_whitespace()
+        .find(|token| token.len() == 64 && token.bytes().all(|b| b.is_ascii_hexdigit()))
+        .map(str::to_ascii_lowercase)
+}
+
 fn main() {
     println!("cargo:rerun-if-env-changed=PDFIUM_SKIP_DOWNLOAD");
     println!("cargo:rerun-if-env-changed=PDFIUM_LIB_PATH");
+    println!("cargo:rerun-if-env-changed=PDFIUM_SHA256");
     println!("cargo:rerun-if-changed=build.rs");
 
     if let Ok(path) = env::var("PDFIUM_LIB_PATH") {
@@ -46,6 +64,18 @@ fn main() {
     if !downloaded {
         println!("cargo:warning=PDFium download failed; set PDFIUM_LIB_PATH");
         return;
+    }
+    let expected = env::var("PDFIUM_SHA256").ok().map(|s| s.trim().to_ascii_lowercase());
+    match (expected, sha256_file(&archive)) {
+        (Some(expected), Some(actual)) if actual == expected => {}
+        (Some(expected), actual) => {
+            println!("cargo:warning=PDFium archive SHA-256 mismatch (expected {expected}, got {:?}); refusing to unpack", actual);
+            return;
+        }
+        (None, _) => {
+            println!("cargo:warning=PDFIUM_SHA256 not set; skipping unverified PDFium archive unpack (set PDFIUM_LIB_PATH or PDFIUM_SHA256)");
+            return;
+        }
     }
     let unpacked = Command::new("tar")
         .arg("-xzf")

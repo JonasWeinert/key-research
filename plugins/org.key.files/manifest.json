@@ -772,6 +772,7 @@
         "title": "Run a file",
         "description": "Run an explicit linked file in the chosen or remembered environment in a new terminal session, remembering the environment. Returns the session and the plan.",
         "mutates": true,
+        "personOnly": true,
         "params": {
           "additionalProperties": false,
           "properties": {
@@ -850,6 +851,7 @@
         "title": "Open a terminal",
         "description": "Open the user's shell in a new terminal session in a directory (dir, relative, default the root) of an explicit connected folder, cols × rows (default 80 × 24). Returns the session.",
         "mutates": true,
+        "personOnly": true,
         "params": {
           "additionalProperties": false,
           "properties": {
@@ -911,6 +913,7 @@
         "title": "Type into a terminal",
         "description": "Send text to an explicit terminal session of this workspace.",
         "mutates": true,
+        "personOnly": true,
         "params": {
           "additionalProperties": false,
           "properties": {

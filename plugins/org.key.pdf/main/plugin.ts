@@ -20,8 +20,14 @@ const plugin: MainPlugin = {
     const { ReaderFileWatch } = await import("./reader-file-watch");
     const readerFiles = new ReaderFileWatch();
     context.provide(READER_FILES_SEAM, readerFiles satisfies ReaderFilesService);
+    const readAloudRequest = () =>
+      app.readAloudCommand ? { command: "read_aloud_set_command", args: { command: app.readAloudCommand() || null } } : undefined;
+    const offPrelude = context.hostPrelude(readAloudRequest);
+    const initialCommand = readAloudRequest();
+    if (initialCommand) void context.broadcast(initialCommand.command, initialCommand.args).catch(() => undefined);
     return {
       async stop() {
+        offPrelude();
         readerFiles.forgetAll();
       },
     };

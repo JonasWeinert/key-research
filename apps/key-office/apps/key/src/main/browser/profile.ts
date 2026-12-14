@@ -7,6 +7,20 @@ import { browserUserAgent, looksLikePdf } from "./urls";
 export const BROWSER_PARTITION = "persist:key-browser";
 /** Permissions a page gets without asking; everything else is refused. */
 const ALLOWED = new Set(["fullscreen", "clipboard-sanitized-write", "storage-access", "top-level-storage-access"]);
+/** Sites whose editors paste through the async clipboard (their Paste menu items, Overleaf's
+ *  paste with formatting): Google Docs and Overleaf, and no other page, may read it. */
+const CLIPBOARD_READ_HOSTS = ["docs.google.com", "overleaf.com"];
+export function mayReadClipboard(url: string | undefined): boolean {
+  try {
+    const u = new URL(url ?? "");
+    return u.protocol === "https:" && CLIPBOARD_READ_HOSTS.some((host) => u.hostname === host || u.hostname.endsWith(`.${host}`));
+  } catch {
+    return false;
+  }
+}
+export function pagePermitted(permission: string, url: string | undefined): boolean {
+  return ALLOWED.has(permission) || (permission === "clipboard-read" && mayReadClipboard(url));
+}
 /** Bot-check cookies (Cloudflare's) are left exactly as the check sets them. */
 const CHALLENGE_COOKIE = /^(__cf|cf_|__cflb|_cfuvid)/i;
 
@@ -61,8 +75,8 @@ export function browserSession(): Session {
   // Chromium sends it: overriding it here does not reach `navigator.languages`, and a header
   // that disagrees with the page's languages is itself what bot checks look for.
   ses.setUserAgent(browserUserAgent(app.userAgentFallback, app.getName(), app.getVersion()));
-  ses.setPermissionRequestHandler((_contents, permission, callback) => callback(ALLOWED.has(permission)));
-  ses.setPermissionCheckHandler((_contents, permission) => ALLOWED.has(permission));
+  ses.setPermissionRequestHandler((contents, permission, callback, details) => callback(pagePermitted(permission, details.requestingUrl || contents?.getURL())));
+  ses.setPermissionCheckHandler((_contents, permission, requestingOrigin) => pagePermitted(permission, requestingOrigin));
   ses.setDevicePermissionHandler(() => false);
   ses.setDisplayMediaRequestHandler((_request, callback) => callback({}));
   // Bluetooth, HID, serial, USB: never chosen on a page's behalf.

@@ -17,6 +17,7 @@ interface DocxBridge {
 const docxBridge = () => (window as unknown as { key?: { docx?: DocxBridge } }).key?.docx;
 
 let port: Promise<MessagePort> | undefined;
+let cancelConnect: (() => void) | undefined;
 let nextId = 1;
 const pending = new Map<number, Pending>();
 const listeners = new Set<(event: KeyDocxEvent) => void>();
@@ -28,10 +29,16 @@ function connect(): Promise<MessagePort> {
     const onMessage = (event: MessageEvent) => {
       if (event.source !== window || (event.data as { type?: unknown })?.type !== "key:docx-port" || !event.ports[0]) return;
       window.removeEventListener("message", onMessage);
+      cancelConnect = undefined;
       const channel = event.ports[0];
       channel.onmessage = (message) => receive(message.data, channel);
       channel.start();
       resolve(channel);
+    };
+    cancelConnect = () => {
+      window.removeEventListener("message", onMessage);
+      cancelConnect = undefined;
+      reject(new Error("Office is turned off"));
     };
     window.addEventListener("message", onMessage);
     bridge.connect();
@@ -61,6 +68,7 @@ function receive(data: unknown, channel: MessagePort) {
 export function resetDocxTransport(): void {
   const was = port;
   port = undefined;
+  cancelConnect?.();
   void was?.then((channel) => channel.close(), () => undefined);
   for (const [id, waiting] of pending) {
     pending.delete(id);

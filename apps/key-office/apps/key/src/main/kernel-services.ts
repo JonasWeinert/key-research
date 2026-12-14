@@ -53,6 +53,8 @@ export interface ShellHooks {
   followSharedFiles(workspaceId: string): unknown;
   /** The shell's `ui.*` actions (main/actions-ui.ts). */
   ui: NonNullable<ActionHosts["ui"]>;
+  /** Whether `senderId` is an internal Key shell, page window, or non-web tab view. */
+  ownsAppSurface?(senderId: number): boolean;
 }
 
 /** The kernel's services, running, handed to the shell once the app is ready. */

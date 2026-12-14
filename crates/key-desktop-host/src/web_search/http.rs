@@ -329,11 +329,13 @@ fn parse_http(raw: &[u8]) -> Option<Response> {
     Some(Response { status, headers, body })
 }
 
+const MAX_RETRY_AFTER_SECS: f64 = 86_400.0;
+
 /// Retry-After as seconds or an HTTP date (IMF-fixdate).
 pub fn parse_retry_after(value: Option<&str>, now: SystemTime) -> Option<Duration> {
     let value = value?.trim();
     if let Ok(seconds) = value.parse::<f64>() {
-        return Some(Duration::from_secs_f64(seconds.max(0.0)));
+        return seconds.is_finite().then(|| Duration::from_secs_f64(seconds.clamp(0.0, MAX_RETRY_AFTER_SECS)));
     }
     // "Sun, 06 Nov 1994 08:49:37 GMT"
     let parts: Vec<&str> = value.split_whitespace().collect();
@@ -343,14 +345,18 @@ pub fn parse_retry_after(value: Option<&str>, now: SystemTime) -> Option<Duratio
     let hms: Vec<i64> = time.split(':').map(|p| p.parse().ok()).collect::<Option<_>>()?;
     let [h, m, s] = hms.as_slice() else { return None };
     // Days from the civil date (Howard Hinnant's algorithm).
-    let (y, mo) = if month <= 2 { (year - 1, month + 9) } else { (year, month - 3) };
+    let (y, mo) = if month <= 2 { (year.checked_sub(1)?, month + 9) } else { (year, month - 3) };
     let era = y.div_euclid(400);
     let yoe = y - era * 400;
     let doy = (153 * mo + 2) / 5 + day - 1;
-    let days = era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468;
-    let at = days * 86400 + h * 3600 + m * 60 + s;
-    let now = now.duration_since(UNIX_EPOCH).ok()?.as_secs() as i64;
-    Some(Duration::from_secs((at - now).max(0) as u64))
+    let days = era.checked_mul(146097)?
+        .checked_add(yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468)?;
+    let at = days.checked_mul(86400)?
+        .checked_add(h.checked_mul(3600)?)?
+        .checked_add(m.checked_mul(60)?)?
+        .checked_add(*s)?;
+    let now = i64::try_from(now.duration_since(UNIX_EPOCH).ok()?.as_secs()).ok()?;
+    Some(Duration::from_secs(at.saturating_sub(now).clamp(0, MAX_RETRY_AFTER_SECS as i64) as u64))
 }
 
 /// Why a provider gave no answer. `transient` errors are worth another try.
@@ -553,6 +559,11 @@ mod tests {
         assert_eq!(parse_retry_after(Some("3"), now), Some(Duration::from_secs(3)));
         assert_eq!(parse_retry_after(Some("Thu, 01 Jan 1970 00:00:10 GMT"), now), Some(Duration::from_secs(6)));
         assert_eq!(parse_retry_after(None, now), None);
+        assert_eq!(parse_retry_after(Some("inf"), now), None);
+        assert_eq!(parse_retry_after(Some("NaN"), now), None);
+        assert_eq!(parse_retry_after(Some("-5"), now), Some(Duration::ZERO));
+        assert_eq!(parse_retry_after(Some("1e300"), now), Some(Duration::from_secs(86_400)));
+        assert_eq!(parse_retry_after(Some("Thu, 01 Jan 9999999999999999 00:00:10 GMT"), now), None);
     }
 
     #[test]

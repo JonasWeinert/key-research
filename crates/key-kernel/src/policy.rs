@@ -365,13 +365,16 @@ pub(crate) fn decide_granted(call: &Call, grant: &Grant, name: &str, params: &Va
     {
         return refuse(403, "scope_denied", "Workspace is outside this client's grant");
     }
-    // Malformed parameters reach the executor for its original error. An action without
-    // facts is checked as a read; an unknown name then gets the executor's own error.
-    let Value::Object(p) = params else { return Verdict::Allow };
+    let Value::Object(p) = params else {
+        return refuse(400, "invalid_params", "Parameters must be an object");
+    };
     let unknown = Facts::default();
     let facts = facts.unwrap_or(&unknown);
     if let Some(reason) = grant_refusal(grant, name, facts) {
         return refuse(403, "scope_denied", reason);
+    }
+    if name == "pdf.readAloud.start" && p.get("command").is_some_and(|v| !v.is_null()) {
+        return refuse(403, "scope_denied", "External callers cannot supply a read-aloud command");
     }
     if let (Some(ws), Some(Value::String(own))) = (workspace, p.get("workspaceId"))
         && own != ws
@@ -411,6 +414,9 @@ pub(crate) fn decide_granted(call: &Call, grant: &Grant, name: &str, params: &Va
     if route == Some(Route::Office)
         && let Some(v) = office_refusal(grant, workspace.unwrap_or(""), name, p, call.facts.document.as_ref(), matches!(call.caller, Caller::Agent { .. }))
     {
+        return v;
+    }
+    if let Some(v) = host_path_refusal(call, grant, name, p) {
         return v;
     }
     if call.confirmed {
@@ -501,6 +507,48 @@ pub fn plugin_data_verdict(call: &Call, name: &str, params: &Value, manifest: Op
     Some(Verdict::Allow)
 }
 
+/// Confines host filesystem path arguments on library and PDF actions to `grant.file_roots`,
+/// and blocks sandboxed plugins from passing host paths at all.
+fn host_path_refusal(call: &Call, grant: &Grant, name: &str, p: &serde_json::Map<String, Value>) -> Option<Verdict> {
+    let (keys, output): (&[&str], bool) = match name {
+        "library.import.files" => (&["paths"], false),
+        "library.source.attachFile" => (&["path", "carryFrom"], false),
+        "library.source.addFullText" | "library.folder.link" | "library.bibFile.link" => (&["path"], false),
+        "library.web.clipImport" | "library.web.preview" | "library.web.save" | "library.web.metadata" | "library.web.applyMetadata" => (&["htmlPath"], false),
+        "library.web.attachFullText" => (&["path", "htmlPath"], false),
+        "library.export.markdown.render" | "pdf.export.annotated" => (&["path"], true),
+        _ => return None,
+    };
+    let mut paths = Vec::new();
+    for key in keys {
+        match p.get(*key) {
+            None | Some(Value::Null) => {}
+            Some(Value::String(s)) => paths.push(s.as_str()),
+            Some(Value::Array(items)) => {
+                for item in items {
+                    let Some(s) = item.as_str() else {
+                        return Some(refuse(400, "invalid_params", format!("{key} must contain file path strings")));
+                    };
+                    paths.push(s);
+                }
+            }
+            Some(_) => return Some(refuse(400, "invalid_params", format!("{key} must be a file path"))),
+        }
+    }
+    if paths.is_empty() {
+        return None;
+    }
+    if matches!(call.caller, Caller::Plugin { .. }) {
+        return Some(refuse(403, "scope_denied", "A plugin cannot pass host filesystem paths"));
+    }
+    for path in paths {
+        if let Err(e) = confine(path, &grant.file_roots, output) {
+            return Some(refuse(403, "scope_denied", e));
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod plugin_data_grant_tests {
     use super::*;
@@ -513,5 +561,75 @@ mod plugin_data_grant_tests {
             assert!(plugin_namespace_refusal(&grant(rule), "plugin.data.record.get", &params).is_none(), "{rule}");
         }
         assert!(plugin_namespace_refusal(&grant("plugin.data.org.other.*"), "plugin.data.record.get", &params).is_some());
+    }
+
+    #[test]
+    fn non_object_params_and_external_read_aloud_command_are_refused() {
+        let call = Call {
+            caller: Caller::Api { client_id: "c1".into() },
+            grant: None,
+            action: "library.summary.get".into(),
+            params: Value::Null,
+            workspace_id: Some("w1".into()),
+            spec: None,
+            facts: CallFacts::default(),
+            confirmed: false,
+            grant_scope: None,
+            via: None,
+        };
+        let grant = Grant::person();
+        assert!(matches!(
+            decide_granted(&call, &grant, "library.summary.get", &Value::Null, None, None),
+            Verdict::Refuse { status: 400, .. }
+        ));
+        let cmd_params = serde_json::json!({ "workspaceId": "w1", "reader": "r", "items": [], "command": "id" });
+        assert!(matches!(
+            decide_granted(&call, &grant, "pdf.readAloud.start", &cmd_params, None, None),
+            Verdict::Refuse { status: 403, .. }
+        ));
+    }
+
+    #[test]
+    fn library_and_pdf_host_paths_are_confined_to_file_roots() {
+        let allowed = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let allowed_root = std::fs::canonicalize(allowed.path()).unwrap();
+        let ok_file = allowed_root.join("page.html");
+        let bad_file = outside.path().join("secret.html");
+        std::fs::write(&ok_file, "<html/>").unwrap();
+        std::fs::write(&bad_file, "secret").unwrap();
+
+        let api_call = Call {
+            caller: Caller::Api { client_id: "c1".into() },
+            grant: None,
+            action: "library.web.metadata".into(),
+            params: Value::Null,
+            workspace_id: Some("w1".into()),
+            spec: None,
+            facts: CallFacts::default(),
+            confirmed: false,
+            grant_scope: None,
+            via: None,
+        };
+        let grant = Grant { file_roots: vec![allowed_root.to_string_lossy().into()], ..Grant::person() };
+        let ok_params = serde_json::json!({ "workspaceId": "w1", "url": "https://example.org", "htmlPath": ok_file });
+        let bad_params = serde_json::json!({ "workspaceId": "w1", "url": "https://example.org", "htmlPath": bad_file });
+        assert_eq!(decide_granted(&api_call, &grant, "library.web.metadata", &ok_params, None, None), Verdict::Allow);
+        assert!(matches!(
+            decide_granted(&api_call, &grant, "library.web.metadata", &bad_params, None, None),
+            Verdict::Refuse { status: 403, .. }
+        ));
+
+        let export_bad = serde_json::json!({ "workspaceId": "w1", "path": outside.path().join("out.pdf") });
+        assert!(matches!(
+            decide_granted(&api_call, &grant, "pdf.export.annotated", &export_bad, None, None),
+            Verdict::Refuse { status: 403, .. }
+        ));
+
+        let plugin_call = Call { caller: Caller::Plugin { plugin_id: "org.example.p".into() }, ..api_call };
+        assert!(matches!(
+            decide_granted(&plugin_call, &Grant::person(), "library.web.metadata", &ok_params, None, None),
+            Verdict::Refuse { status: 403, .. }
+        ));
     }
 }

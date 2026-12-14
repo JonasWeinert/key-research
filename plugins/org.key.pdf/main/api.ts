@@ -20,6 +20,8 @@ export interface FindPdfAppServices {
   invoke: Invoke;
   /** An attempt's snapshot was kept: the banners over its tabs say so. */
   changed(): void;
+  /** The user's configured Read Aloud speech command (for host preludes). */
+  readAloudCommand?: () => string;
 }
 
 /** `org.key.pdf.findPages`: Find PDF's pages while PDF is on. */

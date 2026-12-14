@@ -106,6 +106,7 @@ let stopping: Promise<void> | undefined;
 let stopped = false;
 let kernelClientRef: KernelClient | undefined;
 let registryRef: Registry | undefined;
+let wasmHostRef: WasmPluginHost | undefined;
 // Plugin themes (K10): the kernel keeps the choice; every Key window applies it live.
 const themes = new ThemeService({
   kernel: () => kernelClientRef,
@@ -126,6 +127,7 @@ app.on("will-quit", (event) => {
     stopping ??= Promise.race([
       (async () => {
         if (appPlugins.running) await appPlugins.stop().catch(() => undefined);
+        await wasmHostRef?.stop().catch(() => undefined);
         await Promise.resolve(kernelClientRef?.shutdown()).catch(() => undefined);
       })(),
       new Promise<void>((done) => setTimeout(done, QUIT_DEADLINE_MS).unref()),
@@ -135,7 +137,7 @@ app.on("will-quit", (event) => {
     });
     return;
   }
-  if (!shell.windows().length) registryRef?.close();
+  registryRef?.close();
 });
 if (!app.requestSingleInstanceLock()) app.quit();
 else
@@ -354,13 +356,14 @@ else
         log: (pluginId, level, message) => console.log(`[plugin ${pluginId}] ${level}: ${message}`),
         crashed: (pluginId, message, quarantined) => notify("error", quarantined ? `${pluginId} stopped after crashing repeatedly.` : `${pluginId} stopped with an error.`, message),
       });
+      wasmHostRef = wasmHost;
       upgradeRuntimes.push(wasmHost);
       if (wasmHost.available()) void wasmHost.start().then(({ plugins, issues }) => {
         wasmManifests = plugins.map((p) => p.manifest as BrowserManifest); for (const issue of issues) console.error(`[plugins] ${issue}`);
         // The developer flag is the person's allowance for the packages it names (Q10).
         for (const { id } of pinnedDev.load) if (!installedIds.has(id)) void kernelClient.enable(id).catch((error) => console.error(`[plugins] ${id} could not be turned on: ${error instanceof Error ? error.message : error}`));
       }).catch((error) => console.error(`[plugins] The WASM plugin host could not start: ${error instanceof Error ? error.message : error}`));
-      app.on("will-quit", () => void wasmHost?.stop());
+      const isAppSurface = (senderId: number) => shell.ownsAppSurface?.(senderId) ?? true;
       // WASM plugins' kit surfaces (world `ui-plugin`) in Key's own UI, beside JS plugins' ones.
       const wasmSurfaces = new WasmSurfaces(wasmHost);
       const devPlugins = devPackages.flatMap((p) => (p.kind === "jsWorker" ? [p.plugin] : []));
@@ -382,12 +385,13 @@ else
           net: { fetch: (pluginId, request) => wasmHost ? wasmHost.net.fetch(pluginId, request) : Promise.resolve({ ok: false as const, code: "target_unavailable", message: "Key's network service for plugins is not running" }) },
           publish: (pluginId, events) => ledger.events.publish(events, { kind: "plugin", pluginId }),
           wasm: wasmSurfaces,
+          isShell: isAppSurface,
         }, plugins);
         connectKernel(pluginHost.runtime, gate, ledger, { enable: plugins.map((p) => p.manifest.id).filter((id) => !installedIds.has(id)) });
         const runtime = pluginHost.runtime;
         upgradeRuntimes.push({ owns: (id) => runtime.manifest(id) !== undefined, upgradeRecord: (id, version, value) => runtime.upgradeRecord(id, version, value) });
         if (testMode) (globalThis as { __keyPlugins?: unknown }).__keyPlugins = pluginHost;
-      } else wasmSurfaceIpc(wasmSurfaces);
+      } else wasmSurfaceIpc(wasmSurfaces, isAppSurface);
       // App settings (app-settings.json), for the shell and the services it starts.
       const appSettings = new AppSettingsStore(join(app.getPath("userData"), "app-settings.json"));
       await appSettings.load();

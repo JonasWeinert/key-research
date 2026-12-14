@@ -114,17 +114,21 @@ export function windowSinks(forget: (sink: SurfaceSink) => void): (contents: Web
 
 /** The shell's plugin-surface IPC when no JS plugin runs (no developer folders): WASM plugins'
  *  surfaces only. With JS plugins, startPluginHost routes WASM surfaces here itself. */
-export function wasmSurfaceIpc(wasm: WasmSurfaces): void {
+export function wasmSurfaceIpc(wasm: WasmSurfaces, isShell?: (senderId: number) => boolean): void {
   const sinkOf = windowSinks((sink) => wasm.forget(sink));
   const str = (v: unknown, max = 512) => typeof v === "string" && v.length > 0 && v.length <= max;
   const json = (v: unknown) => { try { return JSON.parse(JSON.stringify(v ?? null)); } catch { return null; } };
-  ipcMain.handle("plugin-ui:plugins", () => wasm.summaries());
-  ipcMain.on("plugin-ui:mount", (event, surface, pluginId, render, props) => {
-    if (str(surface) && str(pluginId) && str(render)) void wasm.mount(surface, pluginId, render, json(props), sinkOf(event.sender));
+  const allowed = (sender: WebContents) => !isShell || isShell(sender.id);
+  ipcMain.handle("plugin-ui:plugins", (event) => {
+    if (!allowed(event.sender)) throw Error("Only a workspace shell may use plugin UI");
+    return wasm.summaries();
   });
-  ipcMain.on("plugin-ui:update", (event, surface, props) => { if (str(surface)) wasm.update(surface, sinkOf(event.sender), json(props)); });
-  ipcMain.on("plugin-ui:unmount", (event, surface) => { if (str(surface)) wasm.unmount(surface, sinkOf(event.sender)); });
+  ipcMain.on("plugin-ui:mount", (event, surface, pluginId, render, props) => {
+    if (allowed(event.sender) && str(surface) && str(pluginId) && str(render)) void wasm.mount(surface, pluginId, render, json(props), sinkOf(event.sender));
+  });
+  ipcMain.on("plugin-ui:update", (event, surface, props) => { if (allowed(event.sender) && str(surface)) wasm.update(surface, sinkOf(event.sender), json(props)); });
+  ipcMain.on("plugin-ui:unmount", (event, surface) => { if (allowed(event.sender) && str(surface)) wasm.unmount(surface, sinkOf(event.sender)); });
   ipcMain.on("plugin-ui:event", (event, surface, handler, args) => {
-    if (str(surface) && str(handler, 128) && Array.isArray(args)) void wasm.event(surface, sinkOf(event.sender), handler, json(args));
+    if (allowed(event.sender) && str(surface) && str(handler, 128) && Array.isArray(args)) void wasm.event(surface, sinkOf(event.sender), handler, json(args));
   });
 }

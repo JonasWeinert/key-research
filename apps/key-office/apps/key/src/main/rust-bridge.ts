@@ -617,7 +617,7 @@ export class RustHost {
     this.child = undefined;
     clearInterval(this.watchdog);
     child?.stdin.destroy();
-    child?.kill();
+    if (child) terminateChild(child);
     for (const request of [...this.queue, ...this.pending.values()]) {
       clearTimeout(request.timer);
       if (!request.abandoned) this.settle(request, undefined, error);
@@ -659,8 +659,8 @@ export class RustHost {
     this.fail(new Error(`${this.label} closed`));
   }
   /** Ends the process the clean way: its input closes, so it finishes what it is writing and
-   *  exits by itself; killed only after `timeoutMs`. Takes no more calls. Answers whether it
-   *  ended by itself (exit code 0). */
+   *  exits by itself; killed only after `timeoutMs` (escalating to SIGKILL). Takes no more calls.
+   *  Answers whether it ended by itself (exit code 0). */
   shutdown(timeoutMs = 5000): Promise<boolean> {
     const child = this.child;
     this.closed = true;
@@ -668,21 +668,62 @@ export class RustHost {
       this.fail(new Error(`${this.label} closed`));
       return Promise.resolve(true);
     }
+    if (child.exitCode !== null || child.signalCode !== null) {
+      return Promise.resolve(child.exitCode === 0);
+    }
     return new Promise((resolve) => {
       let killed = false;
-      const timer = setTimeout(() => {
-        killed = true;
-        child.kill();
-      }, timeoutMs);
-      child.once("exit", (code) => {
+      let settled = false;
+      let killTimer: ReturnType<typeof setTimeout> | undefined;
+      const settle = (ok: boolean) => {
+        if (settled) return;
+        settled = true;
         clearTimeout(timer);
-        resolve(!killed && code === 0);
-      });
+        if (killTimer) clearTimeout(killTimer);
+        child.removeListener("exit", onExit);
+        child.removeListener("error", onError);
+        resolve(ok);
+      };
+      const escalate = () => {
+        killed = true;
+        terminateChild(child);
+        killTimer = setTimeout(() => settle(false), KILL_GRACE_MS + 500);
+        killTimer.unref();
+      };
+      const onExit = (code: number | null) => settle(!killed && code === 0);
+      const onError = () => settle(false);
+      const timer = setTimeout(escalate, timeoutMs);
+      timer.unref();
+      child.once("exit", onExit);
+      child.once("error", onError);
       try {
         child.stdin.end();
       } catch {
-        child.kill();
+        escalate();
       }
     });
   }
+}
+
+const KILL_GRACE_MS = 2000;
+
+/** Sends SIGTERM, escalating to SIGKILL if the child is still alive after `graceMs`. */
+function terminateChild(child: ChildProcessWithoutNullStreams, graceMs = KILL_GRACE_MS): void {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  try {
+    child.kill("SIGTERM");
+  } catch {
+    return;
+  }
+  const force = setTimeout(() => {
+    if (child.exitCode === null && child.signalCode === null) {
+      try {
+        child.kill("SIGKILL");
+      } catch {}
+    }
+  }, graceMs);
+  force.unref();
+  const clear = () => clearTimeout(force);
+  child.once("exit", clear);
+  child.once("error", clear);
 }

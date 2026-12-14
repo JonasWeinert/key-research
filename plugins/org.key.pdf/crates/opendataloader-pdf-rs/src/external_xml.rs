@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::io::Read;
 use std::path::Path;
+use std::time::Duration;
 
 use anyhow::{Context, Result};
 use lopdf::{Document as LoDocument, Object};
@@ -343,11 +344,18 @@ fn fetch_ncbi(
     Ok(())
 }
 
+const MAX_XML_RESPONSE_BYTES: u64 = 32 * 1024 * 1024;
+
 fn fetch_to(url: &str, path: &Path, refresh: bool) -> Result<bool> {
     if path.exists() && !refresh {
         return Ok(true);
     }
-    let response = ureq::get(url)
+    let agent = ureq::AgentBuilder::new()
+        .timeout_connect(Duration::from_secs(30))
+        .timeout_read(Duration::from_secs(30))
+        .build();
+    let response = agent
+        .get(url)
         .set("User-Agent", USER_AGENT)
         .set(
             "Accept",
@@ -356,7 +364,13 @@ fn fetch_to(url: &str, path: &Path, refresh: bool) -> Result<bool> {
         .call()
         .with_context(|| format!("GET {url}"))?;
     let mut bytes = Vec::new();
-    response.into_reader().read_to_end(&mut bytes)?;
+    response
+        .into_reader()
+        .take(MAX_XML_RESPONSE_BYTES + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_XML_RESPONSE_BYTES {
+        anyhow::bail!("XML response from {url} exceeded {MAX_XML_RESPONSE_BYTES} bytes");
+    }
     fs::write(path, bytes).with_context(|| format!("write {}", path.display()))?;
     Ok(false)
 }

@@ -636,8 +636,8 @@ fn write_run(run: &Run, url: Option<&String>, text: &mut String, html: &mut Stri
         open.push_str("<span style=\"font-variant:small-caps\">");
         close.insert_str(0, "</span>");
     }
-    if let Some(url) = url {
-        let _ = write!(html, "<a href=\"{}\">{open}{}{close}</a>", escape_html(url), escape_html(&run.text));
+    if let Some(url) = url.filter(|u| is_safe_href(u)) {
+        let _ = write!(html, "<a href=\"{}\">{open}{}{close}</a>", escape_html(url.trim()), escape_html(&run.text));
     } else {
         let _ = write!(html, "{open}{}{close}", escape_html(&run.text));
     }
@@ -664,6 +664,13 @@ fn write_run(run: &Run, url: Option<&String>, text: &mut String, html: &mut Stri
     } else {
         let _ = write!(rtf, "{{{codes} {}}}", escape_rtf(&run.text));
     }
+}
+
+fn is_safe_href(url: &str) -> bool {
+    let trimmed = url.trim();
+    trimmed.get(..7).is_some_and(|p| p.eq_ignore_ascii_case("http://"))
+        || trimmed.get(..8).is_some_and(|p| p.eq_ignore_ascii_case("https://"))
+        || trimmed.get(..7).is_some_and(|p| p.eq_ignore_ascii_case("mailto:"))
 }
 
 pub fn escape_html(text: &str) -> String {
@@ -703,4 +710,24 @@ pub fn rtf_document(paragraphs: &[String], hanging_indent: bool) -> String {
 /// Unused codes stay accepted; kept for callers building their own requests.
 pub fn locale(code: &str) -> LocaleCode {
     LocaleCode(code.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn write_run_allows_http_https_mailto_and_drops_unsafe_schemes() {
+        let run = Run { text: "Source".into(), formatting: Formatting::default() };
+        for unsafe_url in ["javascript:alert(1)", "JAVASCRIPT:alert(1)", "data:text/html,<script>", "file:///etc/passwd"] {
+            let (mut text, mut html, mut rtf) = (String::new(), String::new(), String::new());
+            write_run(&run, Some(&unsafe_url.to_string()), &mut text, &mut html, &mut rtf);
+            assert_eq!(html, "Source", "unexpected link for {unsafe_url}");
+        }
+        for safe_url in ["https://example.org/a", "http://example.org", "mailto:test@example.org"] {
+            let (mut text, mut html, mut rtf) = (String::new(), String::new(), String::new());
+            write_run(&run, Some(&safe_url.to_string()), &mut text, &mut html, &mut rtf);
+            assert!(html.starts_with("<a href=\""), "expected link for {safe_url}: {html}");
+        }
+    }
 }

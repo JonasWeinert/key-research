@@ -66,6 +66,10 @@
       },
       {
         "command": "read_aloud_voices"
+      },
+      {
+        "command": "read_aloud_set_command",
+        "immediate": true
       }
     ]
   },
@@ -91,7 +95,7 @@
       {
         "name": "pdf.readAloud.start",
         "title": "Read aloud",
-        "description": "Read a reader's text aloud with the system's speech (or the user's own speech command), sentence by sentence, from an item and UTF-16 offset or from the top. items are reading mode's items (key-reflow); figures, tables, equations and algorithms are never read; skip leaves out headings, footnotes, line numbers, and citations with the reference list. Replaces any reading in progress.",
+        "description": "Read a reader's text aloud with the system's speech (or the user's configured speech command), sentence by sentence, from an item and UTF-16 offset or from the top. items are reading mode's items (key-reflow); figures, tables, equations and algorithms are never read; skip leaves out headings, footnotes, line numbers, and citations with the reference list. Replaces any reading in progress.",
         "mutates": false,
         "params": {
           "type": "object",
@@ -178,12 +182,6 @@
               ]
             },
             "voice": {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "command": {
               "type": [
                 "string",
                 "null"

@@ -12,7 +12,7 @@
 //   also given to Chromium (`session.addWordToSpellCheckerDictionary`), so the page's text accepts
 //   it. On macOS that teaches macOS's spell checker too. Ignore All words are given to Chromium for
 //   the session only and taken back at quit (and at the next start, after a crash).
-import { BrowserWindow, Menu, WebContentsView, session, type ContextMenuParams, type MenuItemConstructorOptions, type WebContents } from "electron";
+import { BrowserWindow, Menu, WebContentsView, ipcMain, session, type ContextMenuParams, type IpcMainEvent, type MenuItemConstructorOptions, type WebContents } from "electron";
 import { readFile, rename, writeFile, mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { autoCorrectRules, dictionaryWord, engineEntries, engineSteps, sanitizeSpelling, type AutoCorrectEntry, type OfficeEngine, type SpellingSetting } from "../shared/spelling";
@@ -20,11 +20,10 @@ import type { OfficeHost } from "../../../../../../plugins/org.key.office/main/o
 
 /** Words checked per round trip to the hidden page. */
 const BATCH = 400;
-/** Suggestions given to the host for each misspelled word. */
-const SUGGESTIONS = 8;
 /** The hidden checker page closes after this long unused (it is a renderer process of its own,
  *  about 20 MB) and opens again for the next words. */
 const WORKER_IDLE_MS = 60_000;
+const WORKER_TIMEOUT_MS = 10_000;
 
 export interface SpellingDeps {
   office: () => OfficeHost | undefined;
@@ -175,20 +174,44 @@ export class SpellingService {
     }
   }
 
+  private nextRequestId = 1;
+
+  /** Sends one request to the hidden checker page over IPC and awaits its reply channel. */
+  private askWorker<T>(w: WebContents, sendChannel: string, replyChannel: string, args: unknown[]): Promise<T> {
+    if (w.isDestroyed()) return Promise.reject(new Error("Spelling checker closed"));
+    const requestId = this.nextRequestId++;
+    return new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        cleanup();
+        reject(new Error("Spelling checker timed out"));
+      }, WORKER_TIMEOUT_MS);
+      const onReply = (event: IpcMainEvent, id: number, payload: T) => {
+        if (event.sender.id !== w.id || id !== requestId) return;
+        cleanup();
+        resolve(payload);
+      };
+      const onGone = () => {
+        cleanup();
+        reject(new Error("Spelling checker closed"));
+      };
+      const cleanup = () => {
+        clearTimeout(timer);
+        ipcMain.removeListener(replyChannel, onReply);
+        w.removeListener("destroyed", onGone);
+      };
+      ipcMain.on(replyChannel, onReply);
+      w.once("destroyed", onGone);
+      w.send(sendChannel, requestId, ...args);
+    });
+  }
+
   /** Chromium's verdicts on `words`, with suggestions for the misspelled ones. A word at a time
    *  (about 0.5 ms each once warm on macOS, a misspelled word's suggestions about 10 ms):
    *  measured faster than asking about many words joined in one string. */
   async check(words: string[]): Promise<{ word: string; misspelled: boolean; suggestions: string[] }[]> {
     const page = await this.page();
-    const code = `(() => {
-      const { webFrame } = require("electron");
-      return ${JSON.stringify(words)}.map((word) => {
-        const misspelled = webFrame.isWordMisspelled(word);
-        return { word, misspelled, suggestions: misspelled ? webFrame.getWordSuggestions(word).slice(0, ${SUGGESTIONS}) : [] };
-      });
-    })()`;
     try {
-      return (await page.executeJavaScript(code)) as { word: string; misspelled: boolean; suggestions: string[] }[];
+      return await this.askWorker<{ word: string; misspelled: boolean; suggestions: string[] }[]>(page, "spelling:check", "spelling:result", [words]);
     } finally {
       this.releaseWhenIdle();
     }
@@ -199,7 +222,15 @@ export class SpellingService {
   private page(): Promise<WebContents> {
     if (this.worker && !this.worker.isDestroyed() && this.workerReady) return this.workerReady;
     const view = new WebContentsView({
-      webPreferences: { session: session.defaultSession, spellcheck: true, nodeIntegration: true, contextIsolation: false, sandbox: false, backgroundThrottling: false },
+      webPreferences: {
+        session: session.defaultSession,
+        preload: join(__dirname, "../preload/spelling.js"),
+        spellcheck: true,
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true,
+        backgroundThrottling: false,
+      },
     });
     const w = view.webContents;
     this.workerView = view;
@@ -209,8 +240,9 @@ export class SpellingService {
     this.worker = w;
     // Chromium's checker starts a moment after the page: until then every word is "right".
     this.workerReady = w.loadURL("about:blank").then(async () => {
-      const ready = `require("electron").webFrame.isWordMisspelled("qzxwvkjqzx")`;
-      for (let i = 0; i < 50 && !(await w.executeJavaScript(ready)); i++) await new Promise((r) => setTimeout(r, 100));
+      for (let i = 0; i < 50 && !(await this.askWorker<boolean>(w, "spelling:probe", "spelling:probe-result", [])); i++) {
+        await new Promise((r) => setTimeout(r, 100));
+      }
       return w;
     });
     w.on("destroyed", () => {

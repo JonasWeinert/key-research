@@ -54,26 +54,59 @@ pub fn serve(port: u16, start: StartHost) -> std::io::Result<()> {
     Ok(())
 }
 
+const MAX_HEADER_LINE: usize = 8192;
+const MAX_HEADERS: usize = 64;
+
+fn is_loopback_origin(origin: &str) -> bool {
+    let Ok(parsed) = url::Url::parse(origin) else { return false };
+    parsed.scheme() == "http" && matches!(parsed.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))
+}
+
+fn read_bounded_line(reader: &mut impl BufRead, out: &mut String) -> std::io::Result<usize> {
+    out.clear();
+    let n = reader.take((MAX_HEADER_LINE + 1) as u64).read_line(out)?;
+    if out.len() > MAX_HEADER_LINE {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "header line too long"));
+    }
+    Ok(n)
+}
+
 fn connection(stream: TcpStream, start: StartHost) -> std::io::Result<()> {
     let _ = stream.set_nodelay(true);
     let mut reader = BufReader::new(stream.try_clone()?);
+    let mut out = stream.try_clone()?;
     let mut key = None;
-    loop {
-        let mut line = String::new();
-        if reader.read_line(&mut line)? == 0 {
+    let mut origin = None;
+    let mut line = String::new();
+    for count in 0..=MAX_HEADERS {
+        if count == MAX_HEADERS {
+            out.write_all(b"HTTP/1.1 431 Request Header Fields Too Large\r\ncontent-length: 0\r\n\r\n")?;
             return Ok(());
         }
-        let line = line.trim_end();
-        if line.is_empty() {
+        match read_bounded_line(&mut reader, &mut line) {
+            Ok(0) => return Ok(()),
+            Ok(_) => {}
+            Err(_) => {
+                out.write_all(b"HTTP/1.1 431 Request Header Fields Too Large\r\ncontent-length: 0\r\n\r\n")?;
+                return Ok(());
+            }
+        }
+        let trimmed = line.trim_end();
+        if trimmed.is_empty() {
             break;
         }
-        if let Some((name, value)) = line.split_once(':')
-            && name.trim().eq_ignore_ascii_case("sec-websocket-key")
-        {
-            key = Some(value.trim().to_string());
+        if let Some((name, value)) = trimmed.split_once(':') {
+            if name.trim().eq_ignore_ascii_case("sec-websocket-key") {
+                key = Some(value.trim().to_string());
+            } else if name.trim().eq_ignore_ascii_case("origin") {
+                origin = Some(value.trim().to_string());
+            }
         }
     }
-    let mut out = stream.try_clone()?;
+    if origin.as_deref().is_some_and(|o| !is_loopback_origin(o)) {
+        out.write_all(b"HTTP/1.1 403 Forbidden\r\ncontent-length: 0\r\n\r\n")?;
+        return Ok(());
+    }
     let Some(key) = key else {
         out.write_all(b"HTTP/1.1 400 Bad Request\r\ncontent-length: 0\r\n\r\n")?;
         return Ok(());

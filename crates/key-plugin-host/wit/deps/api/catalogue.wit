@@ -5486,10 +5486,9 @@ interface %pdf-read-aloud {
         %from: option<json>,
         %rate: option<f64>,
         %voice: option<string>,
-        %command: option<string>,
     }
 
-    /// Read a reader's text aloud with the system's speech (or the user's own speech command), sentence by sentence, from an item and UTF-16 offset or from the top. items are reading mode's items (key-reflow); figures, tables, equations and algorithms are never read; skip leaves out headings, footnotes, line numbers, and citations with the reference list. Replaces any reading in progress.
+    /// Read a reader's text aloud with the system's speech (or the user's configured speech command), sentence by sentence, from an item and UTF-16 offset or from the top. items are reading mode's items (key-reflow); figures, tables, equations and algorithms are never read; skip leaves out headings, footnotes, line numbers, and citations with the reference list. Replaces any reading in progress.
     %start: func(params: %start-params) -> result<json, action-error>;
 
     record %status-params {

@@ -11,7 +11,7 @@ export default defineConfig({
   preload: {
     build: {
       externalizeDeps: false,
-      rollupOptions: { input: { index: resolve(__dirname, "src/preload/index.ts"), "test-clipboard": resolve(__dirname, "src/preload/test-clipboard.ts"), "plugin-pool": resolve(__dirname, "src/preload/plugin-pool.ts"), "plugin-webview": resolve(__dirname, "src/preload/plugin-webview.ts") } },
+      rollupOptions: { input: { index: resolve(__dirname, "src/preload/index.ts"), spelling: resolve(__dirname, "src/preload/spelling.ts"), "test-clipboard": resolve(__dirname, "src/preload/test-clipboard.ts"), "plugin-pool": resolve(__dirname, "src/preload/plugin-pool.ts"), "plugin-webview": resolve(__dirname, "src/preload/plugin-webview.ts") } },
     },
   },
   renderer: {

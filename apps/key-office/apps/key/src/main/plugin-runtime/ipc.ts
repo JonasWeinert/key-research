@@ -40,6 +40,8 @@ export interface PluginHostDeps {
   audit?(caller: PluginCaller, action: string, ok: boolean): void;
   /** WASM plugins' kit surfaces (wasm-surfaces.ts): their mounts and events go there. */
   wasm?: WasmSurfaces;
+  /** Guards `plugin-ui:*` IPC to internal Key shell/tab renderers. */
+  isShell?(senderId: number): boolean;
 }
 
 /** The settings file main kept before the kernel's store (userData/plugin-settings.json), for
@@ -104,11 +106,20 @@ export function startPluginHost(deps: PluginHostDeps, plugins: DevPlugin[]) {
   const str = (v: unknown, max = 512) => typeof v === "string" && v.length > 0 && v.length <= max;
   const json = (v: unknown) => { try { return JSON.parse(JSON.stringify(v ?? null)); } catch { return null; } };
 
-  ipcMain.handle("plugin-ui:plugins", async (): Promise<PluginSummary[]> => [...runtime.pluginIds().map((id) => {
-    const m = runtime.manifest(id)!;
-    return { id, name: m.name, version: m.version, contributes: m.contributes ?? {}, permissions: m.permissions ?? [] };
-  }), ...(deps.wasm ? await deps.wasm.summaries() : [])]);
+  const allowedSender = (sender: WebContents) => !deps.isShell || deps.isShell(sender.id);
+  const requireUiSender = (sender: WebContents) => {
+    if (!allowedSender(sender)) throw Error("Only a workspace shell may use plugin UI");
+  };
+
+  ipcMain.handle("plugin-ui:plugins", async (event): Promise<PluginSummary[]> => {
+    requireUiSender(event.sender);
+    return [...runtime.pluginIds().map((id) => {
+      const m = runtime.manifest(id)!;
+      return { id, name: m.name, version: m.version, contributes: m.contributes ?? {}, permissions: m.permissions ?? [] };
+    }), ...(deps.wasm ? await deps.wasm.summaries() : [])];
+  });
   ipcMain.on("plugin-ui:mount", (event, surface, pluginId, render, props) => {
+    if (!allowedSender(event.sender)) return;
     if (deps.wasm && str(pluginId) && !runtime.manifest(pluginId) && deps.wasm.ownsPlugin(pluginId)) {
       if (str(surface) && str(render)) void deps.wasm.mount(surface, pluginId, render, json(props), sinkOf(event.sender));
       return;
@@ -119,26 +130,33 @@ export function startPluginHost(deps: PluginHostDeps, plugins: DevPlugin[]) {
   });
   const wasmSurface = (surface: unknown, contents: WebContents) => !!deps.wasm && str(surface) && !!deps.wasm.surfacePlugin(surface as string, sinkOf(contents));
   ipcMain.on("plugin-ui:update", (event, surface, props) => {
+    if (!allowedSender(event.sender)) return;
     if (wasmSurface(surface, event.sender)) return deps.wasm!.update(surface, sinkOf(event.sender), json(props));
     if (str(surface) && runtime.surfacePlugin(surface, sinkOf(event.sender))) runtime.update(surface, json(props));
   });
   ipcMain.on("plugin-ui:unmount", (event, surface) => {
+    if (!allowedSender(event.sender)) return;
     if (wasmSurface(surface, event.sender)) return deps.wasm!.unmount(surface, sinkOf(event.sender));
     if (str(surface) && runtime.surfacePlugin(surface, sinkOf(event.sender))) runtime.unmount(surface);
   });
   ipcMain.on("plugin-ui:event", (event, surface, handler, args) => {
+    if (!allowedSender(event.sender)) return;
     if (wasmSurface(surface, event.sender)) { if (str(handler, 128) && Array.isArray(args)) void deps.wasm!.event(surface, sinkOf(event.sender), handler, json(args)); return; }
     if (str(surface) && str(handler, 128) && Array.isArray(args)) runtime.event(surface, sinkOf(event.sender), handler, json(args));
   });
-  ipcMain.handle("plugin-ui:action", (event, surface, name, params) =>
-    str(surface) && str(name, 256) ? runtime.surfaceAction(surface, sinkOf(event.sender), name, (json(params) ?? {}) as Record<string, unknown>) : { ok: false, error: { action: String(name), code: "invalid_params", message: "Bad action" } });
-  ipcMain.handle("plugin-ui:menu", (_event, pluginId, name, params) => {
+  ipcMain.handle("plugin-ui:action", (event, surface, name, params) => {
+    requireUiSender(event.sender);
+    return str(surface) && str(name, 256) ? runtime.surfaceAction(surface, sinkOf(event.sender), name, (json(params) ?? {}) as Record<string, unknown>) : { ok: false, error: { action: String(name), code: "invalid_params", message: "Bad action" } };
+  });
+  ipcMain.handle("plugin-ui:menu", (event, pluginId, name, params) => {
+    requireUiSender(event.sender);
     const manifest = str(pluginId) ? runtime.manifest(pluginId) : undefined;
     // Only an action one of the plugin's own menu entries names.
     if (!manifest || !(manifest.contributes?.menus ?? []).some((m) => m.action === name)) return { ok: false, error: { action: String(name), code: "unknown_action", message: "Not a menu action of this plugin" } };
     return runtime.menuAction(pluginId, name, (json(params) ?? {}) as Record<string, unknown>);
   });
-  ipcMain.handle("plugin-ui:settings", async (_event, pluginId, values) => {
+  ipcMain.handle("plugin-ui:settings", async (event, pluginId, values) => {
+    requireUiSender(event.sender);
     const manifest = str(pluginId) ? runtime.manifest(pluginId) : undefined;
     if (!manifest || !deps.settings) return null;
     try {
@@ -153,8 +171,9 @@ export function startPluginHost(deps: PluginHostDeps, plugins: DevPlugin[]) {
       return await deps.settings.get(pluginId).catch(() => null);
     }
   });
-  ipcMain.on("plugin-ui:restart", (_event, pluginId) => { if (str(pluginId) && runtime.manifest(pluginId)) runtime.restart(pluginId); });
-  ipcMain.handle("plugin-ui:asset", async (_event, pluginId, path) => {
+  ipcMain.on("plugin-ui:restart", (event, pluginId) => { if (allowedSender(event.sender) && str(pluginId) && runtime.manifest(pluginId)) runtime.restart(pluginId); });
+  ipcMain.handle("plugin-ui:asset", async (event, pluginId, path) => {
+    requireUiSender(event.sender);
     const root = str(pluginId) ? roots.get(pluginId) : undefined;
     const file = root && str(path) ? await packageFile(root, path) : undefined;
     const type = file && IMAGE_TYPES[extname(file).toLowerCase()];
@@ -162,7 +181,7 @@ export function startPluginHost(deps: PluginHostDeps, plugins: DevPlugin[]) {
     return `data:${type};base64,${(await readFile(file)).toString("base64")}`;
   });
   ipcMain.on("plugin-ui:webview", (event, op, id, payload) => {
-    if (!str(id)) return;
+    if (!allowedSender(event.sender) || !str(id)) return;
     const p = (payload ?? {}) as { pluginId?: string; entry?: string; bounds?: Electron.Rectangle; tokens?: Record<string, string> };
     const bounds = p.bounds && ["x", "y", "width", "height"].every((k) => Number.isFinite((p.bounds as unknown as Record<string, number>)[k])) ? { x: Math.round(p.bounds.x), y: Math.round(p.bounds.y), width: Math.max(0, Math.round(p.bounds.width)), height: Math.max(0, Math.round(p.bounds.height)) } : undefined;
     if (op === "close") webviews.close(id);

@@ -105,11 +105,11 @@ fn run() -> Result<(), String> {
     while let Some((mut envelope, mut binary)) = ipc::read_request(&mut input)? {
         actions::binary_params(&mut envelope, &mut binary);
         if let Some(output) = actions::main_request(&envelope, &binary) {
-            ipc::write_response(&mut *out.lock().unwrap(), envelope.id, Ok(output))?;
+            ipc::write_response(&mut *out.lock().unwrap_or_else(std::sync::PoisonError::into_inner), envelope.id, Ok(output))?;
             continue;
         }
         if envelope.command == "actions_list" {
-            ipc::write_response(&mut *out.lock().unwrap(), envelope.id, ipc::json_output(actions::catalogue(host.plugins())))?;
+            ipc::write_response(&mut *out.lock().unwrap_or_else(std::sync::PoisonError::into_inner), envelope.id, ipc::json_output(actions::catalogue(host.plugins())))?;
             continue;
         }
         // Resolve before admission/priority/event handling: actions take the exact same
@@ -117,18 +117,18 @@ fn run() -> Result<(), String> {
         let action = match actions::normalize(&mut envelope, &binary, host.plugins()) {
             Ok(action) => action,
             Err(error) => {
-                ipc::write_response(&mut *out.lock().unwrap(), envelope.id, Ok(actions::failure(error)))?;
+                ipc::write_response(&mut *out.lock().unwrap_or_else(std::sync::PoisonError::into_inner), envelope.id, Ok(actions::failure(error)))?;
                 continue;
             }
         };
         if envelope.command == "host_priority_table" {
-            ipc::write_response(&mut *out.lock().unwrap(), envelope.id, ipc::json_output(priority::table()))?;
+            ipc::write_response(&mut *out.lock().unwrap_or_else(std::sync::PoisonError::into_inner), envelope.id, ipc::json_output(priority::table()))?;
             continue;
         }
         if envelope.command == "host_can_suspend" {
             let idle = [&interactive, &foreground, &background].iter().all(|l| l.admission.available_permits() == ADMISSION) && host.can_suspend();
             ipc::write_response(
-                &mut *out.lock().unwrap(),
+                &mut *out.lock().unwrap_or_else(std::sync::PoisonError::into_inner),
                 envelope.id,
                 ipc::json_output(idle),
             )?;
@@ -136,11 +136,11 @@ fn run() -> Result<(), String> {
         }
         // The sealed scheduler's own actions read and steer the ledger: never queued behind work.
         if let Some(result) = backend::scheduler_host::dispatch(&envelope.command, &envelope.args) {
-            ipc::write_response(&mut *out.lock().unwrap(), envelope.id, result)?;
+            ipc::write_response(&mut *out.lock().unwrap_or_else(std::sync::PoisonError::into_inner), envelope.id, result)?;
             continue;
         }
         if let Some(result) = host.immediate(&envelope.command, &envelope.args) {
-            ipc::write_response(&mut *out.lock().unwrap(), envelope.id, result)?;
+            ipc::write_response(&mut *out.lock().unwrap_or_else(std::sync::PoisonError::into_inner), envelope.id, result)?;
             continue;
         }
         let class = priority::resolve(&envelope.command, envelope.headers.get("x-key-class").map(String::as_str));
@@ -160,7 +160,7 @@ fn run() -> Result<(), String> {
             Ok(p) => p,
             Err(_) => {
                 ipc::write_response(
-                    &mut *out.lock().unwrap(),
+                    &mut *out.lock().unwrap_or_else(std::sync::PoisonError::into_inner),
                     envelope.id,
                     Err("Backend busy; retry request".into()),
                 )?;
@@ -176,7 +176,7 @@ fn run() -> Result<(), String> {
             let _active = key_store::priority::begin(class);
             if let Some((key, (generation, _))) = &generation {
                 if !supersede.current(key, *generation) {
-                    let _ = ipc::write_response(&mut *out.lock().unwrap(), envelope.id, Err("Superseded by a newer request".into()));
+                    let _ = ipc::write_response(&mut *out.lock().unwrap_or_else(std::sync::PoisonError::into_inner), envelope.id, Err("Superseded by a newer request".into()));
                     return;
                 }
             }
@@ -198,7 +198,7 @@ fn run() -> Result<(), String> {
                     }
                     Err(_) => {
                         let _ = ipc::write_response(
-                            &mut *out.lock().unwrap(),
+                            &mut *out.lock().unwrap_or_else(std::sync::PoisonError::into_inner),
                             envelope.id,
                             Err("Invalid IPC header".into()),
                         );
@@ -235,7 +235,7 @@ fn run() -> Result<(), String> {
                 eprintln!("key slow: {command} took {:?}", started.elapsed());
             }
             let result = actions::finish_with_dispatch(action.as_deref(), &envelope.command, &envelope.args, result);
-            if let Err(error) = ipc::write_response(&mut *out.lock().unwrap(), envelope.id, result)
+            if let Err(error) = ipc::write_response(&mut *out.lock().unwrap_or_else(std::sync::PoisonError::into_inner), envelope.id, result)
             {
                 eprintln!("Key IPC output: {error}");
             }

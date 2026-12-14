@@ -140,7 +140,6 @@ export function useReadAloud({
           from: from == null ? null : { item: from, offset: 0 },
           rate: settings.rate,
           voice: settings.voice || null,
-          command: settings.command || null,
         }),
       );
     },

@@ -211,8 +211,6 @@ struct Start {
     rate: Option<f32>,
     #[serde(default)]
     voice: Option<String>,
-    #[serde(default)]
-    command: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -252,11 +250,22 @@ impl ReadAloud {
                 player.set_rate(rate);
             }
             player.set_voice(start.voice);
-            player.set_command(start.command);
             player.start(queue);
             *reader = Some(start.reader);
         });
         Ok(self.status())
+    }
+
+    /// `read_aloud_set_command`: main-only prelude setting the user's configured speech command.
+    pub fn set_command(&self, args: &Json) -> Result<Json, String> {
+        #[derive(Deserialize)]
+        struct CommandArgs {
+            #[serde(default)]
+            command: Option<String>,
+        }
+        let parsed: CommandArgs = serde_json::from_value(args.clone()).map_err(|e| e.to_string())?;
+        self.with(|player, _| player.set_command(parsed.command));
+        Ok(Json::Null)
     }
 
     /// `read_aloud_control`: `playPause`, `next`, `previous`, `stop` or `rate` (with `rate`).
